@@ -147,3 +147,9 @@ Les repères en wolof, la bibliothèque d'actions, les réponses proposées dans
 - Chaque import garde le nom de la personne qui l'a fait, et le plan affiche « Enregistré le … par … ».
 - Restent réservés au propriétaire et au responsable portefeuille : inscription d'adhérents dans la cohorte suivie, retrait du suivi, annulation d'une recette, correction de la saisie d'un collègue.
 - Règles Firestore modifiées (adherents, recettes_import, cade_param) : à publier dans Firebase.
+
+## Recettes comptées depuis le début de la gestion financière du CADE (version 1.10)
+- Le plan annuel a un nouveau champ « Début de la gestion financière par le CADE » (1er mars par défaut pour 2026, 1er janvier pour les autres années). Les recettes (cartes, PE, prestations) ne comptent qu'à partir de cette date.
+- Les recettes des cartes viennent désormais de la caisse du CADE : lignes Adhésion et Renouvellement du journal des recettes, plus les cartes vendues dans l'application. La liste CCIAK reste la base des adhérents (nombre d'adhérents, cible de 700, cohorte) mais n'entre plus dans les recettes.
+- Nouvelle colonne « Statut du paiement » dans le journal des recettes (Encaissé / À recevoir). Les lignes « À recevoir » ne comptent pas dans les recettes ; elles sont listées sous le tableau des prestations. Le jour du paiement, passer la ligne à « Encaissé » et réimporter.
+- Aucune nouvelle règle Firestore.
