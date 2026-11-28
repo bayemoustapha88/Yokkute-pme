@@ -1,4 +1,4 @@
-/* Yokkute PME — module « Activités CADE » (version 1.10.3 : bouton « Retirer de la base » avec motif, filtres Doublons possibles et Retirés ; v1.10.2 : la base affiche l'encaissé de la caisse du CADE ; v1.10.1 : base des adhérents = liste CCIAK seule, aperçu d'import sans les montants à recevoir ; v1.10 : recettes comptées à partir du début de la gestion financière du CADE (1er mars 2026), à partir du journal des recettes ; montants « À recevoir » non comptés ; v1.9.2 : conseillers autorisés à importer le journal des recettes et la base, et à modifier le plan ; v1.9.1 : journal des recettes à une feuille par mois, réutilisable chaque année, chaque recette dans sa section ; v1.8.1 : prestations de service par type, clients hors suivi ; v1.8 : import du journal des recettes de la caisse ; v1.7.1 : adhésions gratuites des programmes partenaires ; v1.7 : base des adhérents et cohortes ; v1.6 : recettes de la Plateforme électronique (PE) ; v1.5 : exports PDF / Word / Excel, pilotage ouvert à toute l'équipe).
+/* Yokkute PME — module « Activités CADE » (version 1.10.4 : boutons « Voir » et « Modifier » les informations d'un adhérent ; v1.10.3 : bouton « Retirer de la base » avec motif, filtres Doublons possibles et Retirés ; v1.10.2 : la base affiche l'encaissé de la caisse du CADE ; v1.10.1 : base des adhérents = liste CCIAK seule, aperçu d'import sans les montants à recevoir ; v1.10 : recettes comptées à partir du début de la gestion financière du CADE (1er mars 2026), à partir du journal des recettes ; montants « À recevoir » non comptés ; v1.9.2 : conseillers autorisés à importer le journal des recettes et la base, et à modifier le plan ; v1.9.1 : journal des recettes à une feuille par mois, réutilisable chaque année, chaque recette dans sa section ; v1.8.1 : prestations de service par type, clients hors suivi ; v1.8 : import du journal des recettes de la caisse ; v1.7.1 : adhésions gratuites des programmes partenaires ; v1.7 : base des adhérents et cohortes ; v1.6 : recettes de la Plateforme électronique (PE) ; v1.5 : exports PDF / Word / Excel, pilotage ouvert à toute l'équipe).
    Référentiel des 9 axes de la fiche de poste, plan annuel (objectifs), journal des réalisations,
    ventes de cartes d'adhésion et tableau de bord prévu / réalisé.
    Collections Firestore : realisations, adhesions, adherents et recettes_import (lots importés), recettes_pe, cade_param. */
@@ -124,9 +124,16 @@ function prestaImportees(){ return journalImporte("Prestations"); }
 /* Version 1.10.3 : « Retirer de la base » (doublon, saisie par erreur). Chaque ligne importée reçoit une clé stable
    (matricule|date#rang) ; les retraits sont gardés dans cade_param/base_retraits avec motif, auteur et date, et sont annulables. */
 function retraits(){ var d=PARAM["base_retraits"]; return (d && d.items) || {}; }
-function lignesImporteesToutes(){ var out=[], rang={}, R=retraits();
+/* Version 1.10.4 : « Voir » et « Modifier » les informations d'un adhérent. Les corrections sont gardées dans cade_param/base_modifs
+   (par clé de ligne, avec auteur et date) et appliquées à la lecture : elles survivent à un nouvel import de la liste CCIAK. */
+var BM_CHAMPS=[["nom","Adhérent (nom affiché)"],["org","Organisation / raison sociale"],["prenom","Prénom du promoteur"],["nomP","Nom du promoteur"],["tel","Téléphone"],
+  ["adresse","Adresse"],["commune","Commune"],["activite","Activité"],["coach","Coach"],["forme","Forme juridique"],["mat","Matricule CCIAK"],["date","Date d'adhésion"]];
+function modifs(){ var d=PARAM["base_modifs"]; return (d && d.items) || {}; }
+function lignesImporteesToutes(){ var out=[], rang={}, R=retraits(), MD=modifs();
   LOTS.forEach(function(L){ (L.lignes||[]).forEach(function(l){ var c={}; for(var k in l) c[k]=l[k];
-    var b=(l.mat||("NOM:"+cleNom(l.nom)))+"|"+String(l.date||"").slice(0,10); rang[b]=(rang[b]||0)+1; c._rk=b+"#"+rang[b]; c._retrait=R[c._rk]||null; out.push(c); }); });
+    var b=(l.mat||("NOM:"+cleNom(l.nom)))+"|"+String(l.date||"").slice(0,10); rang[b]=(rang[b]||0)+1; c._rk=b+"#"+rang[b]; c._retrait=R[c._rk]||null;
+    var M=MD[c._rk]; if(M){ BM_CHAMPS.forEach(function(f){ if(M[f[0]]!==undefined) c[f[0]]=M[f[0]]; }); if(M.prenom!==undefined || M.nomP!==undefined) c.prom=[c.prenom,c.nomP].filter(Boolean).join(" "); c._modif={par:M._par, le:M._le}; }
+    out.push(c); }); });
   return out; }
 function lignesImportees(){ return lignesImporteesToutes().filter(function(l){ return !l._retrait; }); }
 function journalDejaAdh(l, vuMat, vuNom){ var a=String(l.date).slice(0,4), k=cleNom(l.client); return !!((l.mat && vuMat[l.mat+"|"+a]) || (k && vuNom[k+"|"+a])); }
@@ -164,7 +171,7 @@ function rebuildAdh(){
 function baseRows(annee, retires){
   var rows=[], vu={};
   (retires ? lignesImporteesToutes().filter(function(l){ return l._retrait; }) : lignesImportees()).forEach(function(l){ if(!l.mat || !l.date) return; var a=String(l.date).slice(0,4); if(annee!=="tous" && a!==String(annee)) return;
-    rows.push({rk:l._rk, retrait:l._retrait, mat:l.mat, date:l.date, annee:a, nom:l.nom, org:l.org||"", prom:l.prom||"", prenom:l.prenom||"", nomP:l.nomP||"", tel:l.tel||"", adresse:l.adresse||"", commune:l.commune||"", activite:l.activite||"", coach:l.coach||"", forme:l.forme||"", montant:montantLigne(l), gratuite:gratuiteDe(l.coach, a), source:"Liste importée"}); vu[l.mat+"|"+a]=1; });
+    rows.push({rk:l._rk, retrait:l._retrait, modif:l._modif||null, adresseL:l.adresse||"", mat:l.mat, date:l.date, annee:a, nom:l.nom, org:l.org||"", prom:l.prom||"", prenom:l.prenom||"", nomP:l.nomP||"", tel:l.tel||"", adresse:l.adresse||"", commune:l.commune||"", activite:l.activite||"", coach:l.coach||"", forme:l.forme||"", montant:montantLigne(l), gratuite:gratuiteDe(l.coach, a), source:"Liste importée"}); vu[l.mat+"|"+a]=1; });
   if(retires) return rows;
   ADHDOCS.forEach(function(x){ if(x.statut==="Annulée") return; var a=String(x.date).slice(0,4); if(annee!=="tous" && a!==String(annee)) return; var k=(x.matricule||("NOM:"+cle(x.entrepriseNom)))+"|"+a;
     if(vu[k]){ rows.forEach(function(r){ if(r.mat+"|"+r.annee===k){ r.montant=num(x.montant); r.gratuite=""; r.source="Vente enregistrée"; } }); return; } vu[k]=1;
@@ -727,11 +734,15 @@ function vBase(){
     h+='<div class="tablewrap"><table><thead><tr>'+(mgr?'<th style="width:28px"></th>':'')+'<th>Adhérent</th><th class="hide-sm">Commune</th><th class="hide-sm">Forme</th><th>Adhésion</th><th class="num">Montant</th><th>Suivi</th></tr></thead><tbody>';
     L.slice(0,N).forEach(function(r){ var st=statutBase(r), ok=st.k!=="suivie";
       h+='<tr>'+(mgr?'<td>'+(ok && r.mat?'<input type="checkbox" data-bsel="'+esc(r.mat)+'"'+(sel[r.mat]?" checked":"")+' aria-label="Sélectionner">':'')+'</td>':'')+
-        '<td><b>'+esc(r.nom)+'</b><div class="small muted">'+esc([r.prom, r.mat, r.tel, r.coach?("coach : "+r.coach):""].filter(Boolean).join(" · "))+'</div></td>'+
+        '<td><b>'+esc(r.nom)+'</b>'+(r.modif?' <span class="tag" title="Informations corrigées">corrigé</span>':'')+'<div class="small muted">'+esc([r.prom, r.mat, r.tel, r.coach?("coach : "+r.coach):""].filter(Boolean).join(" · "))+'</div>'+
+          '<div class="row" style="gap:6px;margin-top:4px"><button class="btn sm ghost" data-act="c_bvoir" data-id="'+esc(bkey(r))+'">Voir les informations</button>'+
+          (imp && r.rk && !r.retrait ? '<button class="btn sm ghost" data-act="c_bmod" data-id="'+esc(r.rk)+'">Modifier les informations</button>' : '')+'</div></td>'+
         '<td class="hide-sm">'+esc(r.commune||"—")+'</td><td class="hide-sm">'+esc(r.forme||"EI (par défaut)")+'</td><td>'+fd(r.date)+'</td><td class="num">'+(r.gratuite?'<span class="small" title="'+esc(r.gratuite)+'">Gratuite</span>':ent(r.montant))+'</td>'+
         '<td>'+(st.k==="suivie"?'<a href="#" data-act="fiche" data-id="'+esc(r.mat)+'"><span class="tag">'+esc(st.lab)+'</span></a>':st.k==="retiree"?'<span class="small muted">'+esc(st.lab)+'</span> ':'')+
         (r.retrait ? '<span class="small ko">Retiré de la base</span>' : (mgr && ok && r.mat?'<button class="btn sm ghost" data-act="c_bins" data-id="'+esc(r.mat)+'">'+(st.k==="retiree"?"Réintégrer":"Inscrire au programme")+'</button>':(st.k==="non"?'<span class="small muted">Non suivie</span>':'')))+
         (imp && r.rk ? (r.retrait ? ' <button class="btn sm ghost" data-act="c_breint" data-id="'+esc(r.rk)+'">Réintégrer dans la base</button>' : (st.k!=="suivie" ? ' <button class="btn sm ghost danger" data-act="c_bret" data-id="'+esc(r.rk)+'">Retirer de la base</button>' : '')) : '')+'</td></tr>';
+      if(C.bvoir===bkey(r)) h+='<tr><td colspan="'+(mgr?7:6)+'">'+vBaseFiche(r, st)+'</td></tr>';
+      if(C.bmod && C.bmod.rk===r.rk) h+='<tr><td colspan="'+(mgr?7:6)+'">'+vBaseModif()+'</td></tr>';
       if(r.retrait) h+='<tr><td colspan="'+(mgr?7:6)+'" class="small muted">Motif : '+esc(r.retrait.motif)+' · par '+esc(r.retrait.par||"")+' le '+fd(String(r.retrait.le||"").slice(0,10))+'</td></tr>';
       if(C.bret===r.rk) h+='<tr><td colspan="'+(mgr?7:6)+'"><div class="confirm"><label class="f">Motif du retrait (obligatoire)<input type="text" id="c_bretmotif" placeholder="Ex. : doublon de la ligne du 12/06, saisie par erreur, entreprise non adhérente"></label>'+
         '<p class="small muted">La ligne sort de la base, des compteurs d\'adhérents et de la valeur des cartes. Elle reste visible dans « Contrôle → Retirés de la base » et peut être réintégrée.</p>'+
@@ -740,6 +751,26 @@ function vBase(){
     if(L.length>N) h+='<div class="row"><button class="btn sm ghost" data-act="c_bmore">Afficher 100 adhérents de plus ('+(L.length-N)+' restants)</button></div>';
   }
   return h+'</section>';
+}
+function bkey(r){ return r.rk || ("app|"+(r.mat||cleNom(r.nom))+"|"+r.date); }
+function vBaseFiche(r, st){
+  var li=function(l,v){ return '<div><span class="small muted">'+l+'</span><br><b>'+(v?esc(v):'—')+'</b></div>'; };
+  return '<div class="card" style="margin:4px 0"><div class="row between"><h3 style="margin:0">'+esc(r.nom)+'</h3><button class="btn sm ghost" data-act="c_bvoir" data-id="'+esc(bkey(r))+'">Fermer</button></div>'+
+    '<div class="grid g3" style="margin-top:8px">'+li("Matricule CCIAK", r.mat)+li("Date d'adhésion", fd(r.date))+li("Forme juridique", r.forme||"EI (par défaut)")+
+    li("Organisation / raison sociale", r.org)+li("Promoteur", r.prom || [r.prenom,r.nomP].filter(Boolean).join(" "))+li("Téléphone", r.tel)+
+    li("Adresse", r.adresse)+li("Commune", r.commune)+li("Activité", r.activite)+
+    li("Coach", r.coach)+li("Montant de la carte", r.gratuite?"Gratuite ("+r.gratuite+")":ent(r.montant)+" FCFA")+li("Suivi Yokkute", st.lab)+'</div>'+
+    '<p class="small muted" style="margin-top:8px">Source : '+esc(r.source||"")+(r.modif?' · informations corrigées par '+esc(r.modif.par||"")+' le '+fd(String(r.modif.le||"").slice(0,10)):'')+'</p></div>';
+}
+function vBaseModif(){
+  var M=C.bmod, v=M.v, FO=["EI","SUARL","GIE","Coopérative","SARL","SA"];
+  var h='<section class="editor" style="margin:4px 0"><h3 class="full">Modifier les informations de l\'adhérent</h3>';
+  BM_CHAMPS.forEach(function(f){ var k=f[0];
+    if(k==="forme") h+='<label class="f">'+f[1]+'<select id="cbm_forme">'+FO.concat(FO.indexOf(v.forme)<0 && v.forme ? [v.forme] : []).map(function(o){ return '<option'+(cle(o)===cle(v.forme||"EI")?" selected":"")+'>'+esc(o)+'</option>'; }).join("")+'</select></label>';
+    else if(k==="date") h+='<label class="f">'+f[1]+'<input type="date" id="cbm_date" value="'+esc(String(v.date||"").slice(0,10))+'"></label>';
+    else h+='<label class="f'+(k==="nom"||k==="adresse"?" full":"")+'">'+f[1]+'<input type="text" id="cbm_'+k+'" value="'+esc(v[k]||"")+'"'+(k==="mat"?' placeholder="Ex. : EI2026030052"':'')+'></label>'; });
+  h+='<p class="small muted full">Le montant de la carte suit la forme juridique (3 000 ou 10 000 FCFA) et la gratuité du coach (programme partenaire). La correction est gardée même après un nouvel import de la liste.</p>';
+  return h+'<div class="row full"><button class="btn sm ghost" data-act="c_bmodno">Annuler</button><button class="btn sm primary" data-act="c_bmodok">Enregistrer les modifications</button></div></section>';
 }
 function xlsBase(){
   exporter("Base_adherents_"+(C.baseAn||TODAY.slice(0,4))+".xlsx", baseFiltrees().map(function(r){ return {"Matricule":r.mat, "Date d'adhésion":r.date, "Adhérent":r.nom, "Organisation":r.org, "Promoteur":r.prom, "Téléphone":r.tel,
@@ -1193,6 +1224,21 @@ function click(t, a){
   if(a==="c_aedit"){ var x=ADH.filter(function(z){ return z.id===id; })[0]; if(!x) return;
     C.adh={id:x.id, date:x.date, entTxt:x.entrepriseId?(x.entrepriseNom+" · "+x.entrepriseId):"", nom:x.entrepriseId?"":x.entrepriseNom, matricule:x.entrepriseId?"":x.matricule, categorie:x.categorie, montant:x.montant, nature:x.nature, echeance:x.echeance, mode:x.modePaiement||"Espèces", recu:x.recu||""};
     APP().render(); window.scrollTo(0,0); return; }
+  if(a==="c_bvoir"){ C.bvoir=(C.bvoir===id)?null:id; APP().render(); return; }
+  if(a==="c_bmod"){ var lm=lignesImporteesToutes().filter(function(l){ return l._rk===id; })[0]; if(!lm){ toast("Adhérent introuvable."); return; }
+    var vv={}; BM_CHAMPS.forEach(function(f){ vv[f[0]]=lm[f[0]]||""; }); C.bmod={rk:id, v:vv, orig:JSON.parse(JSON.stringify(vv))}; C.bvoir=null; APP().render(); return; }
+  if(a==="c_bmodno"){ C.bmod=null; APP().render(); return; }
+  if(a==="c_bmodok"){ var B=C.bmod; if(!B) return; var v=B.v;
+    if(!String(v.nom||"").trim()){ toast("Le nom de l'adhérent est obligatoire."); return; }
+    if(v.mat && !/^[A-Z]{2}\d{10}$/.test(String(v.mat).trim().toUpperCase())){ toast("Matricule CCIAK invalide (2 lettres + 10 chiffres, ex. EI2026030052)."); return; }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(v.date||""))){ toast("Indiquez la date d'adhésion."); return; }
+    var Mall=JSON.parse(JSON.stringify(modifs())), base=Mall[B.rk]||{}, ch=[];
+    BM_CHAMPS.forEach(function(f){ var k=f[0], nv=String(v[k]||"").trim(); if(k==="mat") nv=nv.toUpperCase(); if(nv!==String(B.orig[k]||"").trim()){ base[k]=nv; ch.push(f[1]); } });
+    if(!ch.length){ toast("Aucune modification."); C.bmod=null; APP().render(); return; }
+    base._par=ME().email; base._le=new Date().toISOString(); Mall[B.rk]=base;
+    DB.save("cade_param", "base_modifs", {items:Mall, majLe:base._le, majPar:ME().email});
+    APP().journal("adhesion", null, "Informations de l'adhérent corrigées : "+String(v.nom).trim()+" ("+ch.join(", ")+")");
+    C.bmod=null; toast("Informations de l'adhérent enregistrées."); APP().render(); return; }
   if(a==="c_bret"){ C.bret=id; APP().render(); setTimeout(function(){ var m=document.getElementById("c_bretmotif"); if(m) m.focus(); },50); return; }
   if(a==="c_bretno"){ C.bret=null; APP().render(); return; }
   if(a==="c_bretok"){ var mo=String((document.getElementById("c_bretmotif")||{}).value||"").trim(); if(!mo){ toast("Indiquez le motif du retrait."); return; }
@@ -1228,6 +1274,7 @@ function setVal(id, v){ var n=document.getElementById(id); if(n) n.value=v; }
 /* Retourne true si l'événement a été traité par le module. */
 function change(t){
   var id=t.id||"";
+  if(C.bmod && id.indexOf("cbm_")===0){ C.bmod.v[id.slice(4)]=t.value; return true; }
   if(id==="c_ptype"){ C.per.type=t.value; C.per.idx=t.value==="mois"?Number(TODAY.slice(5,7)):t.value==="trimestre"?Math.ceil(Number(TODAY.slice(5,7))/3):t.value==="semestre"?(Number(TODAY.slice(5,7))<=6?1:2):1; APP().render(); return true; }
   if(id==="c_pidx"){ C.per.idx=Number(t.value); APP().render(); return true; }
   if(id==="c_jfile" && t.files && t.files[0]){ var jf=t.files[0], jr=new FileReader(); jr.onload=function(){ try{ lireJournal(new Uint8Array(jr.result), jf.name); }catch(err){ console.error(err); toast("Lecture du fichier impossible : "+err.message); } }; jr.readAsArrayBuffer(jf); t.value=""; return true; }
@@ -1272,6 +1319,7 @@ function change(t){
 }
 function input(t){
   var id=t.id||"", f=C.form, g=C.adh, E=C.planEdit;
+  if(C.bmod && id.indexOf("cbm_")===0){ C.bmod.v[id.slice(4)]=t.value; return true; }
   if(id==="c_bq"){ baseFiltres().q=t.value; C.bn=100; var bp=t.selectionStart; APP().render(); var bn=document.getElementById("c_bq"); if(bn){ bn.focus(); try{ bn.setSelectionRange(bp,bp); }catch(e){} } return true; }
   if(id==="c_jq"){ C.jf.q=t.value; var pos=t.selectionStart; APP().render(); var n=document.getElementById("c_jq"); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} } return true; }
   if(f){ var mf={cf_ent:"entTxt", cf_part:"participants", cf_fem:"femmes", cf_mt:"montant", cf_recu:"recu", cf_dem:"montantDemande", cf_obt:"montantObtenu", cf_obs:"obs"}; if(mf[id]){ f[mf[id]]=t.value; return true; } }

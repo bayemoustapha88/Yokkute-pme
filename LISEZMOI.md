@@ -161,3 +161,8 @@ Les repères en wolof, la bibliothèque d'actions, les réponses proposées dans
 - Filtre « Contrôle » : « Doublons possibles » (même matricule ou même nom dans l'année) et « Retirés de la base » (motif, auteur, date, bouton « Réintégrer dans la base »).
 - Les retraits restent valables après un nouvel import de la liste. Une entreprise suivie doit d'abord être retirée du suivi.
 - Accessible au propriétaire, au responsable portefeuille et aux conseillers. Aucune nouvelle règle Firestore.
+
+## Voir et modifier les informations d'un adhérent (version 1.10.4)
+- Sous chaque nom de la base des adhérents : « Voir les informations » (fiche complète : matricule, date, forme, organisation, promoteur, téléphone, adresse, commune, activité, coach, montant, suivi) et « Modifier les informations ».
+- Les corrections sont tracées (auteur, date, mention « corrigé »), inscrites au journal d'activité, et restent valables après un nouvel import de la liste CCIAK. Le montant de la carte suit la forme juridique et la gratuité du coach.
+- « Modifier » : propriétaire, responsable portefeuille et conseillers. « Voir » : toute l'équipe. Aucune nouvelle règle Firestore.
