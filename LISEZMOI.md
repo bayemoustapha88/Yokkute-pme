@@ -153,3 +153,4 @@ Les repères en wolof, la bibliothèque d'actions, les réponses proposées dans
 - Les recettes des cartes viennent désormais de la caisse du CADE : lignes Adhésion et Renouvellement du journal des recettes, plus les cartes vendues dans l'application. La liste CCIAK reste la base des adhérents (nombre d'adhérents, cible de 700, cohorte) mais n'entre plus dans les recettes.
 - Nouvelle colonne « Statut du paiement » dans le journal des recettes (Encaissé / À recevoir). Les lignes « À recevoir » ne comptent pas dans les recettes ; elles sont listées sous le tableau des prestations. Le jour du paiement, passer la ligne à « Encaissé » et réimporter.
 - Aucune nouvelle règle Firestore.
+- Version 1.10.1 : la base des adhérents ne compte plus que la liste CCIAK et les cartes vendues dans l'application (709 en 2026) ; les lignes de caisse du journal servent uniquement aux recettes. L'aperçu d'import montre le total encaissé et, à part, les montants « À recevoir ».
