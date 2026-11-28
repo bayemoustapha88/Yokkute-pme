@@ -1,4 +1,4 @@
-/* Yokkute PME — module « Activités CADE » (version 1.10.2 : la base affiche l'encaissé de la caisse du CADE ; v1.10.1 : base des adhérents = liste CCIAK seule, aperçu d'import sans les montants à recevoir ; v1.10 : recettes comptées à partir du début de la gestion financière du CADE (1er mars 2026), à partir du journal des recettes ; montants « À recevoir » non comptés ; v1.9.2 : conseillers autorisés à importer le journal des recettes et la base, et à modifier le plan ; v1.9.1 : journal des recettes à une feuille par mois, réutilisable chaque année, chaque recette dans sa section ; v1.8.1 : prestations de service par type, clients hors suivi ; v1.8 : import du journal des recettes de la caisse ; v1.7.1 : adhésions gratuites des programmes partenaires ; v1.7 : base des adhérents et cohortes ; v1.6 : recettes de la Plateforme électronique (PE) ; v1.5 : exports PDF / Word / Excel, pilotage ouvert à toute l'équipe).
+/* Yokkute PME — module « Activités CADE » (version 1.10.3 : bouton « Retirer de la base » avec motif, filtres Doublons possibles et Retirés ; v1.10.2 : la base affiche l'encaissé de la caisse du CADE ; v1.10.1 : base des adhérents = liste CCIAK seule, aperçu d'import sans les montants à recevoir ; v1.10 : recettes comptées à partir du début de la gestion financière du CADE (1er mars 2026), à partir du journal des recettes ; montants « À recevoir » non comptés ; v1.9.2 : conseillers autorisés à importer le journal des recettes et la base, et à modifier le plan ; v1.9.1 : journal des recettes à une feuille par mois, réutilisable chaque année, chaque recette dans sa section ; v1.8.1 : prestations de service par type, clients hors suivi ; v1.8 : import du journal des recettes de la caisse ; v1.7.1 : adhésions gratuites des programmes partenaires ; v1.7 : base des adhérents et cohortes ; v1.6 : recettes de la Plateforme électronique (PE) ; v1.5 : exports PDF / Word / Excel, pilotage ouvert à toute l'équipe).
    Référentiel des 9 axes de la fiche de poste, plan annuel (objectifs), journal des réalisations,
    ventes de cartes d'adhésion et tableau de bord prévu / réalisé.
    Collections Firestore : realisations, adhesions, adherents et recettes_import (lots importés), recettes_pe, cade_param. */
@@ -121,7 +121,14 @@ function prestaTypeDe(p){ var k=" "+cle(p).replace(/[^A-Z ]/g," ")+" ";
   return String(p||"").trim() || "Autre prestation"; }
 function prestaImporteesPayees(){ return prestaImportees().filter(function(l){ return l.paye!==false && encaisseDate(l.date); }); }
 function prestaImportees(){ return journalImporte("Prestations"); }
-function lignesImportees(){ var out=[]; LOTS.forEach(function(L){ (L.lignes||[]).forEach(function(l){ out.push(l); }); }); return out; }
+/* Version 1.10.3 : « Retirer de la base » (doublon, saisie par erreur). Chaque ligne importée reçoit une clé stable
+   (matricule|date#rang) ; les retraits sont gardés dans cade_param/base_retraits avec motif, auteur et date, et sont annulables. */
+function retraits(){ var d=PARAM["base_retraits"]; return (d && d.items) || {}; }
+function lignesImporteesToutes(){ var out=[], rang={}, R=retraits();
+  LOTS.forEach(function(L){ (L.lignes||[]).forEach(function(l){ var c={}; for(var k in l) c[k]=l[k];
+    var b=(l.mat||("NOM:"+cleNom(l.nom)))+"|"+String(l.date||"").slice(0,10); rang[b]=(rang[b]||0)+1; c._rk=b+"#"+rang[b]; c._retrait=R[c._rk]||null; out.push(c); }); });
+  return out; }
+function lignesImportees(){ return lignesImporteesToutes().filter(function(l){ return !l._retrait; }); }
 function journalDejaAdh(l, vuMat, vuNom){ var a=String(l.date).slice(0,4), k=cleNom(l.client); return !!((l.mat && vuMat[l.mat+"|"+a]) || (k && vuNom[k+"|"+a])); }
 /* Recettes des cartes encaissées par le CADE : lignes Adhésion/Renouvellement du journal des recettes (payées)
    + cartes vendues dans l'application qui ne figurent pas déjà dans le journal. La liste CCIAK sert au nombre d'adhérents, pas aux recettes. */
@@ -154,10 +161,11 @@ function rebuildAdh(){
   ADH=ADHDOCS.concat(imp); JREN=ren;
 }
 /* Une ligne par adhérent et par année : liste importée + cartes vendues dans l'application. */
-function baseRows(annee){
+function baseRows(annee, retires){
   var rows=[], vu={};
-  lignesImportees().forEach(function(l){ if(!l.mat || !l.date) return; var a=String(l.date).slice(0,4); if(annee!=="tous" && a!==String(annee)) return;
-    rows.push({mat:l.mat, date:l.date, annee:a, nom:l.nom, org:l.org||"", prom:l.prom||"", prenom:l.prenom||"", nomP:l.nomP||"", tel:l.tel||"", adresse:l.adresse||"", commune:l.commune||"", activite:l.activite||"", coach:l.coach||"", forme:l.forme||"", montant:montantLigne(l), gratuite:gratuiteDe(l.coach, a), source:"Liste importée"}); vu[l.mat+"|"+a]=1; });
+  (retires ? lignesImporteesToutes().filter(function(l){ return l._retrait; }) : lignesImportees()).forEach(function(l){ if(!l.mat || !l.date) return; var a=String(l.date).slice(0,4); if(annee!=="tous" && a!==String(annee)) return;
+    rows.push({rk:l._rk, retrait:l._retrait, mat:l.mat, date:l.date, annee:a, nom:l.nom, org:l.org||"", prom:l.prom||"", prenom:l.prenom||"", nomP:l.nomP||"", tel:l.tel||"", adresse:l.adresse||"", commune:l.commune||"", activite:l.activite||"", coach:l.coach||"", forme:l.forme||"", montant:montantLigne(l), gratuite:gratuiteDe(l.coach, a), source:"Liste importée"}); vu[l.mat+"|"+a]=1; });
+  if(retires) return rows;
   ADHDOCS.forEach(function(x){ if(x.statut==="Annulée") return; var a=String(x.date).slice(0,4); if(annee!=="tous" && a!==String(annee)) return; var k=(x.matricule||("NOM:"+cle(x.entrepriseNom)))+"|"+a;
     if(vu[k]){ rows.forEach(function(r){ if(r.mat+"|"+r.annee===k){ r.montant=num(x.montant); r.gratuite=""; r.source="Vente enregistrée"; } }); return; } vu[k]=1;
     var e=x.entrepriseId?APP().byId(x.entrepriseId):null;
@@ -617,18 +625,22 @@ function vJournalBloc(){
 
 /* ================= Écran : base des adhérents · version 1.7 ================= */
 function coachEmail(nom){ var k=cle(nom); if(!k) return ""; var m=APP().MEMBRES.filter(function(x){ return x.actif && cle(x.nom)===k; })[0]; return m?m.email:""; }
-function baseFiltres(){ return C.bf || (C.bf={q:"", commune:"", forme:"", mois:"", statut:"", paie:""}); }
+function baseFiltres(){ return C.bf || (C.bf={q:"", commune:"", forme:"", mois:"", statut:"", paie:"", ctl:""}); }
 function statutBase(r){ var e=suiviDe(r.mat); if(!e) return {k:"non", lab:"Non suivie"}; if(e.horsSuivi) return {k:"retiree", lab:"Retirée du suivi"}; return {k:"suivie", lab:"Suivie"+(e.cohorte?" · cohorte "+e.cohorte:"")}; }
 function baseFiltrees(){
   var y=C.baseAn||Number(TODAY.slice(0,4)), F=baseFiltres(), q=cle(F.q);
-  return baseRows(y).filter(function(r){
+  var ctl=F.ctl||"", src=baseRows(y, ctl==="retires"), dbl={};
+  if(ctl==="doublons"){ var nM={}, nN={}; src.forEach(function(r){ if(r.mat) nM[r.mat]=(nM[r.mat]||0)+1; var k=cleNom(r.nom); if(k) nN[k]=(nN[k]||0)+1; });
+    src.forEach(function(r){ if((r.mat && nM[r.mat]>1) || (cleNom(r.nom) && nN[cleNom(r.nom)]>1)) dbl[r.rk||r.mat+r.nom]=1; }); }
+  return src.filter(function(r){
+    if(ctl==="doublons" && !dbl[r.rk||r.mat+r.nom]) return false;
     if(q && cle([r.nom,r.org,r.prom,r.mat,r.tel,r.commune,r.activite,r.coach].join(" ")).indexOf(q)<0) return false;
     if(F.commune && cle(r.commune)!==F.commune) return false;
     if(F.forme && catDeForme(r.forme)!==F.forme) return false;
     if(F.mois && Number(String(r.date).slice(5,7))!==Number(F.mois)) return false;
     if(F.statut && statutBase(r).k!==F.statut) return false;
     if(F.paie==="grat" && !r.gratuite) return false; if(F.paie==="pay" && r.gratuite) return false;
-    return true; }).sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:(a.nom<b.nom?-1:1); });
+    return true; }).sort(ctl==="doublons" ? function(a,b){ var x=cleNom(a.nom), z=cleNom(b.nom); return x<z?-1:x>z?1:(a.date<b.date?-1:1); } : function(a,b){ return a.date<b.date?1:a.date>b.date?-1:(a.nom<b.nom?-1:1); });
 }
 function vBaseImport(){
   var I=C.bimp, h='<section class="editor"><h3 class="full">Aperçu de l\'import · '+esc(I.fichier)+'</h3>';
@@ -697,12 +709,14 @@ function vBase(){
     '<div class="card kpi"><span class="v num">'+nCoh+' / '+places+'</span><span class="l">entreprises suivies dans la cohorte '+esc(coh)+(nCoh>places?' · <b class="ko">places dépassées</b>':'')+'</span>'+barre(pct(nCoh,places))+'</div></div></section>';
   if(C.depasse){ var D=C.depasse; h+='<div class="confirm"><p><b>Places dépassées.</b> La cohorte '+esc(D.y)+' compterait '+D.n+' entreprises pour '+D.places+' places prévues au plan. Confirmez si les ressources du programme le permettent, ou augmentez les places dans le plan annuel.</p><div class="row"><button class="btn sm ghost" data-act="c_bdepno">Retour</button><button class="btn sm primary" data-act="c_bdepok">Inscrire quand même</button></div></div>'; }
   var communes={}; all.forEach(function(r){ if(r.commune) communes[cle(r.commune)]=r.commune; });
+  var nRet=baseRows(y, true).length;
   h+='<section class="card"><div class="filters" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><label class="f s" style="grid-column:1/-1">Rechercher<input type="search" id="c_bq" value="'+esc(F.q)+'" placeholder="Nom, promoteur, matricule, téléphone, coach"></label>'+
     '<label class="f">Commune<select id="c_bcom"><option value="">Toutes</option>'+Object.keys(communes).sort().map(function(k){ return '<option value="'+esc(k)+'"'+(F.commune===k?" selected":"")+'>'+esc(communes[k])+'</option>'; }).join("")+'</select></label>'+
     '<label class="f">Forme<select id="c_bfor"><option value="">Toutes</option>'+[["EI","EI / SUARL"],["GIE","GIE / Coopérative"],["SOC","SARL / SA"]].map(function(o){ return '<option value="'+o[0]+'"'+(F.forme===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></label>'+
     '<label class="f">Mois<select id="c_bmois"><option value="">Tous</option>'+MOISN.map(function(m,i){ return '<option value="'+(i+1)+'"'+(Number(F.mois)===i+1?" selected":"")+'>'+m+'</option>'; }).join("")+'</select></label>'+
     '<label class="f">Paiement<select id="c_bpaie"><option value="">Toutes</option>'+[["pay","Payantes"],["grat","Gratuites (programme)"]].map(function(o){ return '<option value="'+o[0]+'"'+(F.paie===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></label>'+
-    '<label class="f">Suivi<select id="c_bst"><option value="">Tous</option>'+[["suivie","Suivies"],["non","Non suivies"],["retiree","Retirées du suivi"]].map(function(o){ return '<option value="'+o[0]+'"'+(F.statut===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></label></div>';
+    '<label class="f">Suivi<select id="c_bst"><option value="">Tous</option>'+[["suivie","Suivies"],["non","Non suivies"],["retiree","Retirées du suivi"]].map(function(o){ return '<option value="'+o[0]+'"'+(F.statut===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></label>'+
+    '<label class="f">Contrôle<select id="c_bctl"><option value="">Base active</option>'+[["doublons","Doublons possibles"],["retires","Retirés de la base ("+nRet+")"]].map(function(o){ return '<option value="'+o[0]+'"'+(F.ctl===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></label></div>';
   var nSel=Object.keys(sel).filter(function(k){ return sel[k]; }).length;
   h+='<div class="row between"><span class="small muted">'+L.length+' adhérent(s) affiché(s) · '+ent(L.reduce(function(s,r){ return s+r.montant; },0))+' FCFA</span><div class="row">'+
     (mgr?'<label class="small">Cohorte <select id="c_bcoh" style="width:auto">'+annees().concat([Number(TODAY.slice(0,4))+1]).filter(function(v,i,a){ return a.indexOf(v)===i; }).map(function(a){ return '<option'+(String(a)===coh?" selected":"")+'>'+a+'</option>'; }).join("")+'</select></label><button class="btn sm primary" data-act="c_binsel"'+(nSel?'':' disabled')+'>Inscrire la sélection ('+nSel+')</button>':'')+
@@ -716,7 +730,12 @@ function vBase(){
         '<td><b>'+esc(r.nom)+'</b><div class="small muted">'+esc([r.prom, r.mat, r.tel, r.coach?("coach : "+r.coach):""].filter(Boolean).join(" · "))+'</div></td>'+
         '<td class="hide-sm">'+esc(r.commune||"—")+'</td><td class="hide-sm">'+esc(r.forme||"EI (par défaut)")+'</td><td>'+fd(r.date)+'</td><td class="num">'+(r.gratuite?'<span class="small" title="'+esc(r.gratuite)+'">Gratuite</span>':ent(r.montant))+'</td>'+
         '<td>'+(st.k==="suivie"?'<a href="#" data-act="fiche" data-id="'+esc(r.mat)+'"><span class="tag">'+esc(st.lab)+'</span></a>':st.k==="retiree"?'<span class="small muted">'+esc(st.lab)+'</span> ':'')+
-        (mgr && ok && r.mat?'<button class="btn sm ghost" data-act="c_bins" data-id="'+esc(r.mat)+'">'+(st.k==="retiree"?"Réintégrer":"Inscrire au programme")+'</button>':(st.k==="non"?'<span class="small muted">Non suivie</span>':''))+'</td></tr>'; });
+        (r.retrait ? '<span class="small ko">Retiré de la base</span>' : (mgr && ok && r.mat?'<button class="btn sm ghost" data-act="c_bins" data-id="'+esc(r.mat)+'">'+(st.k==="retiree"?"Réintégrer":"Inscrire au programme")+'</button>':(st.k==="non"?'<span class="small muted">Non suivie</span>':'')))+
+        (imp && r.rk ? (r.retrait ? ' <button class="btn sm ghost" data-act="c_breint" data-id="'+esc(r.rk)+'">Réintégrer dans la base</button>' : (st.k!=="suivie" ? ' <button class="btn sm ghost danger" data-act="c_bret" data-id="'+esc(r.rk)+'">Retirer de la base</button>' : '')) : '')+'</td></tr>';
+      if(r.retrait) h+='<tr><td colspan="'+(mgr?7:6)+'" class="small muted">Motif : '+esc(r.retrait.motif)+' · par '+esc(r.retrait.par||"")+' le '+fd(String(r.retrait.le||"").slice(0,10))+'</td></tr>';
+      if(C.bret===r.rk) h+='<tr><td colspan="'+(mgr?7:6)+'"><div class="confirm"><label class="f">Motif du retrait (obligatoire)<input type="text" id="c_bretmotif" placeholder="Ex. : doublon de la ligne du 12/06, saisie par erreur, entreprise non adhérente"></label>'+
+        '<p class="small muted">La ligne sort de la base, des compteurs d\'adhérents et de la valeur des cartes. Elle reste visible dans « Contrôle → Retirés de la base » et peut être réintégrée.</p>'+
+        '<div class="row"><button class="btn sm ghost" data-act="c_bretno">Retour</button><button class="btn sm primary danger" data-act="c_bretok" data-id="'+esc(r.rk)+'">Retirer de la base</button></div></div></td></tr>'; });
     h+='</tbody></table></div>';
     if(L.length>N) h+='<div class="row"><button class="btn sm ghost" data-act="c_bmore">Afficher 100 adhérents de plus ('+(L.length-N)+' restants)</button></div>';
   }
@@ -1174,6 +1193,17 @@ function click(t, a){
   if(a==="c_aedit"){ var x=ADH.filter(function(z){ return z.id===id; })[0]; if(!x) return;
     C.adh={id:x.id, date:x.date, entTxt:x.entrepriseId?(x.entrepriseNom+" · "+x.entrepriseId):"", nom:x.entrepriseId?"":x.entrepriseNom, matricule:x.entrepriseId?"":x.matricule, categorie:x.categorie, montant:x.montant, nature:x.nature, echeance:x.echeance, mode:x.modePaiement||"Espèces", recu:x.recu||""};
     APP().render(); window.scrollTo(0,0); return; }
+  if(a==="c_bret"){ C.bret=id; APP().render(); setTimeout(function(){ var m=document.getElementById("c_bretmotif"); if(m) m.focus(); },50); return; }
+  if(a==="c_bretno"){ C.bret=null; APP().render(); return; }
+  if(a==="c_bretok"){ var mo=String((document.getElementById("c_bretmotif")||{}).value||"").trim(); if(!mo){ toast("Indiquez le motif du retrait."); return; }
+    var Rt=JSON.parse(JSON.stringify(retraits())), ln=lignesImporteesToutes().filter(function(l){ return l._rk===id; })[0]||{};
+    Rt[id]={motif:mo, par:ME().email, le:new Date().toISOString(), nom:ln.nom||"", mat:ln.mat||"", date:ln.date||""};
+    DB.save("cade_param", "base_retraits", {items:Rt, majLe:new Date().toISOString(), majPar:ME().email});
+    APP().journal("adhesion", null, "Adhérent retiré de la base : "+(ln.nom||id)+(ln.mat?" ("+ln.mat+")":"")+" · motif : "+mo);
+    C.bret=null; toast("Adhérent retiré de la base."); APP().render(); return; }
+  if(a==="c_breint"){ var Rr=JSON.parse(JSON.stringify(retraits())), lr=Rr[id]||{}; delete Rr[id];
+    DB.save("cade_param", "base_retraits", {items:Rr, majLe:new Date().toISOString(), majPar:ME().email});
+    APP().journal("adhesion", null, "Adhérent réintégré dans la base : "+(lr.nom||id)); toast("Adhérent réintégré dans la base."); APP().render(); return; }
   if(a==="c_aannul"){ C.annuler=id; APP().render(); return; }
   if(a==="c_aannulno"){ C.annuler=null; APP().render(); return; }
   if(a==="c_aannulok"){ var mo=String((document.getElementById("c_motif")||{}).value||"").trim(); if(!mo){ toast("Indiquez le motif de l'annulation."); return; }
@@ -1205,7 +1235,7 @@ function change(t){
   if(id==="c_byear"){ C.baseAn=Number(t.value); C.bsel={}; C.bn=100; APP().render(); return true; }
   if(id==="c_bcoh"){ C.bcoh=t.value; APP().render(); return true; }
   if(t.hasAttribute("data-bsel")){ C.bsel=C.bsel||{}; C.bsel[t.getAttribute("data-bsel")]=t.checked; APP().render(); return true; }
-  var bfm={c_bcom:"commune", c_bfor:"forme", c_bmois:"mois", c_bst:"statut", c_bpaie:"paie"}; if(bfm[id]){ baseFiltres()[bfm[id]]=t.value; C.bn=100; APP().render(); return true; }
+  var bfm={c_bcom:"commune", c_bfor:"forme", c_bmois:"mois", c_bst:"statut", c_bpaie:"paie", c_bctl:"ctl"}; if(bfm[id]){ baseFiltres()[bfm[id]]=t.value; C.bn=100; APP().render(); return true; }
   if(id==="c_pan"||id==="c_cyear"||id==="c_peyear"){ C.per.annee=Number(t.value); APP().render(); return true; }
   if(id==="c_plyear"){ C.planAnnee=Number(t.value); C.planEdit=null; APP().render(); return true; }
   if(id==="c_jaxe"){ C.jf.axe=t.value; APP().render(); return true; }
