@@ -1087,6 +1087,11 @@ function caissePrint(){
 var GC={brand:"#17342C", accent:"#B8741F", good:"#2D7A4C", bleu:"#4F7FA3", gris:"#9AA8A2", ink:"#18241F", muted:"#56655F", line:"#D6DDD5", bad:"#B03F2C"};
 function fmtCourt(v){ v=Number(v)||0; var a=Math.abs(v); if(a>=1e6) return (Math.round(v/1e5)/10).toString().replace(".",",")+" M"; if(a>=1e3) return Math.round(v/1e3)+" k"; return String(Math.round(v)); }
 function niceMax(v){ if(!(v>0)) return 1; var e=Math.pow(10, Math.floor(Math.log(v)/Math.LN10)), f=v/e; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e; }
+/* Version 1.12 : les graphiques reprennent les couleurs du thème choisi (fond toujours blanc pour l'impression) */
+function couleursTheme(){ try{ var cs=getComputedStyle(document.documentElement), g=function(v,d){ var x=String(cs.getPropertyValue(v)||"").trim(); return /^#[0-9a-f]{6}$/i.test(x)?x:d; };
+  var sombre=/nuit|dark/.test(document.documentElement.getAttribute("data-theme")||"") || (document.documentElement.getAttribute("data-theme")==="auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+  GC.brand=sombre?"#17342C":g("--brand","#17342C"); GC.accent=sombre?"#B8741F":g("--accent","#B8741F"); GC.bleu=sombre?"#4F7FA3":g("--segB","#4F7FA3"); GC.good=sombre?"#2D7A4C":g("--good","#2D7A4C");
+  if(GC.bleu.toLowerCase()===GC.accent.toLowerCase()) GC.bleu="#7A8CA3"; }catch(e){} }
 function ykImg(c){ return {png:c.toDataURL("image/png"), jpg:c.toDataURL("image/jpeg", 0.9)}; }
 var MOIS_COURTS=["Janv.","Févr.","Mars","Avr.","Mai","Juin","Juil.","Août","Sept.","Oct.","Nov.","Déc."];
 function ykCanvas(w,h){ var c=document.createElement("canvas"); c.width=w; c.height=h; var x=c.getContext("2d"); x.fillStyle="#FFFFFF"; x.fillRect(0,0,w,h); x.textBaseline="middle"; return {c:c, x:x}; }
@@ -1131,6 +1136,7 @@ function typeRapport(t){ return {mois:"mensuel", trimestre:"trimestriel", semest
 /* Les quatre graphiques de la période : recettes par mois, courbe cumulée, objectifs, activités par axe, indicateurs */
 function graphiquesCade(K, P, Pl){
   if(!document.createElement("canvas").getContext) return [];
+  couleursTheme();
   var y=Number(String(P.debut).slice(0,4)), Dm=recettesMoisData(y), m1=Number(String(plan(y).debutFin).slice(5,7))||1, m2=Number(String(P.fin).slice(5,7));
   var mois=[]; for(var m=m1; m<=m2; m++) mois.push(m); if(!mois.length) mois=[m2];
   var out=[], lab=mois.map(function(m){ return MOIS_COURTS[m-1]; }), get=function(c){ return mois.map(function(m){ return Dm.mo[m-1][c]; }); };

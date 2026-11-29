@@ -174,3 +174,11 @@ Les repères en wolof, la bibliothèque d'actions, les réponses proposées dans
 - Tableau de bord du portefeuille : carte « Parcours des masterclasses · MC1 à MC11 » (entreprises concernées par le PDI, parcours terminés, potentiel par segment), à côté des six volets FVE.
 - Aucune nouvelle règle Firestore.
 - Version 1.11.1 : choix « Contenu » à côté des boutons PDF / Word / Excel : Synthèse (chiffres clés, graphiques, indicateurs, équipe, PE par prestation ; environ 5 pages pour l'année) ou Complet (avec en annexe les adhésions de la base, les cartes à relancer, les recettes PE et le journal des activités). Synthèse par défaut pour l'année, Complet pour les autres périodes.
+
+## Thèmes et confort d'affichage (version 1.12)
+- Bouton « Thème » en haut de chaque écran → écran « Apparence ».
+- 8 thèmes : Automatique (suit le mode clair/sombre de l'appareil), Saloum (vert et or, par défaut), Océan Atlantique, Terre du Sahel, Bissap, Ardoise, Nuit, Nuit bleue.
+- Taille du texte (normale, confort, grande) et densité (aérée, compacte).
+- Le choix est gardé sur l'appareil : chaque membre de l'équipe peut avoir le sien. Les graphiques reprennent les couleurs du thème (fond blanc pour l'impression).
+- Finitions : cartes en léger relief, barre latérale en dégradé, champs de saisie mis en valeur, tableaux plus lisibles.
+- Aucune nouvelle règle Firestore.

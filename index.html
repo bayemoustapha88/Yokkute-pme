@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="app.css">
+<script>try{var d=document.documentElement;d.setAttribute("data-theme",localStorage.getItem("yk_theme")||"auto");d.setAttribute("data-taille",localStorage.getItem("yk_taille")||"normal");d.setAttribute("data-densite",localStorage.getItem("yk_densite")||"aeree");}catch(e){}</script>
 </head>
 <body>
 <div id="outside"></div>
@@ -24,6 +25,7 @@
   <main>
     <div class="topbar">
       <span></span>
+      <button class="pill themebtn" data-act="go" data-v="apparence" type="button" title="Changer le thème et l'affichage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.9 2-2 0-.6-.3-1-.6-1.4-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.2-4-7.5-9-7.5z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7" r="1.2"/></svg><span>Thème</span></button>
       <button class="pill sync" id="sync" type="button" title="État de la synchronisation"><i></i><span>…</span></button>
     </div>
     <div class="content" id="app"></div>

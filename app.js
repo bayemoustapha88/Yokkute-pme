@@ -108,6 +108,48 @@ function vRefus(m){
     '<button class="btn" data-act="signout">Changer de compte</button></div></div>';
 }
 
+/* ================= Apparence · version 1.12 =================
+   Thème, taille du texte et densité : gardés sur l'appareil (localStorage), appliqués avant l'affichage par index.html. */
+var THEMES=[
+ {id:"auto", nom:"Automatique", desc:"Saloum le jour, Nuit si l'appareil est en mode sombre", c:["#17342C","#F3F5F1","#B8741F","#FFFFFF","#0C1612"]},
+ {id:"saloum", nom:"Saloum", desc:"Vert profond et or : l'identité du CADE", c:["#17342C","#F3F5F1","#B8741F","#FFFFFF"]},
+ {id:"ocean", nom:"Océan Atlantique", desc:"Bleu marine et turquoise, frais et clair", c:["#14365C","#F2F6FA","#0E8F9B","#FFFFFF"]},
+ {id:"sahel", nom:"Terre du Sahel", desc:"Terre cuite et ocre, chaleureux", c:["#7A3B1E","#F7F1EA","#C47F12","#FFFDF9"]},
+ {id:"bissap", nom:"Bissap", desc:"Pourpre et rose, élégant", c:["#5B1A4A","#F8F2F6","#B83C70","#FFFFFF"]},
+ {id:"ardoise", nom:"Ardoise", desc:"Gris ardoise et bleu vif, sobre et moderne", c:["#2B3445","#F5F6F8","#3B6FE0","#FFFFFF"]},
+ {id:"nuit", nom:"Nuit", desc:"Sombre, vert et or : repose les yeux le soir", c:["#0C1612","#111A16","#E2A253","#18231E"], sombre:true},
+ {id:"nuitbleue", nom:"Nuit bleue", desc:"Sombre, bleu nuit et turquoise", c:["#0A1220","#0F1724","#4FC3CF","#162133"], sombre:true}
+];
+function prefApp(k, def){ try{ return localStorage.getItem(k) || def; }catch(e){ return def; } }
+function appliquerApparence(){
+  var d=document.documentElement, t=prefApp("yk_theme","auto"); if(t==="dark") t="nuit";
+  d.setAttribute("data-theme", t); d.setAttribute("data-taille", prefApp("yk_taille","normal")); d.setAttribute("data-densite", prefApp("yk_densite","aeree"));
+  var m=document.querySelector('meta[name="theme-color"]'); if(m){ var th=THEMES.filter(function(x){ return x.id===t; })[0]; m.setAttribute("content", th ? th.c[0] : "#17342C"); }
+}
+function choisirApp(k, v){ try{ localStorage.setItem(k, v); }catch(e){} appliquerApparence(); render(); }
+appliquerApparence();
+function vApparence(){
+  var t=prefApp("yk_theme","auto"); if(t==="dark") t="nuit";
+  var ta=prefApp("yk_taille","normal"), de=prefApp("yk_densite","aeree");
+  function apercu(c){ var sombre=c.length>4 || false;
+    return '<div class="tp" aria-hidden="true"><div class="s" style="background:'+c[0]+'"><i></i><i></i><i></i><i></i></div>'+
+      '<div class="m" style="background:'+c[1]+'"><div class="c" style="background:'+c[3]+';box-shadow:0 1px 4px rgba(0,0,0,.12)"><i style="background:'+c[2]+';width:60%"></i><i style="background:rgba(0,0,0,.12);width:85%"></i><i style="background:rgba(0,0,0,.08);width:70%"></i></div>'+
+      '<span class="b" style="background:'+c[2]+'"></span></div></div>'; }
+  var h='<div><p class="eyebrow">Personnaliser</p><h1>Apparence</h1></div>';
+  h+='<p class="muted" style="max-width:72ch">Choisissez le thème, la taille du texte et la densité qui vous conviennent. Le choix est gardé sur cet appareil : chaque membre de l\'équipe peut avoir le sien.</p>';
+  h+='<section class="card"><h2>Thème de couleurs</h2><div class="themes">'+THEMES.map(function(x){
+      return '<button class="themecard" data-act="theme" data-t="'+x.id+'" aria-pressed="'+(t===x.id)+'">'+apercu(x.c)+
+        '<div class="nm"><span>'+esc(x.nom)+'</span>'+(t===x.id?'<span class="ok">✓ Actif</span>':'')+'</div><span class="small muted">'+esc(x.desc)+'</span></button>'; }).join("")+'</div></section>';
+  h+='<div class="grid g2"><section class="card"><h2>Taille du texte</h2><p class="small muted">Pour lire plus confortablement, surtout sur grand écran ou en réunion.</p><div class="optrow">'+
+    [["normal","Normale"],["confort","Confort"],["grand","Grande"]].map(function(o){ return '<button data-act="taille" data-t="'+o[0]+'" aria-pressed="'+(ta===o[0])+'">'+o[1]+'</button>'; }).join("")+'</div></section>'+
+    '<section class="card"><h2>Densité de l\'affichage</h2><p class="small muted">« Compacte » montre plus de lignes à l\'écran, utile pour les longues listes.</p><div class="optrow">'+
+    [["aeree","Aérée"],["compacte","Compacte"]].map(function(o){ return '<button data-act="densite" data-t="'+o[0]+'" aria-pressed="'+(de===o[0])+'">'+o[1]+'</button>'; }).join("")+'</div></section></div>';
+  h+='<section class="card"><h2>Aperçu</h2><div class="grid g3">'+kpi("1 702 400","FCFA encaissés")+kpi("709","adhérents dans la base")+kpi("12 %","de la cible")+'</div>'+
+    '<div class="row"><button class="btn primary" type="button">Bouton principal</button><button class="btn" type="button">Bouton</button><span class="seg A">A · '+esc(SEGLAB.A)+'</span><span class="seg B">B · '+esc(SEGLAB.B)+'</span><span class="seg C">C · '+esc(SEGLAB.C)+'</span>'+feuChip("Vert")+feuChip("Orange")+feuChip("Rouge")+'</div>'+
+    '<div class="bar"><span style="width:62%;background:var(--accent)"></span></div></section>';
+  return h+'<div class="row"><button class="btn" data-act="themereset">Revenir aux réglages d\'origine</button></div>';
+}
+
 /* ================= Tableau de bord ================= */
 /* Version 1.11 : parcours des masterclasses dans le portefeuille, comme les six volets FVE.
    Concernées = entreprises dont le PDI comporte une action outillée par la masterclass ; terminées = toutes ces actions faites ;
@@ -913,6 +955,7 @@ function render(){
     if(v==="tableau") html=vTableau(); else if(v==="entreprises") html=vEntreprises(); else if(v==="newent") html=vEntForm(); else if(v==="fiche") html=vFiche();
     else if(v==="diag") html=S.diag?vDiag():vDiagPick(); else if(v==="pdi") html=vPDI(); else if(v==="visite") html=vVisite(); else if(v==="taches") html=vTaches();
     else if(v==="cade") html=window.YK_CADE.view();
+    else if(v==="apparence") html=vApparence();
     else if(v==="rapports") html=vRapports(); else if(v==="biblio") html=vBiblio(); else if(v==="ressources") html=vRessources(); else html=vEquipe();
   }catch(err){ console.error(err); html='<section class="card"><h2>Erreur d\'affichage</h2><p class="small">'+esc(err.message)+'</p><button class="btn" data-act="go" data-v="tableau">Retour au tableau de bord</button></section>'; }
   if(ME.role==="lecteur") html='<p class="ro-banner">Accès en lecture seule : vous consultez le portefeuille sans pouvoir le modifier.</p>'+html;
@@ -965,6 +1008,10 @@ document.addEventListener("click", function(ev){
   var t=ev.target.closest("[data-act]"); if(!t) return;
   var a=t.getAttribute("data-act"); if(t.tagName==="A") ev.preventDefault();
   if(a.indexOf("c_")===0){ window.YK_CADE.click(t, a); return; }
+  if(a==="theme"){ choisirApp("yk_theme", t.getAttribute("data-t")); return; }
+  if(a==="taille"){ choisirApp("yk_taille", t.getAttribute("data-t")); return; }
+  if(a==="densite"){ choisirApp("yk_densite", t.getAttribute("data-t")); return; }
+  if(a==="themereset"){ try{ ["yk_theme","yk_taille","yk_densite"].forEach(function(k){ localStorage.removeItem(k); }); }catch(e){} appliquerApparence(); render(); toast("Réglages d'origine rétablis."); return; }
   if(a==="signin"){ DB.signIn().catch(function(e){ toast("Connexion impossible : "+(e&&e.message||e)); }); return; }
   if(a==="signout"){ DB.signOut(); return; }
   if(a==="go"){ if(t.getAttribute("data-v")==="diag") S.diag=null; S.edit=null; S.newTask=null; go(t.getAttribute("data-v")); }
