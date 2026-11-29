@@ -109,6 +109,23 @@ function vRefus(m){
 }
 
 /* ================= Tableau de bord ================= */
+/* Version 1.11 : parcours des masterclasses dans le portefeuille, comme les six volets FVE.
+   Concernées = entreprises dont le PDI comporte une action outillée par la masterclass ; terminées = toutes ces actions faites ;
+   potentiel = entreprises diagnostiquées dont le segment la recommande (MC11 : formes collectives seulement). */
+function vMcPortefeuille(L){
+  var codes=Object.keys(MC), lignes=codes.map(function(c){ var conc=0, fin=0, pot=0;
+    L.forEach(function(e){ var A=(e.pdi||[]).filter(function(p){ return mcOf(p)===c; });
+      if(A.length){ conc++; if(A.every(function(p){ return p.statut==="Fait"; })) fin++; }
+      if(e.notes && MC[c].rec.indexOf(segOf(e))>=0 && (!MC[c].collectif || estCollectif(e.forme))) pot++; });
+    return {c:c, conc:conc, fin:fin, pot:pot}; });
+  var tc=lignes.reduce(function(s,l){ return s+l.conc; },0), tf=lignes.reduce(function(s,l){ return s+l.fin; },0);
+  var h='<section class="card"><div class="row between"><h2>Parcours des masterclasses · MC1 à MC11</h2><span class="small muted">'+tf+' parcours terminé(s) sur '+tc+' prévu(s) dans les PDI</span></div><div class="grid g2" style="gap:6px 24px">';
+  lignes.forEach(function(l){ var r=l.conc?l.fin/l.conc:0;
+    h+='<div style="display:flex;flex-direction:column;gap:4px"><div class="row between" style="flex-wrap:nowrap"><span class="small" style="min-width:0"><b>'+l.c+'</b> '+esc(MC[l.c].t)+'</span>'+
+      '<b class="num small" title="Terminées / concernées par le PDI">'+l.fin+' / '+l.conc+'</b></div><div class="bar"><span style="width:'+(r*100)+'%;background:var(--good)"></span></div>'+
+      '<span class="small muted">'+(l.conc?Math.round(r*100)+' % terminé · ':'Aucune action de PDI liée · ')+l.pot+' entreprise(s) diagnostiquée(s) du segment visé</span></div>'; });
+  return h+'</div><p class="small muted">Concernées : entreprises dont le PDI contient une action outillée par la masterclass. Terminées : toutes ces actions sont faites. Le potentiel indique les entreprises dont le segment est visé par la masterclass (MC11 : GIE, coopératives et associations).</p></section>';
+}
 function vTableau(){
   var L=ENT, diag=L.filter(function(e){return e.notes;}), pdi=L.filter(function(e){return e.pdiValide;});
   var vm=0; L.forEach(function(e){ (e.visites||[]).forEach(function(v){ if(v.date.slice(0,7)===TODAY.slice(0,7)) vm++; }); });
@@ -140,7 +157,7 @@ function vTableau(){
   needs.forEach(function(c){ h+='<div style="display:flex;flex-direction:column;gap:4px"><div class="row between" style="flex-wrap:nowrap"><span class="small" style="min-width:0">'+esc(MOD[c])+'</span><b class="num">'+need[c]+'</b></div><div class="bar"><span style="width:'+(need[c]/maxn*100)+'%;background:var(--accent)"></span></div></div>'; });
   h+='</section><section class="card"><h2>Formalisation · six volets FVE</h2>';
   VOLETS.forEach(function(V,i){ var r=vol[i].app?vol[i].o/vol[i].app:0; h+='<div style="display:flex;flex-direction:column;gap:4px"><div class="row between"><span class="small">'+V.nom+' <span class="muted">('+modShort(V.u)+')</span></span><b class="num small">'+vol[i].o+' / '+vol[i].app+'</b></div><div class="bar"><span style="width:'+(r*100)+'%;background:var(--good)"></span></div></div>'; });
-  h+='</section></div><div class="grid g2"><section class="card"><h2>Segments d\'encadrement</h2>';
+  h+='</section></div>'+vMcPortefeuille(L)+'<div class="grid g2"><section class="card"><h2>Segments d\'encadrement</h2>';
   ["A","B","C"].forEach(function(s){ h+='<div style="display:flex;flex-direction:column;gap:4px"><div class="row between"><span>'+segChip(s)+'</span><b class="num">'+seg[s]+'</b></div><div class="bar"><span style="width:'+(seg[s]/maxs*100)+'%;background:var(--seg'+s+')"></span></div></div>'; });
   h+='<p class="small muted">'+aDiag+' entreprise(s) encore à diagnostiquer.</p></section><section class="card"><h2>Suivi trimestriel</h2>';
   ["Vert","Orange","Rouge"].forEach(function(f){ h+='<div class="row between">'+feuChip(f)+'<b class="num">'+feux[f]+'</b></div>'; });

@@ -166,3 +166,11 @@ Les repères en wolof, la bibliothèque d'actions, les réponses proposées dans
 - Sous chaque nom de la base des adhérents : « Voir les informations » (fiche complète : matricule, date, forme, organisation, promoteur, téléphone, adresse, commune, activité, coach, montant, suivi) et « Modifier les informations ».
 - Les corrections sont tracées (auteur, date, mention « corrigé »), inscrites au journal d'activité, et restent valables après un nouvel import de la liste CCIAK. Le montant de la carte suit la forme juridique et la gratuité du coach.
 - « Modifier » : propriétaire, responsable portefeuille et conseillers. « Voir » : toute l'équipe. Aucune nouvelle règle Firestore.
+
+## Rapports avec graphiques, total des recettes, parcours des masterclasses (version 1.11)
+- Activités CADE → Tableau de bord : choisir la période (mois, trimestre, semestre, année) puis « Générer le rapport mensuel / trimestriel / semestriel / annuel avec graphiques » en PDF, Word ou Excel.
+- Graphiques (dans l'application et dans les rapports PDF et Word) : recettes encaissées par mois (cartes, PE, prestations), courbe cumulée des recettes et de la cible, taux de réalisation des objectifs financiers, activités par axe, taux de réalisation des indicateurs.
+- Nouvelle fenêtre « Total des recettes du CADE » en tête du tableau de bord : total encaissé, détail cartes / PE / prestations, montants à recevoir, taux et projection.
+- Tableau de bord du portefeuille : carte « Parcours des masterclasses · MC1 à MC11 » (entreprises concernées par le PDI, parcours terminés, potentiel par segment), à côté des six volets FVE.
+- Aucune nouvelle règle Firestore.
+- Version 1.11.1 : choix « Contenu » à côté des boutons PDF / Word / Excel : Synthèse (chiffres clés, graphiques, indicateurs, équipe, PE par prestation ; environ 5 pages pour l'année) ou Complet (avec en annexe les adhésions de la base, les cartes à relancer, les recettes PE et le journal des activités). Synthèse par défaut pour l'année, Complet pour les autres périodes.

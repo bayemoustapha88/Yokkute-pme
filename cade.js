@@ -1,4 +1,4 @@
-/* Yokkute PME — module « Activités CADE » (version 1.10.4 : boutons « Voir » et « Modifier » les informations d'un adhérent ; v1.10.3 : bouton « Retirer de la base » avec motif, filtres Doublons possibles et Retirés ; v1.10.2 : la base affiche l'encaissé de la caisse du CADE ; v1.10.1 : base des adhérents = liste CCIAK seule, aperçu d'import sans les montants à recevoir ; v1.10 : recettes comptées à partir du début de la gestion financière du CADE (1er mars 2026), à partir du journal des recettes ; montants « À recevoir » non comptés ; v1.9.2 : conseillers autorisés à importer le journal des recettes et la base, et à modifier le plan ; v1.9.1 : journal des recettes à une feuille par mois, réutilisable chaque année, chaque recette dans sa section ; v1.8.1 : prestations de service par type, clients hors suivi ; v1.8 : import du journal des recettes de la caisse ; v1.7.1 : adhésions gratuites des programmes partenaires ; v1.7 : base des adhérents et cohortes ; v1.6 : recettes de la Plateforme électronique (PE) ; v1.5 : exports PDF / Word / Excel, pilotage ouvert à toute l'équipe).
+/* Yokkute PME — module « Activités CADE » (version 1.11.1 : rapport de synthèse ou complet ; v1.11 : rapport mensuel, trimestriel, semestriel et annuel avec graphiques, fenêtre « Total des recettes du CADE » ; v1.10.4 : boutons « Voir » et « Modifier » les informations d'un adhérent ; v1.10.3 : bouton « Retirer de la base » avec motif, filtres Doublons possibles et Retirés ; v1.10.2 : la base affiche l'encaissé de la caisse du CADE ; v1.10.1 : base des adhérents = liste CCIAK seule, aperçu d'import sans les montants à recevoir ; v1.10 : recettes comptées à partir du début de la gestion financière du CADE (1er mars 2026), à partir du journal des recettes ; montants « À recevoir » non comptés ; v1.9.2 : conseillers autorisés à importer le journal des recettes et la base, et à modifier le plan ; v1.9.1 : journal des recettes à une feuille par mois, réutilisable chaque année, chaque recette dans sa section ; v1.8.1 : prestations de service par type, clients hors suivi ; v1.8 : import du journal des recettes de la caisse ; v1.7.1 : adhésions gratuites des programmes partenaires ; v1.7 : base des adhérents et cohortes ; v1.6 : recettes de la Plateforme électronique (PE) ; v1.5 : exports PDF / Word / Excel, pilotage ouvert à toute l'équipe).
    Référentiel des 9 axes de la fiche de poste, plan annuel (objectifs), journal des réalisations,
    ventes de cartes d'adhésion et tableau de bord prévu / réalisé.
    Collections Firestore : realisations, adhesions, adherents et recettes_import (lots importés), recettes_pe, cade_param. */
@@ -343,7 +343,7 @@ function rulesWarn(){
 
 /* ================= Écran : tableau de bord ================= */
 function vTableau(){
-  var per=C.per, K=calc(per), P=K.P, Pl=plan(per.annee), part=P.part, ec=ecoule(P), h=perSelect()+barreExport("Télécharger le rapport de la période");
+  var per=C.per, K=calc(per), P=K.P, Pl=plan(per.annee), part=P.part, ec=ecoule(P), h=perSelect()+barreExport("Générer le rapport "+typeRapport(per.type)+" avec graphiques");
   if(!Pl.existe) h+='<p class="ro-banner">Les cibles affichées sont des <b>valeurs d\'exemple</b>. Le propriétaire, le responsable portefeuille ou un conseiller les remplace dans « Plan annuel et référentiel ».</p>';
   function fin(lib, real, cibleAn, sous){
     var cib=cibleAn*part, t=pct(real,cib), proj=ec>0 && ec<1 ? real/ec : null;
@@ -351,15 +351,24 @@ function vTableau(){
       '<span class="small"><b style="color:'+couleur(t)+'">'+(t==null?"—":t+" %")+'</b> de la cible de la période ('+ent(cib)+' FCFA)</span>'+
       (sous?'<span class="small muted">'+sous+'</span>':'')+(proj!=null?'<span class="small muted">Projection fin de période au rythme actuel : '+ent(proj)+' FCFA</span>':'')+'</div>';
   }
+  /* Version 1.11 : fenêtre « Total des recettes du CADE » toujours visible en tête du tableau des activités */
+  (function(){ var tot=K.cartes+K.pe+K.presta, cib=(cibleCartes(Pl)+ciblePE(Pl)+Pl.prestations)*part, t=pct(tot,cib), arec=K.aRecevoir.reduce(function(s,l){ return s+num(l.montant); },0), proj=ec>0 && ec<1 ? tot/ec : null;
+    h+='<section class="card" style="border:2px solid var(--brand);background:linear-gradient(135deg,var(--surface),var(--accent-soft))"><div class="row between" style="align-items:flex-start"><div>'+
+      '<p class="eyebrow" style="margin:0">Total des recettes du CADE · '+esc(P.label)+'</p>'+
+      '<b class="num" style="font-family:var(--f-display);font-size:2.4rem;line-height:1.1">'+ent(tot)+' <span class="small muted">FCFA encaissés</span></b>'+
+      '<div class="small">Cartes '+ent(K.cartes)+' · Plateforme électronique '+ent(K.pe)+' · Prestations '+ent(K.presta)+(arec?' · <span style="color:var(--warn)">'+ent(arec)+' à recevoir (non comptés)</span>':'')+'</div></div>'+
+      '<div style="min-width:220px;text-align:right"><b class="num" style="font-size:1.8rem;color:'+couleur(t)+'">'+(t==null?"—":t+" %")+'</b><div class="small muted">de la cible de la période ('+ent(cib)+' FCFA)</div>'+
+      (proj!=null?'<div class="small muted">Projection fin de période : '+ent(proj)+' FCFA</div>':'')+'</div></div>'+barre(t)+'</section>'; })();
   h+='<section class="card"><div class="row between"><h2>Objectifs financiers · '+esc(P.label)+'</h2><span class="small muted">Période écoulée : '+Math.round(ec*100)+' %</span></div><div class="grid g4">'+
     fin("Recettes des cartes d'adhésion", K.cartes, cibleCartes(Pl), K.cartesEnc.length+" carte(s) encaissée(s) par le CADE depuis le "+fd(K.debutFin)+" · "+K.cartesNb+" adhérent(s) dans la base"+(K.cartesGrat?", dont "+K.cartesGrat+" gratuite(s)":""))+
     fin("Recettes de la Plateforme électronique (PE)", K.pe, ciblePE(Pl), K.peNb+" recette(s) · étiquettes, logos, factures, supports…")+
     fin("Recettes des prestations du CADE", K.presta, Pl.prestations, "Business plans et prestations encaissés"+(K.prestaJ.length?" · dont "+K.prestaJ.length+" opération(s) du journal de caisse":"")+(K.aRecevoir.length?" · "+ent(K.aRecevoir.reduce(function(s,l){ return s+num(l.montant); },0))+" FCFA à recevoir, non comptés":""))+
     fin("Financements obtenus par les entreprises", K.financ, Pl.financements, "Montant demandé : "+ent(K.demande)+" FCFA")+'</div>'+
-    '<p class="small muted">Total des recettes propres (cartes + PE + prestations) : <b>'+ent(K.cartes+K.pe+K.presta)+' FCFA</b> sur une cible de '+ent((cibleCartes(Pl)+ciblePE(Pl)+Pl.prestations)*part)+' FCFA pour la période ('+(pct(K.cartes+K.pe+K.presta,(cibleCartes(Pl)+ciblePE(Pl)+Pl.prestations)*part)==null?"—":pct(K.cartes+K.pe+K.presta,(cibleCartes(Pl)+ciblePE(Pl)+Pl.prestations)*part)+" %")+').</p></section>';
+    '</section>';
 
   h+=vPrestaTypes(K, P);
   h+=recettesParMois(Number(String(P.debut).slice(0,4)));
+  h+=vGraphiques(K, P, Pl);
   h+='<section class="card"><h2>Prévu et réalisé par axe de la fiche de poste</h2><div class="tablewrap"><table><thead><tr><th>Axe</th><th>Indicateur</th><th class="num">Réalisé</th><th class="num">Cible</th><th>Taux</th></tr></thead><tbody>';
   INDIC.forEach(function(i){ var r=K.ind[i.id], c=Math.round(Pl.cibles[i.id]*part*10)/10, t=pct(r,c);
     h+='<tr><td><span class="tag">'+i.axe+'</span></td><td>'+esc(i.lib)+(i.src!=="real"?' <span class="small muted">(auto)</span>':'')+'</td><td class="num"><b>'+ent(r)+'</b></td><td class="num">'+nf(c)+'</td><td><div class="row" style="flex-wrap:nowrap;gap:8px">'+barre(t)+'<b class="small num" style="color:'+couleur(t)+';min-width:44px">'+(t==null?"—":t+" %")+'</b></div></td></tr>'; });
@@ -545,7 +554,7 @@ function vPrestaTypes(K, P){
     '<p class="small muted">Business plans, agréments (local, FRA), dossiers de crédit, formations payantes et conseil au forfait : saisies du journal des activités avec un montant, et lignes reprises du journal de caisse.</p>';
   return h+'</section>';
 }
-function recettesParMois(y){
+function recettesMoisData(y){
   var mo=[], tot={adh:0, ren:0, pe:0, pr:0}, an=String(y), CE=cartesEncaissees();
   for(var m=1;m<=12;m++){ var k=an+"-"+String(m).padStart(2,"0"), inM=function(d){ return String(d||"").slice(0,7)===k; };
     var A=CE.filter(function(x){ return inM(x.date); });
@@ -553,7 +562,10 @@ function recettesParMois(y){
       pe:somme(valides(PE).filter(function(x){ return inM(x.date) && encaisseDate(x.date); })),
       pr:REAL.filter(function(x){ return inM(x.date) && encaisseDate(x.date); }).reduce(function(s,x){ return s+num(x.montant); },0)+prestaImporteesPayees().filter(function(l){ return inM(l.date); }).reduce(function(s,l){ return s+num(l.montant); },0)};
     r.t=r.adh+r.ren+r.pe+r.pr; ["adh","ren","pe","pr"].forEach(function(c){ tot[c]+=r[c]; }); mo.push(r); }
-  var T=tot.adh+tot.ren+tot.pe+tot.pr; if(!T) return "";
+  return {mo:mo, tot:tot, T:tot.adh+tot.ren+tot.pe+tot.pr};
+}
+function recettesParMois(y){
+  var Dm=recettesMoisData(y), mo=Dm.mo, tot=Dm.tot, an=String(y), T=Dm.T; if(!T) return "";
   var h='<section class="card"><div class="row between"><h2>Recettes propres '+an+' par mois</h2><span class="small muted">Encaissé par le CADE à partir du '+fd(plan(y).debutFin)+' (journal des recettes et saisies de l\'application)</span></div><div class="tablewrap"><table><thead><tr><th>Mois</th><th class="num">Adhésions</th><th class="num">Renouvellements</th><th class="num">Plateforme électronique</th><th class="num">BP et prestations</th><th class="num">Total</th></tr></thead><tbody>';
   mo.forEach(function(r){ if(!r.t) return; h+='<tr><td>'+MOISN[r.m-1]+'</td><td class="num">'+ent(r.adh)+'</td><td class="num">'+ent(r.ren)+'</td><td class="num">'+ent(r.pe)+'</td><td class="num">'+ent(r.pr)+'</td><td class="num"><b>'+ent(r.t)+'</b></td></tr>'; });
   h+='<tr><td><b>Total</b></td><td class="num"><b>'+ent(tot.adh)+'</b></td><td class="num"><b>'+ent(tot.ren)+'</b></td><td class="num"><b>'+ent(tot.pe)+'</b></td><td class="num"><b>'+ent(tot.pr)+'</b></td><td class="num"><b>'+ent(T)+'</b></td></tr>';
@@ -1070,9 +1082,91 @@ function caissePrint(){
   APP().printHTML(h);
 }
 
+/* ================= Graphiques · version 1.11 =================
+   Dessinés sur un canvas puis convertis en image PNG : affichés dans l'application et repris dans les rapports PDF et Word. */
+var GC={brand:"#17342C", accent:"#B8741F", good:"#2D7A4C", bleu:"#4F7FA3", gris:"#9AA8A2", ink:"#18241F", muted:"#56655F", line:"#D6DDD5", bad:"#B03F2C"};
+function fmtCourt(v){ v=Number(v)||0; var a=Math.abs(v); if(a>=1e6) return (Math.round(v/1e5)/10).toString().replace(".",",")+" M"; if(a>=1e3) return Math.round(v/1e3)+" k"; return String(Math.round(v)); }
+function niceMax(v){ if(!(v>0)) return 1; var e=Math.pow(10, Math.floor(Math.log(v)/Math.LN10)), f=v/e; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e; }
+function ykImg(c){ return {png:c.toDataURL("image/png"), jpg:c.toDataURL("image/jpeg", 0.9)}; }
+var MOIS_COURTS=["Janv.","Févr.","Mars","Avr.","Mai","Juin","Juil.","Août","Sept.","Oct.","Nov.","Déc."];
+function ykCanvas(w,h){ var c=document.createElement("canvas"); c.width=w; c.height=h; var x=c.getContext("2d"); x.fillStyle="#FFFFFF"; x.fillRect(0,0,w,h); x.textBaseline="middle"; return {c:c, x:x}; }
+function ykLegende(x, items, X, Y){ x.font="24px Arial"; items.forEach(function(it){ x.fillStyle=it.color; if(it.ligne){ x.fillRect(X,Y-3,28,6); } else x.fillRect(X,Y-10,20,20); x.fillStyle=GC.ink; x.textAlign="left"; x.fillText(it.name, X+(it.ligne?36:28), Y); X+=x.measureText(it.name).width+(it.ligne?66:58); }); }
+/* Barres verticales (empilées ou groupées) + courbes éventuelles sur le même axe */
+function grBarres(o){
+  var W=1000, H=o.h||520, K=ykCanvas(W,H), x=K.x, L=o.labels, n=L.length, padL=110, padR=30, padT=o.titre?90:60, padB=70;
+  var tops=L.map(function(_,i){ var s=0, m=0; o.series.forEach(function(S){ var v=Number(S.values[i])||0; s+=v; m=Math.max(m,v); }); return o.empile?s:m; });
+  (o.courbes||[]).forEach(function(S){ S.values.forEach(function(v){ tops.push(Number(v)||0); }); });
+  var max=niceMax(Math.max.apply(null, tops.concat([1]))), ph=H-padT-padB, pw=W-padL-padR, y0=padT+ph;
+  if(o.titre){ x.fillStyle=GC.ink; x.font="bold 28px Arial"; x.textAlign="left"; x.fillText(o.titre, 24, 34); }
+  ykLegende(x, o.series.map(function(S){ return {name:S.name, color:S.color}; }).concat((o.courbes||[]).map(function(S){ return {name:S.name, color:S.color, ligne:true}; })), padL, padT-32);
+  x.font="22px Arial"; for(var g=0; g<=4; g++){ var yy=y0-ph*g/4; x.strokeStyle=GC.line; x.lineWidth=1; x.beginPath(); x.moveTo(padL,yy); x.lineTo(W-padR,yy); x.stroke(); x.fillStyle=GC.muted; x.textAlign="right"; x.fillText(fmtCourt(max*g/4), padL-12, yy); }
+  var bw=pw/n, ns=o.series.length, gw=bw*0.7;
+  L.forEach(function(lab,i){ var cx=padL+bw*i+bw/2, acc=0;
+    o.series.forEach(function(S,k){ var v=Number(S.values[i])||0; if(!v) return; var hh=v/max*ph; x.fillStyle=S.color;
+      if(o.empile){ x.fillRect(cx-gw/2, y0-acc-hh, gw, hh); acc+=hh; } else { var w1=gw/ns; x.fillRect(cx-gw/2+w1*k, y0-hh, w1-2, hh); } });
+    if(o.empile && o.totaux){ var t=0; o.series.forEach(function(S){ t+=Number(S.values[i])||0; }); if(t){ x.fillStyle=GC.ink; x.font="bold 21px Arial"; x.textAlign="center"; x.fillText(fmtCourt(t), cx, y0-acc-14); } }
+    x.fillStyle=GC.muted; x.font="22px Arial"; x.textAlign="center"; x.fillText(lab, cx, y0+30); });
+  (o.courbes||[]).forEach(function(S){ x.strokeStyle=S.color; x.lineWidth=S.pointille?3:4; if(x.setLineDash) x.setLineDash(S.pointille?[12,8]:[]); x.beginPath(); var st=false;
+    S.values.forEach(function(v,i){ if(v==null) return; var cx=padL+bw*i+bw/2, yy=y0-(Number(v)||0)/max*ph; if(!st){ x.moveTo(cx,yy); st=true; } else x.lineTo(cx,yy); }); x.stroke(); if(x.setLineDash) x.setLineDash([]);
+    S.values.forEach(function(v,i){ if(v==null || S.pointille) return; var cx=padL+bw*i+bw/2, yy=y0-(Number(v)||0)/max*ph; x.fillStyle=S.color; x.beginPath(); x.arc(cx,yy,6,0,Math.PI*2); x.fill(); });
+    if(S.etiquetteFin){ for(var j=S.values.length-1;j>=0;j--){ if(S.values[j]!=null){ var cx2=padL+bw*j+bw/2, y2=y0-(Number(S.values[j])||0)/max*ph; x.fillStyle=S.color; x.font="bold 24px Arial"; x.textAlign="right"; x.fillText(fmtCourt(S.values[j]), cx2-10, y2-20); break; } } } });
+  return ykImg(K.c);
+}
+/* Barres horizontales de taux de réalisation (%), repère à 100 % */
+function grTaux(o){
+  var lignes=o.lignes, W=1000, rh=44, padT=o.titre?80:30, H=padT+lignes.length*rh+50, K=ykCanvas(W,H), x=K.x, padL=400, padR=80, pw=W-padL-padR;
+  var max=Math.max(100, Math.min(200, Math.max.apply(null, lignes.map(function(l){ return l.t||0; }).concat([100]))));
+  if(o.titre){ x.fillStyle=GC.ink; x.font="bold 28px Arial"; x.textAlign="left"; x.fillText(o.titre, 24, 34); }
+  lignes.forEach(function(l,i){ var y=padT+i*rh+rh/2, t=l.t;
+    x.fillStyle=GC.ink; x.font="23px Arial"; x.textAlign="right"; var lab=l.lib.length>30?l.lib.slice(0,29)+"…":l.lib; x.fillText(lab, padL-14, y);
+    x.fillStyle="#EEF1EC"; x.fillRect(padL, y-13, pw, 26);
+    if(t!=null){ x.fillStyle=t>=100?GC.good:t>=50?GC.accent:GC.bad; x.fillRect(padL, y-13, pw*Math.min(t,max)/max, 26);
+      x.fillStyle=GC.ink; x.font="bold 22px Arial"; x.textAlign="left"; x.fillText(t+" %", padL+pw*Math.min(t,max)/max+8, y); }
+    else { x.fillStyle=GC.muted; x.font="20px Arial"; x.textAlign="left"; x.fillText("sans cible", padL+8, y); } });
+  var x100=padL+pw*100/max; x.strokeStyle=GC.brand; x.lineWidth=2; if(x.setLineDash) x.setLineDash([8,6]); x.beginPath(); x.moveTo(x100, padT-8); x.lineTo(x100, padT+lignes.length*rh+4); x.stroke(); if(x.setLineDash) x.setLineDash([]);
+  x.fillStyle=GC.brand; x.font="20px Arial"; x.textAlign="center"; x.fillText("cible 100 %", x100, padT+lignes.length*rh+24);
+  return ykImg(K.c);
+}
+function typeRapport(t){ return {mois:"mensuel", trimestre:"trimestriel", semestre:"semestriel", annee:"annuel"}[t]||""; }
+/* Les quatre graphiques de la période : recettes par mois, courbe cumulée, objectifs, activités par axe, indicateurs */
+function graphiquesCade(K, P, Pl){
+  if(!document.createElement("canvas").getContext) return [];
+  var y=Number(String(P.debut).slice(0,4)), Dm=recettesMoisData(y), m1=Number(String(plan(y).debutFin).slice(5,7))||1, m2=Number(String(P.fin).slice(5,7));
+  var mois=[]; for(var m=m1; m<=m2; m++) mois.push(m); if(!mois.length) mois=[m2];
+  var out=[], lab=mois.map(function(m){ return MOIS_COURTS[m-1]; }), get=function(c){ return mois.map(function(m){ return Dm.mo[m-1][c]; }); };
+  out.push({titre:"Recettes encaissées par mois (FCFA)", src:grBarres({labels:lab, empile:true, totaux:true, series:[
+    {name:"Cartes d'adhésion", color:GC.brand, values:mois.map(function(m){ return Dm.mo[m-1].adh+Dm.mo[m-1].ren; })},
+    {name:"Plateforme électronique", color:GC.accent, values:get("pe")}, {name:"Prestations", color:GC.bleu, values:get("pr")}]}),
+    note:"Encaissé à la caisse du CADE à partir du "+fd(plan(y).debutFin)+"."});
+  var cibAn=cibleCartes(Pl)+ciblePE(Pl)+Pl.prestations, cum=0, cumC=[], cumR=[];
+  mois.forEach(function(m){ cum+=Dm.mo[m-1].t; cumR.push(cum); cumC.push(cibAn*(m-m1+1)/(12-m1+1)); });
+  out.push({titre:"Courbe cumulée des recettes et de la cible (FCFA)", src:grBarres({labels:lab, series:[], courbes:[
+    {name:"Recettes cumulées", color:GC.good, values:cumR, etiquetteFin:true}, {name:"Cible cumulée", color:GC.accent, values:cumC, pointille:true}]}),
+    note:"Cible annuelle des recettes propres : "+ent(cibAn)+" FCFA"+(Pl.existe?"":" (valeur d'exemple)")+", répartie sur les mois gérés par le CADE (à partir de "+MOISN[m1-1].toLowerCase()+")."});
+  var part=P.part, tx=function(r,c){ return pct(r,c); };
+  out.push({titre:"Objectifs financiers · taux de réalisation", src:grTaux({lignes:[
+    {lib:"Cartes d'adhésion", t:tx(K.cartes, cibleCartes(Pl)*part)}, {lib:"Plateforme électronique", t:tx(K.pe, ciblePE(Pl)*part)},
+    {lib:"Prestations du CADE", t:tx(K.presta, Pl.prestations*part)}, {lib:"Total des recettes du CADE", t:tx(K.cartes+K.pe+K.presta, cibAn*part)},
+    {lib:"Financements obtenus", t:tx(K.financ, Pl.financements*part)}]}), note:"Cibles de la période calculées au prorata de la cible annuelle."});
+  var axN=AXES.map(function(a){ return K.R.filter(function(r){ return r.axe===a.code; }).length; });
+  if(axN.some(function(v){ return v>0; })) out.push({titre:"Activités réalisées par axe de la fiche de poste", src:grBarres({labels:AXES.map(function(a){ return a.code; }), totaux:true, empile:true,
+    series:[{name:"Activités enregistrées", color:GC.brand, values:axN}]}), note:AXES.map(function(a){ return a.code+" : "+a.lib; }).join(" · ")});
+  out.push({titre:"Indicateurs de la fiche de poste · taux de réalisation", src:grTaux({lignes:INDIC.map(function(i){ var c=Math.round(Pl.cibles[i.id]*part*10)/10; return {lib:i.id+" "+i.lib, t:c?pct(K.ind[i.id],c):null}; })})});
+  return out;
+}
+function vGraphiques(K, P, Pl){
+  var G=graphiquesCade(K, P, Pl); if(!G.length) return "";
+  return '<section class="card"><div class="row between"><h2>Graphiques · '+esc(P.label)+'</h2><span class="small muted">Repris dans le rapport '+typeRapport(C.per.type)+' (PDF et Word)</span></div><div class="grid g2">'+
+    G.map(function(g){ return '<figure style="margin:0"><img src="'+g.src.png+'" alt="'+esc(g.titre)+'" style="width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff"><figcaption class="small muted">'+esc(g.titre)+(g.note?' · '+esc(g.note):'')+'</figcaption></figure>'; }).join("")+'</div></section>';
+}
+
 /* ================= Rapport CADE (PDF, Word, Excel) · version 1.5 ================= */
+function rmode(){ return C.rmode || (C.per && C.per.type==="annee" ? "synthese" : "complet"); }
 function barreExport(lib){
-  return '<div class="row noexport" style="justify-content:flex-end"><span class="small muted">'+esc(lib)+'</span><button class="btn sm primary" data-act="c_rpdf">PDF</button><button class="btn sm" data-act="c_rdoc">Word</button><button class="btn sm" data-act="c_rxls">Excel</button></div>';
+  /* Version 1.11.1 : choix du contenu — synthèse (chiffres clés, graphiques, indicateurs, équipe) ou complet (avec les listes détaillées en annexe) */
+  var mo=rmode();
+  return '<div class="row noexport" style="justify-content:flex-end"><span class="small muted">'+esc(lib)+'</span>'+
+    '<label class="small">Contenu <select id="c_rmode" style="width:auto"><option value="synthese"'+(mo==="synthese"?" selected":"")+'>Synthèse (sans les listes détaillées)</option><option value="complet"'+(mo==="complet"?" selected":"")+'>Complet (avec annexes)</option></select></label><button class="btn sm primary" data-act="c_rpdf">PDF</button><button class="btn sm" data-act="c_rdoc">Word</button><button class="btn sm" data-act="c_rxls">Excel</button></div>';
 }
 function donneesCade(){
   var per=C.per, K=calc(per), P=K.P, Pl=plan(per.annee), part=P.part, T=APP().TACHES, M=contacts(), E=APP().ENT;
@@ -1094,20 +1188,32 @@ function donneesCade(){
   var peP=Pl.pe.concat([PE_AUTRE]).map(function(c){ var L=VP.filter(function(x){ return x.prestation===c.code; }), m=somme(L), mv=num(c.tarif)*num(c.cible)*part, t=pct(m,mv);
     return (c.code==="AUTRE" && !L.length) ? null : [c.lib, String(L.reduce(function(s,x){ return s+(num(x.quantite)||1); },0)), ent(m), mv?ent(mv):"—", t==null?"—":t+" %"]; }).filter(Boolean);
   var pe=PE.filter(function(x){ return inP(x.date); }).sort(function(a,b){ return a.date<b.date?-1:1; }).map(function(x){ return [fd(x.date), x.entrepriseNom, x.prestationLib||x.prestation, String(num(x.quantite)||1), ent(num(x.montant)), x.statutCommande||"", x.statut]; });
-  return {P:P, Pl:Pl, K:K, fin:fin, ind:ind, eq:eq, parAxe:parAxe, jr:jr, ca:ca, rel:rel, peP:peP, pe:pe};
+  var Dm=recettesMoisData(Number(String(P.debut).slice(0,4))), rm=Dm.mo.filter(function(r){ var k=String(P.debut).slice(0,4)+"-"+String(r.m).padStart(2,"0"); return r.t && k>=String(P.debut).slice(0,7) && k<=String(P.fin).slice(0,7); })
+    .map(function(r){ return [MOISN[r.m-1], ent(r.adh), ent(r.ren), ent(r.pe), ent(r.pr), ent(r.t)]; });
+  var arec=K.aRecevoir.map(function(l){ return [fd(l.date), l.client||"", l.pres||l.cat||"", ent(num(l.montant))]; });
+  return {P:P, Pl:Pl, K:K, fin:fin, ind:ind, eq:eq, parAxe:parAxe, jr:jr, ca:ca, rel:rel, peP:peP, pe:pe, rm:rm, arec:arec, G:graphiquesCade(K, P, Pl)};
 }
 function tab(head, rows){ return '<table><thead><tr>'+head.map(function(h){ return '<th>'+esc(h)+'</th>'; }).join("")+'</tr></thead><tbody>'+(rows.length?rows.map(function(r){ return '<tr>'+r.map(function(c){ return '<td>'+esc(c)+'</td>'; }).join("")+'</tr>'; }).join(""):'<tr><td colspan="'+head.length+'">Aucune donnée sur la période.</td></tr>')+'</tbody></table>'; }
 function rapportCadeHTML(D){
   var P=D.P, K=D.K;
-  var h='<h1>Rapport d\'activités du CADE · '+esc(P.label)+'</h1><p>Du '+fd(P.debut)+' au '+fd(P.fin)+' · établi le '+fd(TODAY)+' par '+esc(APP().membreNom(ME().email))+'.</p>';
-  h+='<p>Sur la période, l\'équipe a enregistré '+K.R.length+' activité(s) et '+K.cartesNb+' carte(s) d\'adhésion, et la Plateforme électronique '+K.peNb+' recette(s) ; les recettes propres (cartes, PE et prestations) atteignent '+ent(K.cartes+K.pe+K.presta)+' FCFA et les financements obtenus par les entreprises '+ent(K.financ)+' FCFA.</p>';
+  var h='<h1>Rapport '+typeRapport(C.per.type)+' d\'activités du CADE'+(rmode()==="synthese"?' (synthèse)':'')+' · '+esc(P.label)+'</h1><p>Du '+fd(P.debut)+' au '+fd(P.fin)+' · établi le '+fd(TODAY)+' par '+esc(APP().membreNom(ME().email))+'.</p>';
+  h+='<p>Sur la période, l\'équipe a enregistré '+K.R.length+' activité(s) ; la caisse du CADE a encaissé '+K.cartesEnc.length+' carte(s) d\'adhésion ('+K.cartesNb+' adhérent(s) dans la base) et la Plateforme électronique '+K.peNb+' recette(s) ; les recettes propres (cartes, PE et prestations) atteignent '+ent(K.cartes+K.pe+K.presta)+' FCFA et les financements obtenus par les entreprises '+ent(K.financ)+' FCFA.</p>';
   if(!D.Pl.existe) h+='<p class="small">Les cibles sont des valeurs d\'exemple : le plan annuel '+C.per.annee+' n\'est pas encore enregistré.</p>';
+  var totR=K.cartes+K.pe+K.presta;
+  h+='<h2>Total des recettes du CADE</h2><p>Recettes encaissées par le CADE sur la période : '+ent(totR)+' FCFA (cartes d\'adhésion '+ent(K.cartes)+', Plateforme électronique '+ent(K.pe)+', prestations '+ent(K.presta)+').'+
+    (D.arec.length?' Montants à recevoir, non comptés : '+ent(K.aRecevoir.reduce(function(s,l){ return s+num(l.montant); },0))+' FCFA.':'')+'</p>';
   h+='<h2>Objectifs financiers</h2>'+tab(["Objectif","Réalisé (FCFA)","Cible de la période (FCFA)","Taux"], D.fin);
+  if(D.rm.length) h+='<h2>Recettes encaissées par mois</h2>'+tab(["Mois","Adhésions","Renouvellements","Plateforme électronique","Prestations","Total (FCFA)"], D.rm);
+  if(D.arec.length) h+='<h2>Montants à recevoir (non comptés dans les recettes)</h2>'+tab(["Date","Client","Prestation","Montant (FCFA)"], D.arec);
+  if(D.G.length){ h+='<h2>Graphiques</h2>'; D.G.forEach(function(g){ h+='<h3>'+esc(g.titre)+'</h3><img data-chart="1" src="'+g.src.png+'" data-jpg="'+g.src.jpg+'">'+(g.note?'<p class="small">'+esc(g.note)+'</p>':''); }); }
   h+='<h2>Prévu et réalisé par axe de la fiche de poste</h2>'+tab(["Axe","Indicateur","Réalisé","Cible","Taux"], D.ind);
   h+='<p class="small">« (auto) » : compté depuis les diagnostics, PDI et visites enregistrés dans Yokkute.</p>';
   h+='<h2>Activités et recettes par axe</h2>'+tab(["Axe","Libellé","Activités","Encaissé (FCFA)"], D.parAxe);
   h+='<h2>Charge et résultats de l\'équipe</h2>'+tab(["Membre","Tâches ouvertes","En retard","Terminées","Activités saisies","Encaissé (FCFA)","Entreprises","Sans contact > 60 j"], D.eq);
-  h+='<h2>Cartes d\'adhésion de la période</h2>'+tab(["Date","Entreprise","Catégorie","Nature","Montant (FCFA)","Statut"], D.ca);
+  var syn=(rmode()==="synthese");
+  if(syn){ h+='<h2>Plateforme électronique (PE) : résultats par prestation</h2>'+tab(["Prestation","Commandes","Encaissé (FCFA)","Cible de la période (FCFA)","Taux"], D.peP);
+    h+='<p class="small">Rapport de synthèse : les listes détaillées (adhésions de la base, cartes à relancer, recettes PE, journal des activités) figurent dans le rapport complet (choisir « Contenu : Complet »).</p>'; return h; }
+  h+='<h2>Adhésions enregistrées dans la base sur la période</h2>'+tab(["Date","Entreprise","Catégorie","Nature","Montant (FCFA)","Statut"], D.ca);
   h+='<h2>Cartes à relancer</h2>'+tab(["Échéance","Entreprise","Matricule","Catégorie"], D.rel);
   h+='<h2>Plateforme électronique (PE) : résultats par prestation</h2>'+tab(["Prestation","Commandes","Encaissé (FCFA)","Cible de la période (FCFA)","Taux"], D.peP);
   h+='<h2>Recettes PE de la période</h2>'+tab(["Date","Client","Prestation","Qté","Montant (FCFA)","Commande","Statut"], D.pe);
@@ -1115,20 +1221,22 @@ function rapportCadeHTML(D){
   return h;
 }
 function exportCade(kind){
-  var D=donneesCade(), o={title:"Rapport d'activités du CADE · "+D.P.label, file:"Rapport_CADE_"+D.P.debut.slice(0,7)+"_"+C.per.type, org:APP().CFG.nomStructure+" · "+APP().CFG.nomApplication, pied:APP().CFG.nomStructure+" · Activités CADE · "+D.P.label};
+  var syn=(rmode()==="synthese"), D=donneesCade(), o={title:"Rapport "+typeRapport(C.per.type)+" d'activités du CADE"+(syn?" (synthèse)":"")+" · "+D.P.label, file:"Rapport_"+typeRapport(C.per.type)+(syn?"_synthese":"")+"_CADE_"+D.P.debut.slice(0,7), org:APP().CFG.nomStructure+" · "+APP().CFG.nomApplication, pied:APP().CFG.nomStructure+" · Activités CADE · "+D.P.label};
   if(kind==="xls"){
     if(!window.XLSX){ toast("Export Excel indisponible sur cet appareil."); return; }
     var wb=XLSX.utils.book_new();
     function f(nom, head, rows){ XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head].concat(rows)), nom); }
     f("Objectifs", ["Objectif","Réalisé (FCFA)","Cible période (FCFA)","Taux"], D.fin);
+    f("Recettes par mois", ["Mois","Adhésions","Renouvellements","Plateforme électronique","Prestations","Total (FCFA)"], D.rm);
+    if(D.arec.length) f("A recevoir", ["Date","Client","Prestation","Montant (FCFA)"], D.arec);
     f("Par indicateur", ["Axe","Indicateur","Réalisé","Cible","Taux"], D.ind);
     f("Par axe", ["Axe","Libellé","Activités","Encaissé (FCFA)"], D.parAxe);
     f("Equipe", ["Membre","Tâches ouvertes","En retard","Terminées","Activités saisies","Encaissé (FCFA)","Entreprises","Sans contact > 60 j"], D.eq);
-    f("Cartes", ["Date","Entreprise","Catégorie","Nature","Montant (FCFA)","Statut"], D.ca);
-    f("A relancer", ["Échéance","Entreprise","Matricule","Catégorie"], D.rel);
     f("PE par prestation", ["Prestation","Commandes","Encaissé (FCFA)","Cible période (FCFA)","Taux"], D.peP);
-    f("Recettes PE", ["Date","Client","Prestation","Qté","Montant (FCFA)","Commande","Statut"], D.pe);
-    f("Journal", ["Date","Axe","Type d'action","Entreprise","Participants","Encaissé","Saisi par"], D.jr);
+    if(!syn){ f("Adhesions base", ["Date","Entreprise","Catégorie","Nature","Montant (FCFA)","Statut"], D.ca);
+      f("A relancer", ["Échéance","Entreprise","Matricule","Catégorie"], D.rel);
+      f("Recettes PE", ["Date","Client","Prestation","Qté","Montant (FCFA)","Commande","Statut"], D.pe);
+      f("Journal", ["Date","Axe","Type d'action","Entreprise","Participants","Encaissé","Saisi par"], D.jr); }
     XLSX.writeFile(wb, o.file+".xlsx"); toast("Rapport Excel téléchargé."); return;
   }
   var html=rapportCadeHTML(D);
@@ -1280,6 +1388,7 @@ function change(t){
   if(id==="c_jfile" && t.files && t.files[0]){ var jf=t.files[0], jr=new FileReader(); jr.onload=function(){ try{ lireJournal(new Uint8Array(jr.result), jf.name); }catch(err){ console.error(err); toast("Lecture du fichier impossible : "+err.message); } }; jr.readAsArrayBuffer(jf); t.value=""; return true; }
   if(id==="c_bfile" && t.files && t.files[0]){ var bf=t.files[0], rd=new FileReader(); rd.onload=function(){ try{ lireBase(new Uint8Array(rd.result), bf.name); }catch(err){ console.error(err); toast("Lecture du fichier impossible : "+err.message); } }; rd.readAsArrayBuffer(bf); t.value=""; return true; }
   if(id==="c_byear"){ C.baseAn=Number(t.value); C.bsel={}; C.bn=100; APP().render(); return true; }
+  if(id==="c_rmode"){ C.rmode=t.value; APP().render(); return true; }
   if(id==="c_bcoh"){ C.bcoh=t.value; APP().render(); return true; }
   if(t.hasAttribute("data-bsel")){ C.bsel=C.bsel||{}; C.bsel[t.getAttribute("data-bsel")]=t.checked; APP().render(); return true; }
   var bfm={c_bcom:"commune", c_bfor:"forme", c_bmois:"mois", c_bst:"statut", c_bpaie:"paie", c_bctl:"ctl"}; if(bfm[id]){ baseFiltres()[bfm[id]]=t.value; C.bn=100; APP().render(); return true; }

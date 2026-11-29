@@ -24,6 +24,7 @@ var YKE = (function(){
         var t=c.tagName, cl=c.classList;
         if(cl.contains("kpis") || cl.contains("noexport") || cl.contains("kpi") || cl.contains("bar") || t==="BUTTON" || t==="SELECT" || t==="SCRIPT") return;
         if(/^H[1-4]$/.test(t)){ var hx=clean(c.textContent); if(hx) out.push({t:"h"+Math.min(3,Number(t.charAt(1))), x:hx}); return; }
+        if(t==="IMG" && c.getAttribute("data-chart") && /^data:image\/png;base64,/.test(c.getAttribute("src")||"")){ out.push({t:"img", src:c.getAttribute("src"), jpg:c.getAttribute("data-jpg")||""}); return; }
         if(t==="P"){ var x=clean(c.textContent); if(x) out.push({t:(cl.contains("muted")||cl.contains("small"))?"note":"p", x:x}); return; }
         if(t==="LI"){ var lx=clean(c.textContent); if(lx) out.push({t:"li", x:lx}); return; }
         if(t==="TABLE"){
@@ -56,13 +57,16 @@ var YKE = (function(){
       y+=gapAfter;
     }
     if(o.org) txt(o.org, 8.5, "normal", [92,107,101], 2);
-    B.forEach(function(b){
+    function hImg(b){ if(!b || b.t!=="img") return 0; var ip=doc.getImageProperties ? doc.getImageProperties(b.jpg||b.src) : {width:1000, height:520}; return W*ip.height/ip.width+3; }
+    B.forEach(function(b, bi){
+      if(/^h[123]$/.test(b.t)){ var nx=hImg(B[bi+1]) || (B[bi+1] && /^h[123]$/.test(B[bi+1].t) ? hImg(B[bi+2])+10 : 0); if(nx) need(12+nx); }
       if(b.t==="h1"){ need(16); txt(b.x, 17, "bold", VERT, 3); }
       else if(b.t==="h2"){ y+=3; need(14); txt(b.x, 13, "bold", VERT, 2); }
       else if(b.t==="h3"){ y+=1; need(10); txt(b.x, 11, "bold", VERT, 1.5); }
       else if(b.t==="p"){ txt(b.x, 10, "normal", [29,42,37], 2); }
       else if(b.t==="note"){ txt(b.x, 9, "italic", [92,107,101], 2); }
       else if(b.t==="li"){ txt("- "+b.x, 10, "normal", [29,42,37], 1, 3); }
+      else if(b.t==="img"){ var ih=hImg(b)-3; need(ih+3); if(b.jpg) doc.addImage(b.jpg, "JPEG", M, y, W, ih); else doc.addImage(b.src, "PNG", M, y, W, ih, undefined, "FAST"); y+=ih+3; }
       else if(b.t==="table"){
         var nc=numCols(b), cs={}; nc.forEach(function(v,j){ if(v) cs[j]={halign:"right"}; });
         need(14);
@@ -86,7 +90,7 @@ var YKE = (function(){
     var enc=new TextEncoder(), parts=[], central=[], off=0;
     function u16(v){ return [v&255,(v>>8)&255]; } function u32(v){ return [v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255]; }
     files.forEach(function(f){
-      var name=enc.encode(f.name), data=enc.encode(f.data), crc=crc32(data);
+      var name=enc.encode(f.name), data=f.bin || enc.encode(f.data), crc=crc32(data);
       var head=[].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0));
       parts.push(new Uint8Array(head), name, data);
       central.push(new Uint8Array([].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(off))), name);
@@ -96,7 +100,7 @@ var YKE = (function(){
     var end=new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(csize),u32(off),u16(0)));
     return new Blob(parts.concat(central,[end]), {type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
   }
-  var NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  var NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
   function run(s, rpr){ return '<w:r>'+(rpr?'<w:rPr>'+rpr+'</w:rPr>':'')+'<w:t xml:space="preserve">'+xml(s)+'</w:t></w:r>'; }
   function para(s, style, rpr, jc){ return '<w:p><w:pPr>'+(style?'<w:pStyle w:val="'+style+'"/>':'')+(jc?'<w:jc w:val="'+jc+'"/>':'')+'</w:pPr>'+run(s, rpr)+'</w:p>'; }
   function table(b){
@@ -119,8 +123,15 @@ var YKE = (function(){
     return x+'</w:tbl>'+para("", null);
   }
   function docx(B, o){
-    var body=(o.org?para(o.org,"Petit"):'');
+    var body=(o.org?para(o.org,"Petit"):''), imgs=[];
     B.forEach(function(b){
+      if(b.t==="img"){ var bin=atob(b.src.split(",")[1]), u=new Uint8Array(bin.length); for(var q=0;q<bin.length;q++) u[q]=bin.charCodeAt(q);
+        var wpx=(u[16]<<24|u[17]<<16|u[18]<<8|u[19])>>>0, hpx=(u[20]<<24|u[21]<<16|u[22]<<8|u[23])>>>0, cx=6120000, cy=Math.round(cx*hpx/(wpx||1)), k=imgs.length+1; imgs.push(u);
+        body+='<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+k+'" name="Graphique '+k+'"/>'+
+          '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'+
+          '<pic:nvPicPr><pic:cNvPr id="'+k+'" name="graphique'+k+'.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg'+k+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'+
+          '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+        return; }
       if(b.t==="h1") body+=para(b.x,"Titre");
       else if(b.t==="h2") body+=para(b.x,"Titre1");
       else if(b.t==="h3") body+=para(b.x,"Titre2");
@@ -144,12 +155,14 @@ var YKE = (function(){
     var pied='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr '+NS+'><w:p><w:pPr><w:pStyle w:val="Petit"/><w:tabs><w:tab w:val="right" w:pos="9638"/></w:tabs></w:pPr>'+run(o.pied||o.title||"")+'<w:r><w:tab/></w:r>'+run("Page ")+
       '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>';
     var files=[
-      {name:"[Content_Types].xml", data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'},
+      {name:"[Content_Types].xml", data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'},
       {name:"_rels/.rels", data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>'},
       {name:"docProps/core.xml", data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'+xml(o.title||"")+'</dc:title><dc:creator>Yokkute PME</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">'+new Date().toISOString().slice(0,19)+'Z</dcterms:created></cp:coreProperties>'},
       {name:"word/_rels/document.xml.rels", data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdPied" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>'},
       {name:"word/document.xml", data:doc}, {name:"word/styles.xml", data:styles}, {name:"word/footer1.xml", data:pied}
     ];
+    if(imgs.length){ files.forEach(function(f){ if(f.name==="word/_rels/document.xml.rels") f.data=f.data.replace("</Relationships>", imgs.map(function(_,i){ return '<Relationship Id="rIdImg'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/graphique'+(i+1)+'.png"/>'; }).join("")+"</Relationships>"); });
+      imgs.forEach(function(u,i){ files.push({name:"word/media/graphique"+(i+1)+".png", bin:u}); }); }
     telecharger(zip(files), o.file);
   }
   function telecharger(blob, nom){
