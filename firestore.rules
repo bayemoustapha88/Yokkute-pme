@@ -109,6 +109,18 @@ service cloud.firestore {
       allow delete: if false;
     }
     // Plan annuel (cibles) et référentiel des axes : modifiés par le propriétaire, le responsable portefeuille ou un conseiller (version 1.9.2).
+    // Version 1.13 : programmation mensuelle des activités (calendrier, sessions, inscrits et présences).
+    match /programme/{id} {
+      allow read: if canRead();
+      allow create, update: if isMgr() || isConseiller();
+      allow delete: if isMgr();
+    }
+    // Version 1.13 : suivi des relances de renouvellement et des sommes à recevoir (aussi par l'accueil / caisse).
+    match /suivis/{id} {
+      allow read: if canRead();
+      allow create, update: if isStaff();
+      allow delete: if isMgr();
+    }
     match /cade_param/{id} {
       allow read: if canRead();
       allow write: if isMgr() || isConseiller();

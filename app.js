@@ -48,7 +48,7 @@ function getDraft(id){ try{ return JSON.parse(localStorage.getItem(draftKey(id))
 function dropDraft(id){ try{ localStorage.removeItem(draftKey(id)); }catch(e){} }
 function nouvelleEnt(x){
   return Object.assign({id:"", nom:"", org:"", prenom:"", nomP:"", prom:"", tel:"", adresse:"", commune:"", dept:"", activite:"", coach:"", dateIns:"",
-    secteur:"", genre:"", age:"", forme:"", ninea:"", rccm:"", effP:null, effT:null, programme:"", vague:"", conseiller:ME.email,
+    secteur:"", genre:"", age:"", handicap:"", migrant:"", forme:"", ninea:"", rccm:"", effP:null, effT:null, programme:"", vague:"", conseiller:ME.email,
     notes:null, projet:false, volets:null, freins:[0,0,0,0,0], att:{}, rep:{}, fin:null, override:null, feu:null, pdi:null, pdiValide:null, objectif:"",
     visites:[], diags:[], diagDate:null, hist:[], createdAt:now(), createdBy:ME.email}, x||{});
 }
@@ -154,6 +154,16 @@ function vApparence(){
 /* Version 1.11 : parcours des masterclasses dans le portefeuille, comme les six volets FVE.
    Concernées = entreprises dont le PDI comporte une action outillée par la masterclass ; terminées = toutes ces actions faites ;
    potentiel = entreprises diagnostiquées dont le segment la recommande (MC11 : formes collectives seulement). */
+/* Version 1.13 : inclusion dans le portefeuille suivi (femmes, jeunes, personnes handicapées, migrants de retour de la FMRRK) */
+function vInclusionPortefeuille(L){
+  var n=L.length; if(!n) return "";
+  var it=[["Femmes promotrices",L.filter(function(e){ return e.genre==="F"; }).length],["Jeunes (moins de 35 ans)",L.filter(function(e){ return e.age==="-35"; }).length],
+    ["Promoteurs en situation de handicap",L.filter(function(e){ return e.handicap==="Oui"; }).length],["Migrants de retour (FMRRK)",L.filter(function(e){ return e.migrant==="Oui"; }).length]];
+  var nr=L.filter(function(e){ return !e.handicap || !e.migrant; }).length;
+  return '<section class="card"><div class="row between"><h2>Inclusion dans le portefeuille</h2><span class="small muted">'+n+' entreprise(s) suivie(s)</span></div><div class="grid g4">'+
+    it.map(function(x){ var p=Math.round(x[1]/n*100); return '<div class="card kpi"><span class="v num">'+x[1]+' <span class="small muted">· '+p+' %</span></span><span class="l">'+esc(x[0])+'</span><div class="bar"><span style="width:'+p+'%;background:var(--accent)"></span></div></div>'; }).join("")+'</div>'+
+    (nr?'<p class="small muted">'+nr+' fiche(s) sans réponse sur le handicap ou le statut de migrant de retour : à compléter avec « Modifier l\x27identification » sur la fiche de l\x27entreprise, pour des chiffres fiables.</p>':'')+'</section>';
+}
 function vMcPortefeuille(L){
   var codes=Object.keys(MC), lignes=codes.map(function(c){ var conc=0, fin=0, pot=0;
     L.forEach(function(e){ var A=(e.pdi||[]).filter(function(p){ return mcOf(p)===c; });
@@ -199,7 +209,7 @@ function vTableau(){
   needs.forEach(function(c){ h+='<div style="display:flex;flex-direction:column;gap:4px"><div class="row between" style="flex-wrap:nowrap"><span class="small" style="min-width:0">'+esc(MOD[c])+'</span><b class="num">'+need[c]+'</b></div><div class="bar"><span style="width:'+(need[c]/maxn*100)+'%;background:var(--accent)"></span></div></div>'; });
   h+='</section><section class="card"><h2>Formalisation · six volets FVE</h2>';
   VOLETS.forEach(function(V,i){ var r=vol[i].app?vol[i].o/vol[i].app:0; h+='<div style="display:flex;flex-direction:column;gap:4px"><div class="row between"><span class="small">'+V.nom+' <span class="muted">('+modShort(V.u)+')</span></span><b class="num small">'+vol[i].o+' / '+vol[i].app+'</b></div><div class="bar"><span style="width:'+(r*100)+'%;background:var(--good)"></span></div></div>'; });
-  h+='</section></div>'+vMcPortefeuille(L)+'<div class="grid g2"><section class="card"><h2>Segments d\'encadrement</h2>';
+  h+='</section></div>'+vInclusionPortefeuille(L)+vMcPortefeuille(L)+'<div class="grid g2"><section class="card"><h2>Segments d\'encadrement</h2>';
   ["A","B","C"].forEach(function(s){ h+='<div style="display:flex;flex-direction:column;gap:4px"><div class="row between"><span>'+segChip(s)+'</span><b class="num">'+seg[s]+'</b></div><div class="bar"><span style="width:'+(seg[s]/maxs*100)+'%;background:var(--seg'+s+')"></span></div></div>'; });
   h+='<p class="small muted">'+aDiag+' entreprise(s) encore à diagnostiquer.</p></section><section class="card"><h2>Suivi trimestriel</h2>';
   ["Vert","Orange","Rouge"].forEach(function(f){ h+='<div class="row between">'+feuChip(f)+'<b class="num">'+feux[f]+'</b></div>'; });
@@ -304,6 +314,7 @@ var ENT_FIELDS=[["id","Matricule CCIAK","text","Ex. : AG2026030068 (vide si inco
   ["prenom","Prénom du promoteur *","text"],["nomP","Nom du promoteur *","text"],["tel","Téléphone","text","+221 77 000 00 00"],["adresse","Adresse","text"],["commune","Commune","text"],
   ["dept","Département","sel",DEPTS],["activite","Activité (libellé CCIAK)","text"],["secteur","Filière normalisée","sel",FILIERES],
   ["genre","Genre du promoteur","sel",[["F","Femme"],["H","Homme"]]],["age","Tranche d'âge","sel",[["-35","Moins de 35 ans"],["35-50","35 à 50 ans"],["50+","Plus de 50 ans"]]],
+  ["handicap","Promoteur en situation de handicap","sel",[["Oui","Oui"],["Non","Non"]]],["migrant","Migrant de retour (FMRRK)","sel",[["Oui","Oui"],["Non","Non"]]],
   ["forme","Forme juridique","sel",FORMES],["ninea","NINEA","text"],["rccm","RCCM","sel",["Oui","Non","En cours"]],["effP","Effectif permanent","number"],["effT","Effectif temporaire / apprentis","number"],
   ["programme","Programme d'origine","text"],["vague","Vague","text"]];
 function vEntForm(){
@@ -371,6 +382,7 @@ function vFiche(){
   h+='<section class="card"><div class="row between"><h2>Identification</h2>'+(ce?'<button class="btn sm" data-act="editent" data-id="'+esc(e.id)+'">Modifier l\'identification</button>':'')+'</div><div class="info">'+
     inf("Matricule CCIAK",e.id)+inf("Date d'inscription",fd(e.dateIns))+(e.cohorte?inf("Cohorte du programme",e.cohorte+(e.suiviDepuis?" · suivie depuis le "+fd(e.suiviDepuis):"")):"")+inf("Organisation",e.org||"—")+
     inf("Promoteur",(e.prom||(e.genre||e.age?"Nom non renseigné":""))+(e.genre||e.age?" ("+[e.genre==="F"?"femme":e.genre==="H"?"homme":"",AGES[e.age]?AGES[e.age].toLowerCase():""].filter(Boolean).join(", ")+")":""))+
+    ((e.handicap==="Oui"||e.migrant==="Oui")?inf("Inclusion",[e.handicap==="Oui"?"Promoteur en situation de handicap":"",e.migrant==="Oui"?"Migrant de retour (FMRRK)":""].filter(Boolean).join(" · ")):"")+
     inf("Téléphone",e.tel||"—")+inf("Adresse",e.adresse||"—")+inf("Commune · département",(e.commune||"—")+" · "+(e.dept||"—"))+inf("Activité",e.activite||"—")+inf("Filière",e.secteur||"—")+
     inf("Forme juridique",e.forme||"—")+inf("NINEA · RCCM",(e.ninea||"—")+" · "+(e.rccm||"—"))+inf("Effectifs (permanents · temporaires)",(e.effP==null?"—":e.effP)+" · "+(e.effT==null?"—":e.effT))+'</div>';
   if(isMgr()) h+='<label class="f" style="max-width:360px">Conseiller référent<select id="reassign">'+conseillers().map(function(c){ return '<option value="'+esc(c.email)+'"'+(c.email===e.conseiller?" selected":"")+'>'+esc(cLab(c))+'</option>'; }).join("")+'</select></label>';

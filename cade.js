@@ -87,7 +87,7 @@ var PE_AUTRE = {code:"AUTRE", lib:"Autre prestation numérique", tarif:0, cible:
 var PRESTA_DEF = 10100000, FINANC_DEF = 300000000;
 
 /* ================= Données ================= */
-var REAL = [], ADH = [], ADHDOCS = [], LOTS = [], PE = [], PEDOCS = [], RIMP = [], PARAM = {}, ERR = null;
+var REAL = [], ADH = [], ADHDOCS = [], LOTS = [], PE = [], PEDOCS = [], RIMP = [], PARAM = {}, ERR = null, PROG = [], SUIVI = {};
 function refresh(){ if(APP()) APP().refresh(); }
 DB.listen("realisations", function(d){ REAL=d.map(function(x){ x.id=x.id||x._id; return x; }); ERR=null; refresh(); });
 DB.listen("adhesions", function(d){ ADHDOCS=d.map(function(x){ x.id=x.id||x._id; return x; }); rebuildAdh(); refresh(); });
@@ -97,7 +97,9 @@ DB.listen("recettes_pe", function(d){ PEDOCS=d.map(function(x){ x.id=x.id||x._id
 /* Version 1.8 : journal des recettes de la caisse (PE, prestations, renouvellements), importé par lots mensuels. */
 DB.listen("recettes_import", function(d){ RIMP=d.map(function(x){ x.id=x.id||x._id; return x; }); rebuildAdh(); rebuildPE(); refresh(); });
 DB.listen("cade_param", function(d){ PARAM={}; d.forEach(function(x){ PARAM[x._id]=x; }); rebuildAdh(); rebuildPE(); refresh(); });
-DB.listen("_error", function(col, err){ if(["realisations","adhesions","adherents","recettes_import","recettes_pe","cade_param"].indexOf(col)>=0){ ERR=(err && err.code)||"erreur"; refresh(); } });
+DB.listen("programme", function(d){ PROG=d.map(function(x){ x.id=x.id||x._id; return x; }); refresh(); });
+DB.listen("suivis", function(d){ SUIVI={}; d.forEach(function(x){ SUIVI[x._id]=x; }); refresh(); });
+DB.listen("_error", function(col, err){ if(["realisations","adhesions","adherents","recettes_import","recettes_pe","cade_param","programme","suivis"].indexOf(col)>=0){ ERR=(err && err.code)||"erreur"; refresh(); } });
 
 /* ---- Base des adhérents ---- */
 function normForme(f){ var k=cle(f).replace(/[^A-Z ]/g," ").trim();
@@ -303,6 +305,7 @@ function tabList(){
   if(isPE()) T.push(["pe","Recettes PE"]);
   if(canSaisirPE()) T.push(["caisse","Accueil / caisse"]);
   T.push(["tableau","Tableau de bord"]);
+  T.push(["prog","Programmation mensuelle"]);
   if(canVoirEquipe()) T.push(["equipe","Pilotage de l'équipe"]);
   T.push(["journal","Journal des activités"],["cartes","Cartes d'adhésion"],["base","Base des adhérents"]);
   if(!isPE()) T.push(["pe","Recettes PE"]);
@@ -367,6 +370,9 @@ function vTableau(){
     '</section>';
 
   h+=vPrestaTypes(K, P);
+  h+=vCreances("Sommes à recevoir (non comptées dans les recettes)");
+  h+=vProgTableau(K);
+  h+=vInclusionTableau(K);
   h+=recettesParMois(Number(String(P.debut).slice(0,4)));
   h+=vGraphiques(K, P, Pl);
   h+='<section class="card"><h2>Prévu et réalisé par axe de la fiche de poste</h2><div class="tablewrap"><table><thead><tr><th>Axe</th><th>Indicateur</th><th class="num">Réalisé</th><th class="num">Cible</th><th>Taux</th></tr></thead><tbody>';
@@ -396,7 +402,7 @@ function vTableau(){
 }
 
 /* ================= Écran : journal des activités ================= */
-function nouvelleReal(){ var ax=axesSaisissables()[0].code; return {date:TODAY, axe:ax, type:typesOf(ax)[0].t, entTxt:"", participants:"", femmes:"", montant:"", mode:"Espèces", recu:"", institution:INSTITUTIONS[0], montantDemande:"", montantObtenu:"", obs:""}; }
+function nouvelleReal(){ var ax=axesSaisissables()[0].code; return {date:TODAY, axe:ax, type:typesOf(ax)[0].t, entTxt:"", participants:"", femmes:"", handicap:"", migrants:"", montant:"", mode:"Espèces", recu:"", institution:INSTITUTIONS[0], montantDemande:"", montantObtenu:"", obs:""}; }
 function vForm(){
   var f=C.form, a=axe(f.axe), ty=typeOf(f.axe, f.type);
   var h='<section class="editor"><h3 class="full">'+(f.id?"Modifier l'activité":"Nouvelle activité réalisée")+'</h3>'+(f.tacheTitre?'<p class="small full">Pour la tâche : <b>'+esc(f.tacheTitre)+'</b></p>':'')+
@@ -406,7 +412,8 @@ function vForm(){
   if(a.note) h+='<p class="small muted full">'+esc(a.note)+'</p>';
   /* Version 1.8.1 : une prestation payante (BP, agrément, FRA…) peut concerner une entreprise suivie, un adhérent de la base ou un autre client. */
   if(a.ent!=="non") h+='<label class="f full">'+(ty.m?'Client (entreprise suivie, adhérent ou autre client)':'Entreprise concernée')+(a.ent==="oui"?' (obligatoire)':' (facultatif)')+'<input type="text" id="cf_ent" list="'+(ty.m?'c_adhs':'c_ents')+'" value="'+esc(f.entTxt)+'" placeholder="'+(ty.m?'Choisissez dans la liste ou tapez le nom du client':'Tapez le nom ou le matricule, puis choisissez dans la liste')+'" autocomplete="off"></label>'+(ty.m?adhList():entList());
-  if(ty.p) h+='<label class="f">Nombre de participants<input type="number" min="0" id="cf_part" value="'+esc(f.participants)+'"></label><label class="f">Dont femmes<input type="number" min="0" id="cf_fem" value="'+esc(f.femmes)+'"></label>';
+  if(ty.p) h+='<label class="f">Nombre de participants<input type="number" min="0" id="cf_part" value="'+esc(f.participants)+'"></label><label class="f">Dont femmes<input type="number" min="0" id="cf_fem" value="'+esc(f.femmes)+'"></label>'+
+    '<label class="f">Dont personnes handicapées<input type="number" min="0" id="cf_hand" value="'+esc(f.handicap)+'"></label><label class="f">Dont migrants de retour (FMRRK)<input type="number" min="0" id="cf_migr" value="'+esc(f.migrants)+'"></label>';
   if(ty.m) h+='<label class="f">Montant encaissé (FCFA, 0 si gratuit)<input type="number" min="0" step="500" id="cf_mt" value="'+esc(f.montant)+'"></label>'+
     '<label class="f">Mode de paiement<select id="cf_mode">'+MODES.map(function(x){ return '<option'+(f.mode===x?" selected":"")+'>'+x+'</option>'; }).join("")+'</select></label>'+
     '<label class="f">N° de reçu<input type="text" id="cf_recu" value="'+esc(f.recu)+'"></label><div></div>';
@@ -427,17 +434,20 @@ function saveForm(){
   if(ty.f && num(f.montantObtenu)>0 && num(f.montantDemande)>0 && num(f.montantObtenu)>num(f.montantDemande)){ toast("Le montant obtenu dépasse le montant demandé : vérifiez."); return; }
   var old=f.id ? REAL.filter(function(r){ return r.id===f.id; })[0] : null;
   var doc={date:f.date, axe:f.axe, type:f.type, entrepriseId:e?e.id:"", entrepriseNom:e?e.nom:cli?cli.nom:(a.ent==="option"?String(f.entTxt||"").trim():""), matricule:e?e.id:(cli&&cli.mat)||"",
-    participants:ty.p?num(f.participants):null, femmes:ty.p?num(f.femmes):null,
+    participants:ty.p?num(f.participants):null, femmes:ty.p?num(f.femmes):null, handicap:ty.p?num(f.handicap):null, migrants:ty.p?num(f.migrants):null,
     montant:ty.m?num(f.montant):null, modePaiement:ty.m?f.mode:"", recu:ty.m?String(f.recu||"").trim():"",
     institution:ty.f?f.institution:"", montantDemande:ty.f?num(f.montantDemande):null, montantObtenu:ty.f?num(f.montantObtenu):null,
     obs:String(f.obs||"").trim(), auteur:old?old.auteur:ME().email, creeLe:old?old.creeLe:new Date().toISOString(), creeMs:old?old.creeMs:Date.now(), majLe:new Date().toISOString(), majPar:ME().email};
   if(old){ doc.id=old.id; DB.save("realisations", old.id, doc); toast("Activité modifiée."); }
   else { var rid=DB.add("realisations", doc); APP().journal("realisation", e, a.code+" · "+f.type+(doc.montant?" · "+money(doc.montant):""));
     var tk=f.taskId ? APP().TACHES.filter(function(x){ return x.id===f.taskId; })[0] : null;
+    var pg=f.progId ? progById(f.progId) : null;
+    if(pg){ pg.statut="Réalisé"; pg.realisationId=rid; pg.realiseLe=new Date().toISOString(); progSave(pg); }
     if(tk){ APP().terminerTache(tk, rid); toast("Activité enregistrée et tâche terminée"+(tk.recurrence?" (la suivante est programmée).":".")); }
-    else toast("Activité enregistrée."); }
+    else toast(pg?"Activité enregistrée : elle passe à « Réalisé » dans la programmation.":"Activité enregistrée."); }
   var retour=f.retour; C.form=null;
   if(retour==="taches"){ APP().go("taches"); return; }
+  if(retour==="prog"){ C.tab="prog"; APP().render(); return; }
   if(retour){ C.tab=retour; }
   APP().render();
 }
@@ -522,12 +532,7 @@ function vCartes(){
     h+='<tr><td>'+esc(c.lib)+'</td><td class="num">'+ent(num(c.tarif))+'</td><td class="num"><b>'+L.length+'</b></td><td class="num">'+ent(num(c.cible))+'</td><td class="num">'+ent(m)+'</td><td>'+barre(t)+'</td></tr>'; });
   h+='</tbody></table></div></section>';
 
-  var rel=aRelancer();
-  h+='<section class="card"><h2>À relancer ('+rel.length+')</h2><p class="small muted">Cartes échues depuis moins de 60 jours ou arrivant à échéance dans les 30 jours, sans renouvellement enregistré.</p>';
-  if(!rel.length) h+='<p class="empty">Aucune relance à faire.</p>';
-  else h+='<div class="tablewrap"><table><thead><tr><th>Échéance</th><th>Entreprise</th><th class="hide-sm">Catégorie</th><th class="hide-sm">Téléphone</th></tr></thead><tbody>'+rel.map(function(x){ var e=x.entrepriseId?APP().byId(x.entrepriseId):null;
-    return '<tr><td class="'+(x.echeance<TODAY?"ko":"")+'"><b>'+fd(x.echeance)+'</b></td><td>'+esc(x.entrepriseNom)+' <span class="small muted">'+esc(x.matricule||"")+'</span></td><td class="hide-sm">'+esc(x.categorieLib||x.categorie)+'</td><td class="hide-sm">'+esc((e&&e.tel)||x.telephone||"—")+'</td></tr>'; }).join("")+'</tbody></table></div>';
-  h+='</section>';
+  h+=vRelances();
 
   var nImp=A.filter(function(x){ return x.importe; }).length; A=A.filter(function(x){ return !x.importe; });
   h+='<section class="card"><div class="row between"><h2>Ventes enregistrées en '+y+' ('+A.length+')</h2><button class="btn sm ghost" data-act="c_xlsa">Exporter en Excel</button></div>';
@@ -975,6 +980,12 @@ function tacheLigne(t){
 }
 
 /* ================= Écran : Mon espace (conseiller, responsable portefeuille, propriétaire) ================= */
+function vMesProg(me){
+  var fin7=addDur(TODAY,7,"jours"), L=PROG.filter(function(p){ return p.responsable===me && (p.statut==="Prévu" || p.statut==="Reporté") && p.date<=fin7; }).sort(function(a,b){ return a.date<b.date?-1:1; });
+  if(!L.length) return "";
+  return '<section class="card"><div class="row between"><h2>Mes activités programmées · 7 prochains jours</h2><button class="btn sm ghost" data-act="c_tab" data-v="prog">Programmation ›</button></div>'+L.map(function(p){ var late=p.date<TODAY;
+    return '<div class="alert"><b class="'+(late?"ko":"")+'" style="min-width:92px">'+fd(p.date)+(p.heure?' '+esc(p.heure):'')+'</b><span style="flex:1">'+esc(p.titre||p.type)+' <span class="small muted">'+p.axe+' · '+esc(p.lieu||"")+(late?' · date passée, à mettre à jour':'')+'</span></span><button class="btn sm primary" data-act="c_preal" data-id="'+esc(p.id)+'">Marquer réalisé</button></div>'; }).join("")+'</section>';
+}
 function vMoi(){
   var me=ME().email, T=APP().TACHES.filter(function(t){ return t.assigneA===me && t.statut!=="Fait" && t.statut!=="Annulée"; });
   var fin7=addDur(TODAY,7,"jours"), retard=T.filter(function(t){ return APP().enRetard(t); }), auj=T.filter(function(t){ return t.echeance===TODAY; }),
@@ -982,6 +993,7 @@ function vMoi(){
   function tri(L){ return L.sort(function(a,b){ return (a.echeance||"")<(b.echeance||"")?-1:1; }); }
   var h='<div class="row between"><p class="small muted">Votre journée : ce qui est en retard, ce qui est prévu, et vos entreprises à recontacter.</p><div class="row">'+
     '<button class="btn primary" data-act="c_qreal" data-r="moi">+ Saisir une activité</button><button class="btn" data-act="c_qcarte" data-r="moi">+ Vendre une carte</button><button class="btn" data-act="c_qpe" data-r="moi">+ Recette PE</button></div></div>';
+  h+=vMesProg(me);
   h+='<div class="grid g3">'+kpiC(retard.length,"tâche(s) en retard",retard.length?"var(--bad)":null)+kpiC(auj.length,"tâche(s) pour aujourd'hui")+kpiC(sem.length,"tâche(s) dans les 7 prochains jours")+'</div>';
   h+='<section class="card"><div class="row between"><h2>Mes tâches</h2><button class="btn sm ghost" data-act="go" data-v="taches">Toutes mes tâches ›</button></div>';
   if(!T.length) h+='<p class="empty">Aucune tâche ouverte. Vous pouvez en créer une dans « Tâches ».</p>';
@@ -1029,6 +1041,8 @@ function vEquipe(){
   var rel=aRelancer(), y=Number(TODAY.slice(0,4));
   h+='<section class="card"><h2>Alertes</h2>';
   var al=[];
+  var crL=creances().filter(function(c){ return c.retard>0; }); if(crL.length) al.push('<div class="alert" data-act="c_tab" data-v="caisse"><span class="feu Rouge"><i></i></span><div style="flex:1"><b>'+crL.length+' somme(s) à recevoir en retard</b><div class="small muted">'+ent(crL.reduce(function(s2,c){ return s2+num(c.l.montant); },0))+' FCFA · '+esc(crL.map(function(c){ return c.l.client; }).slice(0,3).join(", "))+'</div></div><span class="small muted">Ouvrir ›</span></div>');
+  var pnr=PROG.filter(function(p){ return (p.statut==="Prévu") && p.date<TODAY; }); if(pnr.length) al.push('<div class="alert" data-act="c_tab" data-v="prog"><span class="feu Orange"><i></i></span><div style="flex:1"><b>'+pnr.length+' activité(s) programmée(s) à date passée, non mises à jour</b><div class="small muted">Marquer réalisé, reporter ou annuler.</div></div><span class="small muted">Ouvrir ›</span></div>');
   if(!plan(y).existe) al.push('<div class="alert" data-act="c_tab" data-v="plan"><span class="feu Orange"><i></i></span><div style="flex:1"><b>Le plan '+y+' n\'est pas enregistré</b><div class="small muted">Les cibles affichées sont des exemples.</div></div><span class="small muted">Ouvrir ›</span></div>');
   if(!plan(y+1).existe && TODAY.slice(5)>="10-01") al.push('<div class="alert" data-act="c_tab" data-v="plan"><span class="feu Orange"><i></i></span><div style="flex:1"><b>Préparer le plan '+(y+1)+'</b><div class="small muted">À enregistrer avant le 1er janvier.</div></div><span class="small muted">Ouvrir ›</span></div>');
   var peEnc=valides(PE).filter(function(x){ return x.statutCommande==="En cours" && days(x.date,TODAY)>7; });
@@ -1068,6 +1082,7 @@ function vCaisse(){
     '<tr><td colspan="5"><b>Total</b></td><td class="num"><b>'+ent(tot)+'</b></td>'+(voirTous?'<td class="hide-sm"></td>':'')+'</tr></tbody></table></div>';
   h+='</section>';
   C._caisse={L:L, tot:tot, parMode:parMode, vis:vis, tous:voirTous};
+  if(canRelancer()) h+=vCreances();
   return h;
 }
 function heure(iso){ if(!iso) return "—"; var d=new Date(iso); return isNaN(d) ? "—" : String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
@@ -1197,7 +1212,9 @@ function donneesCade(){
   var Dm=recettesMoisData(Number(String(P.debut).slice(0,4))), rm=Dm.mo.filter(function(r){ var k=String(P.debut).slice(0,4)+"-"+String(r.m).padStart(2,"0"); return r.t && k>=String(P.debut).slice(0,7) && k<=String(P.fin).slice(0,7); })
     .map(function(r){ return [MOISN[r.m-1], ent(r.adh), ent(r.ren), ent(r.pe), ent(r.pr), ent(r.t)]; });
   var arec=K.aRecevoir.map(function(l){ return [fd(l.date), l.client||"", l.pres||l.cat||"", ent(num(l.montant))]; });
-  return {P:P, Pl:Pl, K:K, fin:fin, ind:ind, eq:eq, parAxe:parAxe, jr:jr, ca:ca, rel:rel, peP:peP, pe:pe, rm:rm, arec:arec, G:graphiquesCade(K, P, Pl)};
+  var prog=progParAxe(inPer(P)).map(function(x){ return [x.a.code+" · "+x.a.lib, String(x.c.total), String(x.c.real), String(x.c.rep), String(x.c.ann), x.c.taux==null?"—":x.c.taux+" %"]; });
+  var pc=progCompte(progPeriode(inPer(P))), inc=inclusionReal(K.R);
+  return {P:P, Pl:Pl, K:K, fin:fin, ind:ind, eq:eq, parAxe:parAxe, jr:jr, ca:ca, rel:rel, peP:peP, pe:pe, rm:rm, arec:arec, G:graphiquesCade(K, P, Pl), prog:prog, pc:pc, inc:inc};
 }
 function tab(head, rows){ return '<table><thead><tr>'+head.map(function(h){ return '<th>'+esc(h)+'</th>'; }).join("")+'</tr></thead><tbody>'+(rows.length?rows.map(function(r){ return '<tr>'+r.map(function(c){ return '<td>'+esc(c)+'</td>'; }).join("")+'</tr>'; }).join(""):'<tr><td colspan="'+head.length+'">Aucune donnée sur la période.</td></tr>')+'</tbody></table>'; }
 function rapportCadeHTML(D){
@@ -1211,6 +1228,8 @@ function rapportCadeHTML(D){
   h+='<h2>Objectifs financiers</h2>'+tab(["Objectif","Réalisé (FCFA)","Cible de la période (FCFA)","Taux"], D.fin);
   if(D.rm.length) h+='<h2>Recettes encaissées par mois</h2>'+tab(["Mois","Adhésions","Renouvellements","Plateforme électronique","Prestations","Total (FCFA)"], D.rm);
   if(D.arec.length) h+='<h2>Montants à recevoir (non comptés dans les recettes)</h2>'+tab(["Date","Client","Prestation","Montant (FCFA)"], D.arec);
+  if(D.prog.length) h+='<h2>Exécution de la programmation</h2><p>'+D.pc.total+' activité(s) programmée(s), dont '+D.pc.real+' réalisée(s) : taux d\'exécution de '+(D.pc.taux==null?"—":D.pc.taux+" %")+' (hors activités annulées).</p>'+tab(["Axe","Programmées","Réalisées","Reportées","Annulées","Taux"], D.prog);
+  if(D.inc.act) h+='<h2>Participants des formations et sessions</h2>'+tab(["Sessions","Participants","Femmes","Personnes handicapées","Migrants de retour (FMRRK)"], [[String(D.inc.act), String(D.inc.p), String(D.inc.f), String(D.inc.h), String(D.inc.m)]]);
   if(D.G.length){ h+='<h2>Graphiques</h2>'; D.G.forEach(function(g){ h+='<h3>'+esc(g.titre)+'</h3><img data-chart="1" src="'+g.src.png+'" data-jpg="'+g.src.jpg+'">'+(g.note?'<p class="small">'+esc(g.note)+'</p>':''); }); }
   h+='<h2>Prévu et réalisé par axe de la fiche de poste</h2>'+tab(["Axe","Indicateur","Réalisé","Cible","Taux"], D.ind);
   h+='<p class="small">« (auto) » : compté depuis les diagnostics, PDI et visites enregistrés dans Yokkute.</p>';
@@ -1234,6 +1253,8 @@ function exportCade(kind){
     function f(nom, head, rows){ XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head].concat(rows)), nom); }
     f("Objectifs", ["Objectif","Réalisé (FCFA)","Cible période (FCFA)","Taux"], D.fin);
     f("Recettes par mois", ["Mois","Adhésions","Renouvellements","Plateforme électronique","Prestations","Total (FCFA)"], D.rm);
+    if(D.prog.length) f("Programmation", ["Axe","Programmées","Réalisées","Reportées","Annulées","Taux"], D.prog);
+    if(D.inc.act) f("Inclusion", ["Sessions","Participants","Femmes","Personnes handicapées","Migrants de retour"], [[D.inc.act, D.inc.p, D.inc.f, D.inc.h, D.inc.m]]);
     if(D.arec.length) f("A recevoir", ["Date","Client","Prestation","Montant (FCFA)"], D.arec);
     f("Par indicateur", ["Axe","Indicateur","Réalisé","Cible","Taux"], D.ind);
     f("Par axe", ["Axe","Libellé","Activités","Encaissé (FCFA)"], D.parAxe);
@@ -1259,6 +1280,192 @@ function caisseExport(kind){
   if(kind==="pdf") window.YKE.pdf(h, o); else window.YKE.word(h, o);
 }
 
+function inPer(P){ return function(d){ d=String(d||"").slice(0,10); return !!d && d>=P.debut && d<=P.fin; }; }
+/* ================= Programmation mensuelle (plan d'action) et calendrier des sessions · version 1.13 =================
+   Collection « programme » : une activité prévue = date, heure, axe, type, intitulé, lieu, responsable, masterclass éventuelle,
+   participants prévus, statut (Prévu, Réalisé, Reporté, Annulé), inscrits (sessions) avec présence et indicateurs d'inclusion.
+   « Marquer réalisé » ouvre le formulaire d'activité pré-rempli ; à l'enregistrement, l'activité prévue passe à « Réalisé ». */
+var PSTAT=["Prévu","Réalisé","Reporté","Annulé"], PSTAT_COUL={"Prévu":"var(--accent)","Réalisé":"var(--good)","Reporté":"var(--segB)","Annulé":"var(--muted)"};
+function moisCourant(){ return C.progMois || TODAY.slice(0,7); }
+function moisLib(m){ return MOISN[Number(m.slice(5,7))-1]+" "+m.slice(0,4); }
+function moisDecal(m, d){ var y=Number(m.slice(0,4)), mo=Number(m.slice(5,7))-1+d; y+=Math.floor(mo/12); mo=((mo%12)+12)%12; return y+"-"+String(mo+1).padStart(2,"0"); }
+function progDe(m){ return PROG.filter(function(p){ return String(p.date||"").slice(0,7)===m; }).sort(function(a,b){ return (a.date+(a.heure||""))<(b.date+(b.heure||""))?-1:1; }); }
+function progPeriode(inP){ return PROG.filter(function(p){ return inP(p.date); }); }
+function estSession(p){ var t=typeOf(p.axe, p.type); return !!(t && t.p); }
+function canProg(){ return isConsLike(); }
+function responsables(){ var L=[{email:APP().OWNER, nom:"Propriétaire"}]; (APP().MEMBRES||[]).forEach(function(m){ if(m.actif!==false && m.email!==APP().OWNER && m.role!=="lecteur") L.push({email:m.email, nom:m.nom||m.email}); }); return L; }
+function nouvelleProg(){ var m=moisCourant(), d=(TODAY.slice(0,7)===m)?TODAY:m+"-01", ax=axesSaisissables()[0].code;
+  return {date:d, heure:"09:00", axe:ax, type:typesOf(ax)[0].t, titre:"", lieu:"CCIAK, Kaolack", responsable:ME().email, mc:"", prevus:"", statut:"Prévu", note:""}; }
+/* Taux d'exécution à date : activités réalisées / activités dont la date est passée (ou déjà réalisées), hors annulées. Les activités à venir n'abaissent pas le taux. */
+function progCompte(L){ var c={total:L.length, prevu:0, real:0, rep:0, ann:0, avenir:0, echues:0};
+  L.forEach(function(p){ if(p.statut==="Réalisé") c.real++; else if(p.statut==="Reporté") c.rep++; else if(p.statut==="Annulé") c.ann++; else c.prevu++;
+    if(p.statut!=="Annulé" && p.statut!=="Réalisé" && p.date>TODAY) c.avenir++; });
+  c.base=c.total-c.ann-c.avenir; c.taux=c.base>0?Math.round(c.real/c.base*100):null; return c; }
+function inclusionInscrits(I){ var c={n:I.length, pres:0, f:0, h:0, m:0}; I.forEach(function(i){ if(i.present){ c.pres++; if(i.femme) c.f++; if(i.handicap) c.h++; if(i.migrant) c.m++; } }); return c; }
+
+function vProg(){
+  var m=moisCourant(), L=progDe(m), K=progCompte(L), ed=canProg();
+  var h='<section class="card"><div class="row between"><div class="row"><button class="btn sm ghost" data-act="c_pmois" data-d="-1">‹</button><h2 style="margin:0;min-width:170px;text-align:center">'+esc(moisLib(m))+'</h2><button class="btn sm ghost" data-act="c_pmois" data-d="1">›</button>'+
+    (m!==TODAY.slice(0,7)?'<button class="btn sm ghost" data-act="c_pmois" data-d="0">Mois en cours</button>':'')+'</div>'+
+    '<div class="row">'+(ed?'<button class="btn sm primary" data-act="c_pnew">+ Programmer une activité</button><button class="btn sm ghost" data-act="c_preprise" title="Copie dans ce mois les activités du mois précédent restées « Prévu » ou « Reporté »">Reprendre le non-réalisé de '+esc(moisLib(moisDecal(m,-1)).toLowerCase())+'</button>':'')+
+    '<span class="small muted">Plan du mois</span><button class="btn sm" data-act="c_pexp" data-k="pdf">PDF</button><button class="btn sm ghost" data-act="c_pexp" data-k="doc">Word</button><button class="btn sm ghost" data-act="c_pexp" data-k="xls">Excel</button></div></div>';
+  h+='<div class="grid g4" style="margin-top:10px">'+kpiC(K.total,"activité(s) programmée(s)")+kpiC(K.real,"réalisée(s)")+kpiC(K.avenir+" · "+K.rep+" · "+K.ann,"à venir · reportée(s) · annulée(s)")+
+    '<div class="card kpi"><span class="v num" style="color:'+couleur(K.taux)+'">'+(K.taux==null?"—":K.taux+" %")+'</span><span class="l">taux d\'exécution à date (activités échues, hors annulées)</span>'+barre(K.taux)+'</div></div></section>';
+  if(C.progForm) h+=vProgForm();
+  h+=vCalendrier(m, L);
+  /* liste par axe */
+  h+='<section class="card"><h2>Activités du mois par axe</h2>';
+  if(!L.length) h+='<p class="empty">Aucune activité programmée pour '+esc(moisLib(m).toLowerCase())+'.'+(ed?' Cliquez sur « + Programmer une activité ».':'')+'</p>';
+  AXES.forEach(function(a){ var LA=L.filter(function(p){ return p.axe===a.code; }); if(!LA.length) return;
+    h+='<h3 style="margin:10px 0 4px">'+a.code+' · '+esc(a.lib)+' <span class="small muted">('+LA.length+')</span></h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>Activité</th><th class="hide-sm">Lieu</th><th class="hide-sm">Responsable</th><th>Statut</th><th></th></tr></thead><tbody>';
+    LA.forEach(function(p){ h+=ligneProg(p, ed); if(C.progOuvert===p.id) h+='<tr><td colspan="6">'+vSession(p, ed)+'</td></tr>'; });
+    h+='</tbody></table></div>'; });
+  return h+'</section>';
+}
+function ligneProg(p, ed){
+  var ses=estSession(p), I=p.inscrits||[], c=inclusionInscrits(I), late=p.statut==="Prévu" && p.date<TODAY;
+  return '<tr><td><b class="'+(late?"ko":"")+'">'+fd(p.date)+'</b><div class="small muted">'+esc(p.heure||"")+'</div></td>'+
+    '<td><b>'+esc(p.titre||p.type)+'</b><div class="small muted">'+esc(p.type)+(p.mc?' · '+esc(p.mc):'')+(ses?' · '+I.length+' inscrit(s)'+(c.pres?', '+c.pres+' présent(s)':'')+(p.prevus?' / '+p.prevus+' prévus':''):'')+(p.reporteDe?' · reporté du '+fd(p.reporteDe):'')+'</div></td>'+
+    '<td class="hide-sm">'+esc(p.lieu||"")+'</td><td class="hide-sm small">'+esc(APP().membreNom(p.responsable))+'</td>'+
+    '<td><span class="tag" style="background:transparent;border:1px solid '+PSTAT_COUL[p.statut]+';color:'+PSTAT_COUL[p.statut]+'">'+esc(p.statut)+'</span>'+(late?'<div class="small ko">date passée</div>':'')+'</td>'+
+    '<td><div class="row" style="gap:4px;justify-content:flex-end">'+
+      (ses?'<button class="btn sm ghost" data-act="c_pvoir" data-id="'+esc(p.id)+'">'+(C.progOuvert===p.id?"Fermer":"Inscriptions et présences")+'</button>':'')+
+      (ed && p.statut!=="Réalisé"?'<button class="btn sm primary" data-act="c_preal" data-id="'+esc(p.id)+'">Marquer réalisé</button>':'')+
+      (ed && p.statut!=="Réalisé"?'<button class="btn sm ghost" data-act="c_pedit" data-id="'+esc(p.id)+'">Modifier</button><button class="btn sm ghost" data-act="c_preport" data-id="'+esc(p.id)+'">Reporter</button>':'')+
+      (ed && p.statut==="Prévu"?'<button class="btn sm ghost danger" data-act="c_pstat" data-st="Annulé" data-id="'+esc(p.id)+'">Annuler</button>':'')+
+      (ed && p.statut==="Annulé"?'<button class="btn sm ghost" data-act="c_pstat" data-st="Prévu" data-id="'+esc(p.id)+'">Rétablir</button>':'')+
+      (p.statut==="Réalisé" && p.realisationId?'<span class="small ok">✓ au journal des activités</span>':'')+'</div></td></tr>';
+}
+function vCalendrier(m, L){
+  var y=Number(m.slice(0,4)), mo=Number(m.slice(5,7)), first=new Date(y, mo-1, 1), dim=new Date(y, mo, 0).getDate(), off=(first.getDay()+6)%7;
+  var J=["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"], h='<section class="card"><h2>Calendrier</h2><div class="cal">'+J.map(function(j){ return '<div class="calh">'+j+'</div>'; }).join("");
+  for(var i=0;i<off;i++) h+='<div class="calc vide"></div>';
+  for(var d=1; d<=dim; d++){ var ds=m+"-"+String(d).padStart(2,"0"), P=L.filter(function(p){ return p.date===ds; });
+    h+='<div class="calc'+(ds===TODAY?' auj':'')+'"><span class="caln">'+d+'</span>'+P.slice(0,3).map(function(p){ return '<button class="calchip" style="border-left-color:'+PSTAT_COUL[p.statut]+(p.statut==="Annulé"?';text-decoration:line-through;opacity:.6':'')+'" data-act="'+(estSession(p)?"c_pvoir":(canProg()&&p.statut!=="Réalisé"?"c_pedit":"c_pvoir"))+'" data-id="'+esc(p.id)+'" title="'+esc((p.heure?p.heure+" · ":"")+(p.titre||p.type)+" · "+p.statut)+'">'+esc((p.heure?p.heure+" ":"")+(p.titre||p.type))+'</button>'; }).join("")+
+      (P.length>3?'<span class="small muted">+'+(P.length-3)+' autre(s)</span>':'')+'</div>'; }
+  return h+'</div><p class="small muted" style="margin-top:6px"><span style="color:var(--accent)">■</span> Prévu · <span style="color:var(--good)">■</span> Réalisé · <span style="color:var(--segB)">■</span> Reporté · <span style="color:var(--muted)">■</span> Annulé</p></section>';
+}
+function vProgForm(){
+  var f=C.progForm, ty=typeOf(f.axe, f.type);
+  var h='<section class="editor"><h3 class="full">'+(f.id?(f.reportDe?"Reporter l'activité":"Modifier l'activité programmée"):"Programmer une activité")+'</h3>'+
+    (f.reportDe?'<p class="small full">Date initiale : <b>'+fd(f.reportDe)+'</b>. Choisissez la nouvelle date.</p>':'')+
+    '<label class="f">Date<input type="date" id="cp_date" value="'+esc(f.date)+'"></label><label class="f">Heure<input type="time" id="cp_heure" value="'+esc(f.heure||"")+'"></label>'+
+    '<label class="f">Axe de la fiche de poste<select id="cp_axe">'+axesSaisissables().map(function(x){ return '<option value="'+x.code+'"'+(f.axe===x.code?" selected":"")+'>'+x.code+' · '+esc(x.lib)+'</option>'; }).join("")+'</select></label>'+
+    '<label class="f">Type d\'action<select id="cp_type">'+typesOf(f.axe).map(function(x){ return '<option'+(f.type===x.t?" selected":"")+'>'+esc(x.t)+'</option>'; }).join("")+'</select></label>'+
+    '<label class="f full">Intitulé<input type="text" id="cp_titre" value="'+esc(f.titre)+'" placeholder="Ex. : MC1 · Tenir sa caisse — cohorte de Kahone"></label>'+
+    '<label class="f">Lieu<input type="text" id="cp_lieu" value="'+esc(f.lieu)+'"></label>'+
+    '<label class="f">Responsable<select id="cp_resp">'+responsables().map(function(r){ return '<option value="'+esc(r.email)+'"'+(f.responsable===r.email?" selected":"")+'>'+esc(r.nom)+'</option>'; }).join("")+'</select></label>';
+  if(ty && ty.p) h+='<label class="f">Masterclass liée<select id="cp_mc"><option value="">—</option>'+Object.keys(MC).map(function(c){ return '<option value="'+c+'"'+(f.mc===c?" selected":"")+'>'+c+' · '+esc(MC[c].t)+'</option>'; }).join("")+'</select></label>'+
+    '<label class="f">Participants prévus<input type="number" min="0" id="cp_prevus" value="'+esc(f.prevus)+'"></label>';
+  h+='<label class="f full">Note<input type="text" id="cp_note" value="'+esc(f.note)+'" placeholder="Partenaire, matériel, budget…"></label>';
+  return h+'<div class="row full"><button class="btn sm ghost" data-act="c_pcancel">Annuler</button><button class="btn sm primary" data-act="c_psave">'+(f.reportDe?"Reporter à cette date":"Enregistrer")+'</button></div></section>';
+}
+function vSession(p, ed){
+  var I=p.inscrits||[], c=inclusionInscrits(I);
+  var h='<div class="card" style="margin:4px 0"><div class="row between"><h3 style="margin:0">'+esc(p.titre||p.type)+' · '+fd(p.date)+'</h3><span class="small muted">'+I.length+' inscrit(s) · '+c.pres+' présent(s) · dont '+c.f+' femme(s), '+c.h+' personne(s) handicapée(s), '+c.m+' migrant(s) de retour</span></div>';
+  if(ed && p.statut!=="Annulé") h+='<div class="row" style="margin:8px 0"><input type="text" id="c_pins" list="c_adhs" placeholder="Entreprise suivie, adhérent ou nom du participant" style="flex:1;min-width:220px" autocomplete="off">'+adhList()+'<button class="btn sm primary" data-act="c_pinsadd" data-id="'+esc(p.id)+'">Inscrire</button></div>';
+  if(!I.length) h+='<p class="empty">Aucun inscrit pour l\'instant.</p>';
+  else h+='<div class="tablewrap"><table><thead><tr><th>Participant</th><th class="hide-sm">Téléphone</th><th>Présent</th><th>Femme</th><th>Handicap</th><th>Migrant de retour</th><th></th></tr></thead><tbody>'+I.map(function(i,k){
+      var cb=function(f,lab){ return '<td><input type="checkbox" aria-label="'+lab+'" data-pcb="'+f+'" data-id="'+esc(p.id)+'" data-k="'+k+'"'+(i[f]?" checked":"")+(ed?"":" disabled")+'></td>'; };
+      return '<tr><td><b>'+esc(i.nom)+'</b><div class="small muted">'+esc(i.mat||"")+(i.entrepriseId?" · entreprise suivie":"")+'</div></td><td class="hide-sm">'+esc(i.tel||"")+'</td>'+cb("present","Présent")+cb("femme","Femme")+cb("handicap","Personne handicapée")+cb("migrant","Migrant de retour")+
+        '<td>'+(ed?'<button class="btn sm ghost" data-act="c_pinsdel" data-id="'+esc(p.id)+'" data-k="'+k+'" title="Retirer l\'inscription">×</button>':'')+'</td></tr>'; }).join("")+'</tbody></table></div>';
+  return h+'<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-act="c_ppres" data-id="'+esc(p.id)+'">Fiche de présence (PDF)</button><span class="small muted">À imprimer et faire signer le jour de la session (fiche 1 du kit de mise en œuvre des PDI).</span></div></div>';
+}
+function progSave(p){ p.majLe=new Date().toISOString(); p.majPar=ME().email; var d=JSON.parse(JSON.stringify(p)); delete d._id; if(p.id) DB.save("programme", p.id, d); else return DB.add("programme", d); return p.id; }
+function progById(id){ return PROG.filter(function(p){ return p.id===id; })[0]; }
+function progExport(kind){
+  var m=moisCourant(), L=progDe(m), K=progCompte(L), titre="Programmation mensuelle des activités du CADE · "+moisLib(m), file="Programmation_CADE_"+m;
+  var rows=L.map(function(p){ var c=inclusionInscrits(p.inscrits||[]); return [fd(p.date)+(p.heure?" "+p.heure:""), p.axe, p.titre||p.type, p.type+(p.mc?" ("+p.mc+")":""), p.lieu||"", APP().membreNom(p.responsable), p.prevus||"", estSession(p)?String((p.inscrits||[]).length)+" / "+c.pres:"", p.statut]; });
+  var head=["Date","Axe","Activité","Type","Lieu","Responsable","Prévus","Inscrits / présents","Statut"];
+  if(kind==="xls"){ if(!window.XLSX){ toast("Export Excel indisponible sur cet appareil."); return; } var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head].concat(rows)), "Programmation"); XLSX.writeFile(wb, file+".xlsx"); toast("Plan du mois (Excel) téléchargé."); return; }
+  var html='<h1>'+esc(titre)+'</h1><p>'+K.total+' activité(s) programmée(s) : '+K.real+' réalisée(s), '+K.prevu+' prévue(s), '+K.rep+' reportée(s), '+K.ann+' annulée(s). Taux d\'exécution : '+(K.taux==null?"—":K.taux+" %")+'.</p>';
+  AXES.forEach(function(a){ var R=rows.filter(function(r){ return r[1]===a.code; }); if(R.length) html+='<h2>'+a.code+' · '+esc(a.lib)+'</h2>'+tab(["Date","Activité","Type","Lieu","Responsable","Prévus","Inscrits / présents","Statut"], R.map(function(r){ return [r[0],r[2],r[3],r[4],r[5],r[6],r[7],r[8]]; })); });
+  var o={title:titre, file:file, org:APP().CFG.nomStructure+" · "+APP().CFG.nom};
+  if(kind==="pdf") window.YKE.pdf(html, o); else window.YKE.word(html, o); toast("Plan du mois téléchargé.");
+}
+function fichePresence(p){
+  var I=p.inscrits||[], rows=I.map(function(i,k){ return [String(k+1), i.nom, i.mat||"", i.tel||"", "", ""]; });
+  for(var k=I.length; k<Math.max(20, I.length+5); k++) rows.push([String(k+1),"","","","",""]);
+  var html='<h1>Fiche de présence</h1><p><b>'+esc(p.titre||p.type)+'</b>'+(p.mc?' ('+esc(p.mc)+' · '+esc(MC[p.mc]?MC[p.mc].t:"")+')':'')+'</p><p>Date : '+fd(p.date)+(p.heure?' · '+esc(p.heure):'')+' · Lieu : '+esc(p.lieu||"")+' · Responsable : '+esc(APP().membreNom(p.responsable))+'</p>'+
+    tab(["N°","Nom et prénom / entreprise","Matricule CCIAK","Téléphone","F / H","Signature"], rows)+'<p>Nombre de présents : ……… dont femmes : ……… personnes handicapées : ……… migrants de retour : ………</p><p>Signature du formateur : ………………………</p>';
+  window.YKE.pdf(html, {title:"Fiche de présence · "+(p.titre||p.type), file:"Presence_"+p.date+"_"+String(p.titre||p.type).replace(/[^A-Za-z0-9]+/g,"_").slice(0,40), org:APP().CFG.nomStructure+" · "+APP().CFG.nom});
+  toast("Fiche de présence téléchargée.");
+}
+/* Bloc « Exécution de la programmation » pour le tableau de bord et les rapports */
+function progParAxe(inP){ var L=progPeriode(inP); return AXES.map(function(a){ var c=progCompte(L.filter(function(p){ return p.axe===a.code; })); return {a:a, c:c}; }).filter(function(x){ return x.c.total; }); }
+function vProgTableau(K){
+  var L=progPeriode(inPer(K.P)), c=progCompte(L);
+  if(!c.total) return '<section class="card"><div class="row between"><h2>Exécution de la programmation</h2><button class="btn sm ghost" data-act="c_tab" data-v="prog">Ouvrir la programmation ›</button></div><p class="empty">Aucune activité programmée sur la période. La programmation mensuelle permet de suivre le taux d\'exécution du plan d\'action.</p></section>';
+  var h='<section class="card"><div class="row between"><h2>Exécution de la programmation · '+esc(K.P.label)+'</h2><button class="btn sm ghost" data-act="c_tab" data-v="prog">Ouvrir la programmation ›</button></div>'+
+    '<p class="small">'+c.total+' activité(s) programmée(s) : <b>'+c.real+' réalisée(s)</b>, '+c.prevu+' prévue(s), '+c.rep+' reportée(s), '+c.ann+' annulée(s). Taux d\'exécution à date : <b style="color:'+couleur(c.taux)+'">'+(c.taux==null?"—":c.taux+" %")+'</b>'+(c.avenir?' ('+c.avenir+' activité(s) encore à venir, non comptée(s))':'')+'.</p>'+barre(c.taux)+
+    '<div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Axe</th><th class="num">Programmées</th><th class="num">Réalisées</th><th class="num">Reportées</th><th class="num">Annulées</th><th class="num">Taux</th></tr></thead><tbody>'+
+    progParAxe(inPer(K.P)).map(function(x){ return '<tr><td>'+x.a.code+' · '+esc(x.a.lib)+'</td><td class="num">'+x.c.total+'</td><td class="num">'+x.c.real+'</td><td class="num">'+x.c.rep+'</td><td class="num">'+x.c.ann+'</td><td class="num" style="color:'+couleur(x.c.taux)+'">'+(x.c.taux==null?"—":x.c.taux+" %")+'</td></tr>'; }).join("")+'</tbody></table></div></section>';
+  return h;
+}
+/* Participants des formations et sessions (inclusion) sur la période, depuis le journal des activités */
+function inclusionReal(R){ var c={act:0, p:0, f:0, h:0, m:0}; R.forEach(function(r){ if(r.participants==null) return; c.act++; c.p+=num(r.participants); c.f+=num(r.femmes); c.h+=num(r.handicap); c.m+=num(r.migrants); }); return c; }
+function vInclusionTableau(K){
+  var c=inclusionReal(K.R); if(!c.act) return "";
+  var pc=function(v){ return c.p?Math.round(v/c.p*100)+" %":"—"; };
+  return '<section class="card"><h2>Participants des formations et sessions · '+esc(K.P.label)+'</h2><div class="grid g4">'+kpiC(c.p, c.act+" session(s) · participants")+kpiC(c.f+" · "+pc(c.f),"femmes")+kpiC(c.h+" · "+pc(c.h),"personnes handicapées")+kpiC(c.m+" · "+pc(c.m),"migrants de retour (FMRRK)")+'</div></section>';
+}
+
+/* ================= Relances de renouvellement et sommes à recevoir · version 1.13 =================
+   Collection « suivis » : une relance de carte (rel_…) ou le suivi d'une somme à recevoir (cr_…), avec auteur et date.
+   Les messages WhatsApp et SMS sont pré-rédigés ; l'envoi se fait depuis le téléphone ou WhatsApp Web de l'agent. */
+function cleId(s){ return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"_").slice(0,120); }
+function telWa(t){ var d=String(t||"").replace(/\D/g,""); if(d.indexOf("00")===0) d=d.slice(2); if(d.length===9 && /^[37]/.test(d)) d="221"+d; return /^221[37]\d{8}$/.test(d) ? d : ""; }
+function telDe(nom, mat, entId, tel){
+  if(tel) return tel; var e=entId?APP().byId(entId):null; if(e && e.tel) return e.tel;
+  var k=cleNom(nom), L=lignesImportees();
+  for(var i=0;i<L.length;i++){ if(L[i].tel && ((mat && L[i].mat===mat) || (k && cleNom(L[i].nom)===k))) return L[i].tel; }
+  var E=(APP().ENT_ALL||[]).filter(function(x){ return (mat && x.id===mat) || (k && cleNom(x.nom)===k); })[0]; return (E && E.tel) || "";
+}
+function relKey(x){ return "rel_"+cleId((x.matricule||cleNom(x.entrepriseNom))+"_"+x.echeance); }
+function msgRenouv(x){ var an=String(x.echeance).slice(0,4), t=tarifCat(Number(an)||Number(TODAY.slice(0,4)), x.categorie)||(x.categorie==="EI"?3000:10000);
+  return "Bonjour "+String(x.entrepriseNom||"").trim()+", votre carte d'adhérent de la Chambre de Commerce d'Industrie et d'Agriculture de Kaolack "+(x.echeance<TODAY?"est arrivée":"arrive")+" à échéance le "+fd(x.echeance)+
+    ". Le CADE vous invite à la renouveler ("+ent(t)+" FCFA) pour continuer à bénéficier de l'accompagnement et des services de la CCIAK. Merci et à bientôt. — CADE / CCIAK"; }
+function lienWa(tel, msg){ var n=telWa(tel); return n ? "https://wa.me/"+n+"?text="+encodeURIComponent(msg) : ""; }
+function lienSms(tel, msg){ var n=telWa(tel); return n ? "sms:+"+n+"?body="+encodeURIComponent(msg) : ""; }
+function canRelancer(){ return isConsLike() || isAccueil(); }
+function noterSuivi(id, base, entree){ var d=JSON.parse(JSON.stringify(SUIVI[id]||base)); delete d._id; d.historique=(d.historique||[]).concat([entree]); d.majLe=entree.le; d.majPar=entree.par; DB.save("suivis", id, d); }
+
+function vRelances(){
+  var rel=aRelancer(), F=C.relF||"", ed=canRelancer();
+  var rows=rel.map(function(x){ var k=relKey(x), s=SUIVI[k], dern=s&&s.historique&&s.historique.length?s.historique[s.historique.length-1]:null, tel=telDe(x.entrepriseNom, x.matricule, x.entrepriseId, x.telephone); return {x:x, k:k, s:s, dern:dern, tel:tel}; })
+    .filter(function(r){ return !F || (F==="non" ? !r.dern : !!r.dern); });
+  var nbR=rel.filter(function(x){ var s=SUIVI[relKey(x)]; return s && s.historique && s.historique.length; }).length;
+  var h='<section class="card"><div class="row between"><h2>À relancer ('+rel.length+')</h2><label class="small">Afficher <select id="c_relf" style="width:auto"><option value="">Toutes</option><option value="non"'+(F==="non"?" selected":"")+'>Pas encore relancées</option><option value="oui"'+(F==="oui"?" selected":"")+'>Déjà relancées ('+nbR+')</option></select></label></div>'+
+    '<p class="small muted">Cartes échues depuis moins de 60 jours ou arrivant à échéance dans les 30 jours, sans renouvellement enregistré. Le message est pré-rédigé : WhatsApp s\'ouvre avec le texte, il reste à l\'envoyer. La relance est alors notée avec votre nom et la date.</p>';
+  if(!rows.length) return h+'<p class="empty">'+(rel.length?"Aucune carte dans ce filtre.":"Aucune relance à faire.")+'</p></section>';
+  h+='<div class="tablewrap"><table><thead><tr><th>Échéance</th><th>Entreprise</th><th class="hide-sm">Téléphone</th><th>Dernière relance</th><th></th></tr></thead><tbody>';
+  rows.forEach(function(r){ var x=r.x, ok=!!telWa(r.tel);
+    h+='<tr><td class="'+(x.echeance<TODAY?"ko":"")+'"><b>'+fd(x.echeance)+'</b></td><td>'+esc(x.entrepriseNom)+' <span class="small muted">'+esc(x.matricule||"")+' · '+esc(x.categorieLib||x.categorie||"")+'</span></td>'+
+      '<td class="hide-sm">'+esc(r.tel||"—")+'</td><td class="small">'+(r.dern?'<span class="ok">✓</span> '+fd(String(r.dern.le).slice(0,10))+' · '+esc(r.dern.canal)+'<div class="muted">'+esc(APP().membreNom(r.dern.par))+(r.s.historique.length>1?' · '+r.s.historique.length+' relances':'')+'</div>':'<span class="muted">Jamais</span>')+'</td>'+
+      '<td><div class="row" style="gap:4px;justify-content:flex-end">'+(ed?(ok?'<button class="btn sm primary" data-act="c_rwa" data-id="'+esc(r.k)+'" data-i="'+rel.indexOf(x)+'">WhatsApp</button><button class="btn sm ghost" data-act="c_rsms" data-id="'+esc(r.k)+'" data-i="'+rel.indexOf(x)+'">SMS</button>':'<span class="small muted">Numéro à compléter</span>')+
+      '<button class="btn sm ghost" data-act="c_rtel" data-id="'+esc(r.k)+'" data-i="'+rel.indexOf(x)+'" title="Noter un appel ou une visite">Appel / visite</button>':'')+'</div></td></tr>'; });
+  return h+'</tbody></table></div><p class="small muted">Le renouvellement lui-même s\'enregistre comme d\'habitude (vente de carte ou journal des recettes) : la carte sort alors de cette liste.</p></section>';
+}
+/* Sommes à recevoir : lignes « À recevoir » du journal des recettes, avec échéance (30 jours par défaut), retard et relances */
+function creances(){
+  return journalImporte().filter(function(l){ return l.paye===false; }).map(function(l){ var k="cr_"+cleId(l.date+"_"+l.client+"_"+l.montant), s=SUIVI[k];
+    var ech=(s && s.echeance) || addDur(l.date, 30, "jours"); return {k:k, l:l, s:s, ech:ech, retard:ech<TODAY ? Math.round((new Date(TODAY)-new Date(ech))/864e5) : 0}; })
+    .sort(function(a,b){ return a.ech<b.ech?-1:1; });
+}
+function vCreances(titre){
+  var L=creances(); if(!L.length) return "";
+  var ed=canRelancer(), tot=L.reduce(function(s,c){ return s+num(c.l.montant); },0), late=L.filter(function(c){ return c.retard>0; });
+  var h='<section class="card"'+(late.length?' style="border-color:var(--warn)"':'')+'><div class="row between"><h2>'+(titre||"Sommes à recevoir")+'</h2><span class="tag">'+ent(tot)+' FCFA'+(late.length?' · '+late.length+' en retard':'')+'</span></div>'+
+    '<p class="small muted">Prestations faites mais pas encore payées, notées « À recevoir » dans le journal des recettes : elles ne comptent pas dans les recettes. Fixez l\'échéance convenue et notez chaque relance. Le jour du paiement, passez la ligne à « Encaissé » dans le journal et réimportez-le.</p>'+
+    '<div class="tablewrap"><table><thead><tr><th>Date</th><th>Client · prestation</th><th class="num">Montant</th><th>Échéance</th><th>Relances</th><th></th></tr></thead><tbody>';
+  L.forEach(function(c){ var H=(c.s&&c.s.historique)||[], d=H[H.length-1];
+    h+='<tr><td>'+fd(c.l.date)+'</td><td><b>'+esc(c.l.client)+'</b><div class="small muted">'+esc(c.l.pres||c.l.cat)+'</div></td><td class="num"><b>'+ent(c.l.montant)+'</b></td>'+
+      '<td>'+(ed?'<input type="date" id="c_crech_'+c.k+'" value="'+esc(c.ech)+'" style="width:auto">':fd(c.ech))+(c.retard?'<div class="small ko">'+c.retard+' jour(s) de retard</div>':'')+'</td>'+
+      '<td class="small">'+(d?H.length+' · dernière le '+fd(String(d.le).slice(0,10))+'<div class="muted">'+esc(d.note||"")+'</div>':'<span class="muted">Aucune</span>')+'</td>'+
+      '<td>'+(ed?(C.crNote===c.k?'<div class="row" style="gap:4px"><input type="text" id="c_crnote" placeholder="Ex. : appel au partenaire, promesse au 15/12" style="min-width:200px"><button class="btn sm primary" data-act="c_crok" data-id="'+esc(c.k)+'">Noter</button><button class="btn sm ghost" data-act="c_crno">×</button></div>':'<button class="btn sm ghost" data-act="c_crrel" data-id="'+esc(c.k)+'">Noter une relance</button>'):'')+'</td></tr>'; });
+  return h+'</tbody></table></div></section>';
+}
+
 /* ================= Point d'entrée ================= */
 function view(){
   if(!C.tab0){ C.tab0=true; C.tab=isAccueil()?"caisse":isPE()?"pe":(role()==="conseiller"?"moi":"tableau"); C.caisse.tous=isMgr() || role()==="lecteur"; }
@@ -1272,9 +1479,10 @@ function view(){
   if(C.tab==="base") return h+rulesWarn()+vBase();
   if(C.tab==="pe") return h+vPE();
   if(C.tab==="plan") return h+vPlan();
+  if(C.tab==="prog") return h+rulesWarn()+vProg();
   return h+rulesWarn()+vTableau();
 }
-function editing(){ return !!(C.form || C.adh || C.pe || C.planEdit || C.ntype || C.annuler || C.bimp || C.jimp); }
+function editing(){ return !!(C.form || C.adh || C.pe || C.planEdit || C.ntype || C.annuler || C.bimp || C.jimp || C.progForm || C.crNote); }
 
 function click(t, a){
   var id=t.getAttribute("data-id");
@@ -1338,6 +1546,49 @@ function click(t, a){
   if(a==="c_aedit"){ var x=ADH.filter(function(z){ return z.id===id; })[0]; if(!x) return;
     C.adh={id:x.id, date:x.date, entTxt:x.entrepriseId?(x.entrepriseNom+" · "+x.entrepriseId):"", nom:x.entrepriseId?"":x.entrepriseNom, matricule:x.entrepriseId?"":x.matricule, categorie:x.categorie, montant:x.montant, nature:x.nature, echeance:x.echeance, mode:x.modePaiement||"Espèces", recu:x.recu||""};
     APP().render(); window.scrollTo(0,0); return; }
+  /* --- Programmation mensuelle --- */
+  if(a==="c_pmois"){ var dd=Number(t.getAttribute("data-d")); C.progMois=dd?moisDecal(moisCourant(), dd):TODAY.slice(0,7); C.progOuvert=null; APP().render(); return; }
+  if(a==="c_pnew"){ C.progForm=nouvelleProg(); APP().render(); return; }
+  if(a==="c_pedit" || a==="c_preport"){ var pe0=progById(id); if(!pe0) return; if(a==="c_pedit" && (estSession(pe0) && !canProg())) return;
+    if(!canProg() || pe0.statut==="Réalisé"){ C.progOuvert=(C.progOuvert===id)?null:id; APP().render(); return; }
+    C.progForm=JSON.parse(JSON.stringify(pe0)); delete C.progForm._id; if(a==="c_preport") C.progForm.reportDe=pe0.date; APP().render(); window.scrollTo(0,0); return; }
+  if(a==="c_pcancel"){ C.progForm=null; APP().render(); return; }
+  if(a==="c_psave"){ var pf=C.progForm; if(!pf) return; if(!/^\d{4}-\d{2}-\d{2}$/.test(pf.date||"")){ toast("Indiquez la date."); return; }
+    if(pf.reportDe){ if(pf.date===pf.reportDe){ toast("Choisissez une nouvelle date."); return; } pf.reporteDe=pf.reportDe; pf.nbReports=(pf.nbReports||0)+1; pf.statut="Prévu"; delete pf.reportDe; }
+    if(!pf.id){ pf.creePar=ME().email; pf.creeLe=new Date().toISOString(); pf.inscrits=[]; }
+    pf.prevus=pf.prevus===""?"":num(pf.prevus); var nid=progSave(pf); APP().journal("programme", null, (pf.id?"Activité programmée modifiée : ":"Activité programmée : ")+(pf.titre||pf.type)+" · "+fd(pf.date));
+    C.progMois=pf.date.slice(0,7); C.progForm=null; toast(pf.reporteDe && pf.nbReports?"Activité reportée au "+fd(pf.date)+".":"Activité programmée enregistrée."); APP().render(); return; }
+  if(a==="c_pstat"){ var ps=progById(id); if(!ps) return; ps.statut=t.getAttribute("data-st"); progSave(ps); toast("Statut : "+ps.statut+"."); return; }
+  if(a==="c_pvoir"){ C.progOuvert=(C.progOuvert===id)?null:id; var pv=progById(id); if(pv) C.progMois=pv.date.slice(0,7); if(C.tab!=="prog"){ C.tab="prog"; } APP().render(); return; }
+  if(a==="c_preal"){ var pr=progById(id); if(!pr) return; var Ii=(pr.inscrits||[]), ci=inclusionInscrits(Ii), fr=nouvelleReal();
+    fr.date=pr.date>TODAY?TODAY:pr.date; if(axesSaisissables().some(function(x){ return x.code===pr.axe; })){ fr.axe=pr.axe; fr.type=typesOf(pr.axe).some(function(x){ return x.t===pr.type; })?pr.type:typesOf(pr.axe)[0].t; }
+    if(ci.pres){ fr.participants=ci.pres; fr.femmes=ci.f; fr.handicap=ci.h; fr.migrants=ci.m; } else if(Ii.length===1) fr.entTxt=Ii[0].nom;
+    fr.obs=(pr.titre||"")+(pr.lieu?" · "+pr.lieu:"")+(pr.mc?" · "+pr.mc:""); fr.progId=pr.id; fr.retour="prog"; C.form=fr; C.tab="journal"; APP().render(); window.scrollTo(0,0); return; }
+  if(a==="c_pinsadd"){ var pi=progById(id), inp=document.getElementById("c_pins"), txt=String(inp&&inp.value||"").trim(); if(!pi || !txt) return;
+    var e1=entFromText(txt), b1=e1?null:baseFromText(txt), ins=e1?{nom:e1.nom, mat:e1.id, tel:e1.tel||"", entrepriseId:e1.id, femme:e1.genre==="F", handicap:e1.handicap==="Oui", migrant:e1.migrant==="Oui"}
+      : b1?{nom:b1.nom, mat:b1.mat||"", tel:telDe(b1.nom, b1.mat, "", ""), femme:false, handicap:false, migrant:false} : {nom:txt, mat:"", tel:"", femme:false, handicap:false, migrant:false};
+    pi.inscrits=(pi.inscrits||[]); if(pi.inscrits.some(function(x){ return (ins.mat && x.mat===ins.mat) || cleNom(x.nom)===cleNom(ins.nom); })){ toast("Déjà inscrit."); return; }
+    ins.present=false; pi.inscrits.push(ins); progSave(pi); toast("Inscrit : "+ins.nom+"."); C.progOuvert=pi.id; return; }
+  if(a==="c_pinsdel"){ var pd=progById(id); if(!pd) return; pd.inscrits.splice(Number(t.getAttribute("data-k")),1); progSave(pd); return; }
+  if(a==="c_ppres"){ var pp=progById(id); if(pp) fichePresence(pp); return; }
+  if(a==="c_pexp"){ progExport(t.getAttribute("data-k")); return; }
+  if(a==="c_preprise"){ var mc0=moisCourant(), prev=progDe(moisDecal(mc0,-1)).filter(function(p){ return p.statut==="Prévu" || p.statut==="Reporté"; });
+    if(!prev.length){ toast("Rien à reprendre du mois précédent."); return; }
+    var dim=new Date(Number(mc0.slice(0,4)), Number(mc0.slice(5,7)), 0).getDate();
+    prev.forEach(function(p){ var q=JSON.parse(JSON.stringify(p)); delete q._id; delete q.id; q.reporteDe=p.date; q.date=mc0+"-"+String(Math.min(Number(p.date.slice(8,10)), dim)).padStart(2,"0"); q.statut="Prévu"; q.creePar=ME().email; q.creeLe=new Date().toISOString(); q.inscrits=(p.inscrits||[]).map(function(i){ i.present=false; return i; });
+      progSave(q); p.statut="Reporté"; progSave(p); });
+    toast(prev.length+" activité(s) reprise(s) dans "+moisLib(mc0).toLowerCase()+"."); return; }
+  /* --- Relances et sommes à recevoir --- */
+  if(a==="c_rwa" || a==="c_rsms" || a==="c_rtel"){ var rx=aRelancer()[Number(t.getAttribute("data-i"))]; if(!rx || relKey(rx)!==id){ toast("Liste mise à jour, réessayez."); APP().render(); return; }
+    var tl=telDe(rx.entrepriseNom, rx.matricule, rx.entrepriseId, rx.telephone), msg=msgRenouv(rx), canal=a==="c_rwa"?"WhatsApp":a==="c_rsms"?"SMS":"Appel / visite";
+    if(a==="c_rwa"){ var u=lienWa(tl,msg); if(u) window.open(u, "_blank"); } else if(a==="c_rsms"){ var u2=lienSms(tl,msg); if(u2) location.href=u2; }
+    noterSuivi(id, {type:"relance", entrepriseNom:rx.entrepriseNom, matricule:rx.matricule||"", echeance:rx.echeance}, {le:new Date().toISOString(), par:ME().email, canal:canal});
+    APP().journal("relance", null, "Relance de renouvellement ("+canal+") : "+rx.entrepriseNom); toast("Relance notée ("+canal+")."); return; }
+  if(a==="c_crrel"){ C.crNote=id; APP().render(); setTimeout(function(){ var n=document.getElementById("c_crnote"); if(n) n.focus(); },50); return; }
+  if(a==="c_crno"){ C.crNote=null; APP().render(); return; }
+  if(a==="c_crok"){ var cr=creances().filter(function(c){ return c.k===id; })[0], nt=String((document.getElementById("c_crnote")||{}).value||"").trim(); if(!cr) return; if(!nt){ toast("Notez ce qui a été fait (appel, courrier, promesse…)."); return; }
+    noterSuivi(id, {type:"creance", client:cr.l.client, montant:num(cr.l.montant), date:cr.l.date, echeance:cr.ech}, {le:new Date().toISOString(), par:ME().email, note:nt});
+    APP().journal("relance", null, "Relance d'une somme à recevoir : "+cr.l.client+" · "+ent(cr.l.montant)+" FCFA"); C.crNote=null; toast("Relance notée."); return; }
   if(a==="c_bvoir"){ C.bvoir=(C.bvoir===id)?null:id; APP().render(); return; }
   if(a==="c_bmod"){ var lm=lignesImporteesToutes().filter(function(l){ return l._rk===id; })[0]; if(!lm){ toast("Adhérent introuvable."); return; }
     var vv={}; BM_CHAMPS.forEach(function(f){ vv[f[0]]=lm[f[0]]||""; }); C.bmod={rk:id, v:vv, orig:JSON.parse(JSON.stringify(vv))}; C.bvoir=null; APP().render(); return; }
@@ -1388,6 +1639,13 @@ function setVal(id, v){ var n=document.getElementById(id); if(n) n.value=v; }
 /* Retourne true si l'événement a été traité par le module. */
 function change(t){
   var id=t.id||"";
+  if(t.hasAttribute && t.hasAttribute("data-pcb")){ var pc=progById(t.getAttribute("data-id")); if(!pc || !canProg()) return true; var ii=pc.inscrits[Number(t.getAttribute("data-k"))]; if(ii){ ii[t.getAttribute("data-pcb")]=t.checked; progSave(pc); } return true; }
+  if(C.progForm && id==="cp_axe"){ C.progForm.axe=t.value; C.progForm.type=typesOf(t.value)[0].t; APP().render(); return true; }
+  if(C.progForm && id==="cp_type"){ C.progForm.type=t.value; APP().render(); return true; }
+  if(C.progForm && /^cp_/.test(id)){ var mp={cp_date:"date", cp_heure:"heure", cp_titre:"titre", cp_lieu:"lieu", cp_resp:"responsable", cp_mc:"mc", cp_prevus:"prevus", cp_note:"note"}; if(mp[id]){ C.progForm[mp[id]]=t.value; return true; } }
+  if(id==="c_relf"){ C.relF=t.value; APP().render(); return true; }
+  if(id.indexOf("c_crech_")===0){ var kk=id.slice(8), cc=creances().filter(function(c){ return c.k===kk; })[0]; if(!cc || !/^\d{4}-\d{2}-\d{2}$/.test(t.value)) return true;
+    var dd2=JSON.parse(JSON.stringify(SUIVI[kk]||{type:"creance", client:cc.l.client, montant:num(cc.l.montant), date:cc.l.date})); delete dd2._id; dd2.echeance=t.value; dd2.majLe=new Date().toISOString(); dd2.majPar=ME().email; DB.save("suivis", kk, dd2); toast("Échéance enregistrée."); return true; }
   if(C.bmod && id.indexOf("cbm_")===0){ C.bmod.v[id.slice(4)]=t.value; return true; }
   if(id==="c_ptype"){ C.per.type=t.value; C.per.idx=t.value==="mois"?Number(TODAY.slice(5,7)):t.value==="trimestre"?Math.ceil(Number(TODAY.slice(5,7))/3):t.value==="semestre"?(Number(TODAY.slice(5,7))<=6?1:2):1; APP().render(); return true; }
   if(id==="c_pidx"){ C.per.idx=Number(t.value); APP().render(); return true; }
@@ -1434,10 +1692,11 @@ function change(t){
 }
 function input(t){
   var id=t.id||"", f=C.form, g=C.adh, E=C.planEdit;
+  if(C.progForm && /^cp_(titre|lieu|note|prevus|heure|date)$/.test(id)){ C.progForm[{cp_titre:"titre",cp_lieu:"lieu",cp_note:"note",cp_prevus:"prevus",cp_heure:"heure",cp_date:"date"}[id]]=t.value; return true; }
   if(C.bmod && id.indexOf("cbm_")===0){ C.bmod.v[id.slice(4)]=t.value; return true; }
   if(id==="c_bq"){ baseFiltres().q=t.value; C.bn=100; var bp=t.selectionStart; APP().render(); var bn=document.getElementById("c_bq"); if(bn){ bn.focus(); try{ bn.setSelectionRange(bp,bp); }catch(e){} } return true; }
   if(id==="c_jq"){ C.jf.q=t.value; var pos=t.selectionStart; APP().render(); var n=document.getElementById("c_jq"); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} } return true; }
-  if(f){ var mf={cf_ent:"entTxt", cf_part:"participants", cf_fem:"femmes", cf_mt:"montant", cf_recu:"recu", cf_dem:"montantDemande", cf_obt:"montantObtenu", cf_obs:"obs"}; if(mf[id]){ f[mf[id]]=t.value; return true; } }
+  if(f){ var mf={cf_ent:"entTxt", cf_part:"participants", cf_fem:"femmes", cf_hand:"handicap", cf_migr:"migrants", cf_mt:"montant", cf_recu:"recu", cf_dem:"montantDemande", cf_obt:"montantObtenu", cf_obs:"obs"}; if(mf[id]){ f[mf[id]]=t.value; return true; } }
   if(g){ var mg={ca_ent:"entTxt", ca_nom:"nom", ca_mat:"matricule", ca_mt:"montant", ca_recu:"recu"}; if(mg[id]){ g[mg[id]]=t.value; return true; } }
   if(C.pe){ var mq={pe_ent:"entTxt", pe_nom:"nom", pe_tel:"tel", pe_qte:"quantite", pe_mt:"montant", pe_recu:"recu", pe_desc:"description"}; if(mq[id]){ C.pe[mq[id]]=t.value; if(id==="pe_mt") C.pe.mtManuel=true; return true; } }
   if(C.ntype && id==="c_nt"){ C.ntype.t=t.value; return true; }

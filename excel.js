@@ -7,7 +7,7 @@ var YKX = (function(){
     "ACTIVITE":"activite","RAISON SOCIALE":"nom","ORGANISATION":"org","COACH":"coach",
     "DEPARTEMENT (AUTO)":"dept","DEPARTEMENT":"dept","FILIERE NORMALISEE":"secteur","GENRE DU PROMOTEUR":"genre","TRANCHE D'AGE":"age","FORME JURIDIQUE":"forme",
     "NINEA":"ninea","RCCM":"rccm","EFFECTIF PERMANENT":"effP","EFFECTIF TEMPORAIRE / APPRENTIS":"effT","CHIFFRE D'AFFAIRES ANNUEL (TRANCHE)":"caTranche",
-    "PROGRAMME D'ORIGINE":"programme","VAGUE":"vague"
+    "PROGRAMME D'ORIGINE":"programme","VAGUE":"vague","PROMOTEUR EN SITUATION DE HANDICAP":"handicap","PERSONNE HANDICAPEE":"handicap","HANDICAP":"handicap","MIGRANT DE RETOUR (FMRRK)":"migrant","MIGRANT DE RETOUR":"migrant"
   };
   function hcle(h){ return cle(h).replace(/\s*:\s*$/,"").trim(); }
   function iso(d){ return d.toISOString().slice(0,10); }
@@ -57,6 +57,7 @@ var YKX = (function(){
       if(o.genre && GENRE[cle(o.genre)]) comp.genre = GENRE[cle(o.genre)];
       if(o.age && AGE[cle(o.age)]) comp.age = AGE[cle(o.age)];
       if(o.forme) comp.forme = String(o.forme).trim();
+      ["handicap","migrant"].forEach(function(k){ var v=cle(o[k]||""); if(/^(OUI|O|X|1|YES)$/.test(v)) comp[k]="Oui"; else if(/^(NON|N|0|NO)$/.test(v)) comp[k]="Non"; });
       if(o.ninea) comp.ninea = String(o.ninea).trim();
       if(o.rccm) comp.rccm = String(o.rccm).trim();
       if(o.effP!=="" && o.effP!=null && !isNaN(Number(o.effP))) comp.effP = Number(o.effP);
@@ -81,11 +82,11 @@ var YKX = (function(){
     XLSX.utils.book_append_sheet(wb, ws, nom);
   }
   var EXP_HEAD = ["Matricule","Date inscrit","Prénom","Nom","Téléphone","Adresse","Commune","Activité","Raison Sociale","Organisation","Coach"];
-  var COMP_HEAD = ["Département (auto)","Filière normalisée","Genre du promoteur","Tranche d'âge","Forme juridique","NINEA","RCCM","Effectif permanent","Effectif temporaire / apprentis","Chiffre d'affaires annuel (tranche)","Programme d'origine","Vague"];
+  var COMP_HEAD = ["Département (auto)","Filière normalisée","Genre du promoteur","Tranche d'âge","Forme juridique","NINEA","RCCM","Effectif permanent","Effectif temporaire / apprentis","Chiffre d'affaires annuel (tranche)","Programme d'origine","Vague","Promoteur en situation de handicap","Migrant de retour (FMRRK)"];
   function ligneEnt(e){
     return [e.id, e.dateIns||"", e.prenom||"", e.nomP||"", e.tel||"", e.adresse||"", e.commune||"", e.activite||"", e.nom||"", e.org||"", e.coach||"",
       e.dept||"", e.secteur||"", e.genre==="F"?"Femme":e.genre==="H"?"Homme":"", AGES[e.age]||"", e.forme||"", e.ninea||"", e.rccm||"", e.effP==null?"":e.effP, e.effT==null?"":e.effT,
-      (e.fin&&e.fin.tranche)||e.caTranche||"", e.programme||"", e.vague||""];
+      (e.fin&&e.fin.tranche)||e.caTranche||"", e.programme||"", e.vague||"", e.handicap||"", e.migrant||""];
   }
   function modeleVierge(){
     var wb = XLSX.utils.book_new();

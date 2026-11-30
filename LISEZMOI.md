@@ -184,3 +184,11 @@ Les repères en wolof, la bibliothèque d'actions, les réponses proposées dans
 - Aucune nouvelle règle Firestore.
 - Version 1.12.1 : un support dont le nom contient « Kit » remplace toujours le kit de mise en œuvre des PDI, même si son nom cite des masterclasses (MC1…).
 - Version 1.12.2 : contrôle général — fiche entreprise sans « undefined » quand le promoteur n'est pas renseigné, recherche d'entreprises plus robuste, modèle du journal des recettes disponible hors connexion.
+
+## Programmation mensuelle, relances, sommes à recevoir, inclusion (version 1.13)
+- Activités CADE → « Programmation mensuelle » : plan d'action du mois (date, heure, axe, type, intitulé, lieu, responsable, masterclass, participants prévus), calendrier, statut Prévu / Réalisé / Reporté / Annulé, taux d'exécution à date, reprise du non-réalisé du mois précédent, export PDF / Word / Excel du plan du mois.
+- Sessions (formations, masterclasses, ateliers) : inscription d'entreprises suivies, d'adhérents de la base ou de participants libres ; présences ; femmes, personnes handicapées, migrants de retour ; fiche de présence PDF. « Marquer réalisé » pré-remplit l'activité du journal.
+- Cartes d'adhésion → « À relancer » : boutons WhatsApp et SMS avec message pré-rédigé, « Appel / visite », historique des relances (qui, quand, comment), filtre.
+- Sommes à recevoir (caisse et tableau de bord) : échéance, jours de retard, relances notées ; alerte dans le pilotage de l'équipe.
+- Inclusion : sur la fiche entreprise, « Promoteur en situation de handicap » et « Migrant de retour (FMRRK) » ; carte « Inclusion dans le portefeuille » ; activités avec participants handicapés et migrants ; repris dans les rapports et les exports Excel des entreprises.
+- Nouvelles collections Firestore « programme » et « suivis » : publier les nouvelles règles.

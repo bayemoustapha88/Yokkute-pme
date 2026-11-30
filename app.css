@@ -291,3 +291,15 @@ body{font-size:1rem}
 .optrow button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .topbar .themebtn{margin-left:auto}
 @media (max-width: 520px){ .themes{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px} .tp{height:76px} .themecard{padding:8px} .themecard .small{display:none} }
+
+/* Version 1.13 · calendrier de la programmation mensuelle */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.calh{font-size:.75rem;font-weight:700;color:var(--muted);text-align:center;padding:4px 0;text-transform:uppercase;letter-spacing:.04em}
+.calc{min-height:92px;border:1px solid var(--line);border-radius:8px;padding:4px;display:flex;flex-direction:column;gap:3px;background:var(--surface);min-width:0}
+.calc.vide{background:transparent;border-style:dashed;opacity:.4}
+.calc.auj{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.caln{font-size:.78rem;font-weight:700;color:var(--muted)}
+.calchip{all:unset;cursor:pointer;font-size:.72rem;line-height:1.25;padding:3px 5px;border-radius:5px;background:var(--surface-2);border-left:3px solid var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calchip:hover{background:var(--accent-soft)}
+.calchip:focus-visible{outline:2px solid var(--focus)}
+@media (max-width: 640px){ .cal{gap:2px} .calc{min-height:58px;padding:2px} .calchip{font-size:.62rem;padding:2px 3px} .calh{font-size:.62rem} }
