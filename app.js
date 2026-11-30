@@ -222,7 +222,7 @@ function vEntreprises(){
   var retirees=ENT_ALL.filter(function(e){ return e.horsSuivi; }), cohs={}; ENT.forEach(function(e){ if(e.cohorte) cohs[e.cohorte]=1; });
   var L=(S.f.ret?retirees:ENT).filter(function(e){
     if(S.f.coh && String(e.cohorte||"")!==S.f.coh) return false;
-    var q=cle(S.f.q); if(q && cle(e.nom+" "+e.org+" "+e.prom+" "+e.id+" "+e.commune+" "+e.activite).indexOf(q)<0) return false;
+    var q=cle(S.f.q); if(q && cle([e.nom,e.org,e.prom,e.id,e.commune,e.activite].filter(Boolean).join(" ")).indexOf(q)<0) return false;
     if(S.f.seg && S.f.seg!==(segOf(e)||"none")) return false;
     if(S.f.feu && (e.feu||"none")!==S.f.feu) return false;
     if(S.f.cons && e.conseiller!==S.f.cons) return false; return true; }).sort(function(a,b){ return a.nom<b.nom?-1:1; });
@@ -370,7 +370,7 @@ function vFiche(){
   var hl=(e.hist||[]).length?e.hist[e.hist.length-1]:null;
   h+='<section class="card"><div class="row between"><h2>Identification</h2>'+(ce?'<button class="btn sm" data-act="editent" data-id="'+esc(e.id)+'">Modifier l\'identification</button>':'')+'</div><div class="info">'+
     inf("Matricule CCIAK",e.id)+inf("Date d'inscription",fd(e.dateIns))+(e.cohorte?inf("Cohorte du programme",e.cohorte+(e.suiviDepuis?" · suivie depuis le "+fd(e.suiviDepuis):"")):"")+inf("Organisation",e.org||"—")+
-    inf("Promoteur",e.prom+(e.genre||e.age?" ("+[e.genre==="F"?"femme":e.genre==="H"?"homme":"",AGES[e.age]?AGES[e.age].toLowerCase():""].filter(Boolean).join(", ")+")":""))+
+    inf("Promoteur",(e.prom||(e.genre||e.age?"Nom non renseigné":""))+(e.genre||e.age?" ("+[e.genre==="F"?"femme":e.genre==="H"?"homme":"",AGES[e.age]?AGES[e.age].toLowerCase():""].filter(Boolean).join(", ")+")":""))+
     inf("Téléphone",e.tel||"—")+inf("Adresse",e.adresse||"—")+inf("Commune · département",(e.commune||"—")+" · "+(e.dept||"—"))+inf("Activité",e.activite||"—")+inf("Filière",e.secteur||"—")+
     inf("Forme juridique",e.forme||"—")+inf("NINEA · RCCM",(e.ninea||"—")+" · "+(e.rccm||"—"))+inf("Effectifs (permanents · temporaires)",(e.effP==null?"—":e.effP)+" · "+(e.effT==null?"—":e.effT))+'</div>';
   if(isMgr()) h+='<label class="f" style="max-width:360px">Conseiller référent<select id="reassign">'+conseillers().map(function(c){ return '<option value="'+esc(c.email)+'"'+(c.email===e.conseiller?" selected":"")+'>'+esc(cLab(c))+'</option>'; }).join("")+'</select></label>';

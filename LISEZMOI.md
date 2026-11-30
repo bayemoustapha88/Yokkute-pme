@@ -183,3 +183,4 @@ Les repères en wolof, la bibliothèque d'actions, les réponses proposées dans
 - Finitions : cartes en léger relief, barre latérale en dégradé, champs de saisie mis en valeur, tableaux plus lisibles.
 - Aucune nouvelle règle Firestore.
 - Version 1.12.1 : un support dont le nom contient « Kit » remplace toujours le kit de mise en œuvre des PDI, même si son nom cite des masterclasses (MC1…).
+- Version 1.12.2 : contrôle général — fiche entreprise sans « undefined » quand le promoteur n'est pas renseigné, recherche d'entreprises plus robuste, modèle du journal des recettes disponible hors connexion.
