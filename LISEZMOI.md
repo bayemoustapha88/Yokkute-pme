@@ -182,3 +182,4 @@ Les repères en wolof, la bibliothèque d'actions, les réponses proposées dans
 - Le choix est gardé sur l'appareil : chaque membre de l'équipe peut avoir le sien. Les graphiques reprennent les couleurs du thème (fond blanc pour l'impression).
 - Finitions : cartes en léger relief, barre latérale en dégradé, champs de saisie mis en valeur, tableaux plus lisibles.
 - Aucune nouvelle règle Firestore.
+- Version 1.12.1 : un support dont le nom contient « Kit » remplace toujours le kit de mise en œuvre des PDI, même si son nom cite des masterclasses (MC1…).

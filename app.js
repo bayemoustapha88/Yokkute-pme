@@ -647,7 +647,8 @@ function loadRes(){
 }
 var RES_KINDS = {guide:"Guide du formateur", diaporama:"Diaporama", kit:"Kit de mise en œuvre des PDI", autre:"Autre support"};
 function resKind(nom){ var n=cle(nom); return /KIT/.test(n)?"kit":/GUIDE/.test(n)?"guide":/DIAPO|SLIDE|PRESENTATION|DECK/.test(n)?"diaporama":"autre"; }
-function resCode(nom){ var m=cle(nom).match(/MC\s*0?(\d{1,2})(?!\d)/); return m && MC["MC"+Number(m[1])] ? "MC"+Number(m[1]) : (/KIT/.test(cle(nom))?"KIT":null); }
+/* Version 1.12.1 : un fichier dont le nom contient « Kit » est toujours le kit, même s'il cite des masterclasses (ex. Kit_PDI_MC1-MC11.pdf). */
+function resCode(nom){ if(/KIT/.test(cle(nom))) return "KIT"; var m=cle(nom).match(/MC\s*0?(\d{1,2})(?!\d)/); return m && MC["MC"+Number(m[1])] ? "MC"+Number(m[1]) : null; }
 function televerserRes(input){
   var files=[].slice.call(input.files||[]); input.value=""; if(!isOwner() || !files.length) return;
   var ok=[], ko=[];
