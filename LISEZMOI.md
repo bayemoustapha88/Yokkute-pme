@@ -192,3 +192,12 @@ Les repères en wolof, la bibliothèque d'actions, les réponses proposées dans
 - Sommes à recevoir (caisse et tableau de bord) : échéance, jours de retard, relances notées ; alerte dans le pilotage de l'équipe.
 - Inclusion : sur la fiche entreprise, « Promoteur en situation de handicap » et « Migrant de retour (FMRRK) » ; carte « Inclusion dans le portefeuille » ; activités avec participants handicapés et migrants ; repris dans les rapports et les exports Excel des entreprises.
 - Nouvelles collections Firestore « programme » et « suivis » : publier les nouvelles règles.
+
+## Recettes des prestations du CADE (version 1.13.1)
+
+Dans **Activités CADE**, un onglet **« Recettes prestations CADE »** se trouve juste à côté de « Recettes PE ». Il réunit les prestations payantes du CADE, qu'elles viennent du journal des recettes importé ou d'une saisie dans l'application :
+
+- **trois cartes, une par prestation : Business plan (BP), Agrément local, Dossier d'agrément FRA**. Chacune donne le nombre de dossiers et le montant encaissé de l'année, ainsi que les sommes à recevoir ;
+- sur chaque carte, un bouton **« + Enregistrer… »** ouvre la saisie de l'activité avec la bonne prestation déjà choisie. Après l'enregistrement, on revient dans l'onglet ;
+- le total encaissé est comparé à l'objectif « Prestations du CADE » du plan annuel. Les montants « À recevoir » sont affichés à part et ne comptent pas ;
+- le détail peut être filtré (toutes, BP, agrément local, FRA, autres prestations) et exporté vers **Excel**.

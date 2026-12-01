@@ -302,13 +302,13 @@ function barre(t){ var w=Math.max(0,Math.min(100,t||0)); return '<div class="bar
 function tabList(){
   var T=[];
   if(isConsLike()) T.push(["moi","Mon espace"]);
-  if(isPE()) T.push(["pe","Recettes PE"]);
+  if(isPE()) T.push(["pe","Recettes PE"],["presta","Recettes prestations CADE"]);
   if(canSaisirPE()) T.push(["caisse","Accueil / caisse"]);
   T.push(["tableau","Tableau de bord"]);
   T.push(["prog","Programmation mensuelle"]);
   if(canVoirEquipe()) T.push(["equipe","Pilotage de l'équipe"]);
   T.push(["journal","Journal des activités"],["cartes","Cartes d'adhésion"],["base","Base des adhérents"]);
-  if(!isPE()) T.push(["pe","Recettes PE"]);
+  if(!isPE()) T.push(["pe","Recettes PE"],["presta","Recettes prestations CADE"]);
   T.push(["plan","Plan annuel et référentiel"]);
   return T;
 }
@@ -1281,6 +1281,51 @@ function caisseExport(kind){
 }
 
 function inPer(P){ return function(d){ d=String(d||"").slice(0,10); return !!d && d>=P.debut && d<=P.fin; }; }
+/* ================= Recettes prestations CADE · version 1.13.1 =================
+   Onglet à côté de « Recettes PE » : business plans, agréments locaux et dossiers d'agrément FRA (et autres prestations payantes),
+   qu'ils viennent du journal des recettes importé ou d'une saisie dans l'application. Trois boutons ouvrent la saisie pré-remplie. */
+var PRS_OPT=[{ty:"Business plan", lib:"Business plan (BP)", court:"BP", desc:"Plans d'affaires et dossiers de financement rédigés pour les promoteurs."},
+  {ty:"Agrément local", lib:"Agrément local", court:"Agrément local", desc:"Dossiers d'agrément auprès des services techniques locaux."},
+  {ty:"Dossier d'agrément FRA", lib:"Dossier d'agrément FRA", court:"FRA", desc:"Autorisations FRA (fabrication et vente de produits alimentaires)."}];
+function prestaRecettes(y){
+  var dansY=function(d){ return String(d||"").slice(0,4)===String(y); }, L=[];
+  REAL.forEach(function(r){ if(num(r.montant)>0 && r.statut!=="Annulée" && dansY(r.date)) L.push({date:r.date, client:r.entrepriseNom||"", type:r.type||"Autre prestation", nb:1, montant:num(r.montant), paye:true, src:"Saisie dans l'application", par:r.auteur||"", obs:r.obs||""}); });
+  prestaImportees().forEach(function(l){ if(dansY(l.date)) L.push({date:l.date, client:l.client||"", type:prestaTypeDe(l.pres), nb:num(l.quantite)||1, montant:num(l.montant), paye:l.paye!==false, src:"Journal des recettes", par:"", obs:l.libelle||""}); });
+  L.forEach(function(x){ x.compte=x.paye && encaisseDate(x.date); x.groupe=PRS_OPT.some(function(o){ return o.ty===x.type; })?x.type:"Autres prestations"; });
+  return L.sort(function(a,b){ return a.date<b.date?1:-1; });
+}
+function vPrestaRecettes(){
+  var y=C.per.annee, Pl=plan(y), L=prestaRecettes(y), F=C.prsF||"", ed=isConsLike();
+  var enc=function(A){ return A.filter(function(x){ return x.compte; }).reduce(function(s,x){ return s+x.montant; },0); };
+  var arec=L.filter(function(x){ return !x.paye; }), tot=enc(L), cib=Pl.prestations;
+  var h='<section class="card"><div class="row between"><h2>Recettes des prestations du CADE · '+y+'</h2><select id="c_prsyear" style="width:auto">'+yearOpts(y)+'</select></div>'+
+    '<p class="small muted">Prestations payantes réalisées par le CADE : business plans, agréments locaux et dossiers FRA. Elles alimentent l\'objectif « Prestations du CADE » et le total des recettes. Les montants « À recevoir » ne comptent qu\'une fois encaissés.</p>'+
+    '<div class="grid g3">'+PRS_OPT.map(function(o){ var A=L.filter(function(x){ return x.groupe===o.ty; }), m=enc(A), ar=A.filter(function(x){ return !x.paye; }).reduce(function(s,x){ return s+x.montant; },0);
+      return '<div class="card" style="gap:6px;border-top:4px solid var(--accent)"><b style="font-size:1.05rem">'+esc(o.lib)+'</b><span class="small muted">'+esc(o.desc)+'</span>'+
+        '<div><b class="num" style="font-size:1.6rem">'+ent(m)+'</b> <span class="small muted">FCFA encaissés</span></div><span class="small">'+A.reduce(function(s,x){ return s+x.nb; },0)+' dossier(s)'+(ar?' · <span style="color:var(--warn)">'+ent(ar)+' à recevoir</span>':'')+'</span>'+
+        (ed?'<button class="btn primary" data-act="c_qpresta2" data-ty="'+esc(o.ty)+'">+ Enregistrer '+(o.court==="BP"?"un BP":o.court==="FRA"?"un dossier FRA":"un agrément local")+'</button>':'')+'</div>'; }).join("")+'</div>'+
+    '<div class="grid g3" style="margin-top:10px">'+
+      '<div class="card kpi"><span class="v num">'+ent(tot)+'</span><span class="l">FCFA encaissés sur '+ent(cib)+' visés ('+(pct(tot,cib)==null?"—":pct(tot,cib)+" %")+')</span>'+barre(pct(tot,cib))+'</div>'+
+      kpiC(L.reduce(function(s,x){ return s+x.nb; },0), "dossier(s) de prestation enregistré(s) en "+y)+kpiC(ent(arec.reduce(function(s,x){ return s+x.montant; },0)), "FCFA à recevoir ("+arec.length+" dossier(s), non comptés)")+'</div></section>';
+  var V=L.filter(function(x){ return !F || x.groupe===F; });
+  h+='<section class="card"><div class="row between"><h2>Détail des prestations</h2><div class="row"><label class="small">Afficher <select id="c_prsf" style="width:auto"><option value="">Toutes</option>'+
+    PRS_OPT.map(function(o){ return '<option value="'+esc(o.ty)+'"'+(F===o.ty?" selected":"")+'>'+esc(o.lib)+'</option>'; }).join("")+'<option value="Autres prestations"'+(F==="Autres prestations"?" selected":"")+'>Autres prestations</option></select></label>'+
+    '<button class="btn sm ghost" data-act="c_prsxls">Excel</button></div></div>';
+  if(!V.length) return h+'<p class="empty">Aucune prestation enregistrée'+(F?' dans ce filtre':'')+' pour '+y+'.</p></section>';
+  h+='<div class="tablewrap"><table><thead><tr><th>Date</th><th>Client</th><th>Prestation</th><th class="num">Montant</th><th>Paiement</th><th class="hide-sm">Source</th></tr></thead><tbody>'+
+    V.map(function(x){ return '<tr><td>'+fd(x.date)+'</td><td><b>'+esc(x.client||"—")+'</b>'+(x.obs?'<div class="small muted">'+esc(x.obs)+'</div>':'')+'</td><td>'+esc(x.type)+(x.nb>1?' <span class="small muted">× '+x.nb+'</span>':'')+'</td><td class="num"><b>'+ent(x.montant)+'</b></td>'+
+      '<td>'+(x.paye?(x.compte?'<span class="ok">Encaissé</span>':'<span class="small muted">Encaissé avant le '+fd(debutFin(x.date))+' (hors recettes CADE)</span>'):'<span style="color:var(--warn)">À recevoir</span>')+'</td>'+
+      '<td class="hide-sm small muted">'+esc(x.src)+(x.par?' · '+esc(APP().membreNom(x.par)):'')+'</td></tr>'; }).join("")+
+    '<tr><td colspan="3"><b>Total affiché</b></td><td class="num"><b>'+ent(V.reduce(function(s,x){ return s+x.montant; },0))+'</b></td><td colspan="2" class="small muted">dont encaissé : '+ent(enc(V))+' FCFA</td></tr></tbody></table></div>';
+  return h+'<p class="small muted">Pour une prestation notée dans le journal des recettes, la correction se fait dans le journal Excel puis par un nouvel import ; une prestation saisie ici se corrige dans le journal des activités.</p></section>';
+}
+function prestaExport(){
+  if(!window.XLSX){ toast("Export Excel indisponible sur cet appareil."); return; }
+  var y=C.per.annee, L=prestaRecettes(y), wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Date","Client","Prestation","Nombre","Montant (FCFA)","Paiement","Compté dans les recettes","Source","Détail"]].concat(L.map(function(x){ return [fd(x.date), x.client, x.type, x.nb, x.montant, x.paye?"Encaissé":"À recevoir", x.compte?"Oui":"Non", x.src, x.obs]; }))), "Prestations "+y);
+  XLSX.writeFile(wb, "Recettes_prestations_CADE_"+y+".xlsx"); toast("Recettes des prestations (Excel) téléchargées.");
+}
+
 /* ================= Programmation mensuelle (plan d'action) et calendrier des sessions · version 1.13 =================
    Collection « programme » : une activité prévue = date, heure, axe, type, intitulé, lieu, responsable, masterclass éventuelle,
    participants prévus, statut (Prévu, Réalisé, Reporté, Annulé), inscrits (sessions) avec présence et indicateurs d'inclusion.
@@ -1478,6 +1523,7 @@ function view(){
   if(C.tab==="cartes") return h+vCartes();
   if(C.tab==="base") return h+rulesWarn()+vBase();
   if(C.tab==="pe") return h+vPE();
+  if(C.tab==="presta") return h+rulesWarn()+vPrestaRecettes();
   if(C.tab==="plan") return h+vPlan();
   if(C.tab==="prog") return h+rulesWarn()+vProg();
   return h+rulesWarn()+vTableau();
@@ -1489,6 +1535,8 @@ function click(t, a){
   if(a==="c_tab"){ C.tab=t.getAttribute("data-v"); C.form=null; C.adh=null; C.pe=null; C.planEdit=null; C.ntype=null; C.annuler=null; APP().render(); window.scrollTo(0,0); return; }
   if(a==="c_fnew"){ C.form=nouvelleReal(); APP().render(); return; }
   if(a==="c_qreal"){ C.form=nouvelleReal(); C.form.retour=t.getAttribute("data-r"); C.tab="journal"; APP().go("cade"); return; }
+  if(a==="c_qpresta2"){ var ty2=t.getAttribute("data-ty"); C.form=nouvelleReal(); C.form.axe="A3"; C.form.type=ty2; C.form.retour="presta"; C.tab="journal"; APP().render(); window.scrollTo(0,0); return; }
+  if(a==="c_prsxls"){ prestaExport(); return; }
   if(a==="c_qpresta"){ C.form=nouvelleReal(); C.form.axe="A3"; C.form.type="Business plan"; C.form.retour=t.getAttribute("data-r")||"caisse"; C.tab="journal"; APP().go("cade"); return; }
   if(a==="c_qvisit"){ C.form=nouvelleReal(); C.form.axe="A1"; C.form.type="Accueil d'un visiteur"; C.form.retour="caisse"; C.tab="journal"; APP().go("cade"); return; }
   if(a==="c_qcarte"){ C.adh=nouvelleAdh(); C.adh.retour=t.getAttribute("data-r"); C.tab="cartes"; APP().go("cade"); return; }
@@ -1656,7 +1704,8 @@ function change(t){
   if(id==="c_bcoh"){ C.bcoh=t.value; APP().render(); return true; }
   if(t.hasAttribute("data-bsel")){ C.bsel=C.bsel||{}; C.bsel[t.getAttribute("data-bsel")]=t.checked; APP().render(); return true; }
   var bfm={c_bcom:"commune", c_bfor:"forme", c_bmois:"mois", c_bst:"statut", c_bpaie:"paie", c_bctl:"ctl"}; if(bfm[id]){ baseFiltres()[bfm[id]]=t.value; C.bn=100; APP().render(); return true; }
-  if(id==="c_pan"||id==="c_cyear"||id==="c_peyear"){ C.per.annee=Number(t.value); APP().render(); return true; }
+  if(id==="c_prsf"){ C.prsF=t.value; APP().render(); return true; }
+  if(id==="c_pan"||id==="c_cyear"||id==="c_peyear"||id==="c_prsyear"){ C.per.annee=Number(t.value); APP().render(); return true; }
   if(id==="c_plyear"){ C.planAnnee=Number(t.value); C.planEdit=null; APP().render(); return true; }
   if(id==="c_jaxe"){ C.jf.axe=t.value; APP().render(); return true; }
   if(id==="c_cdate"){ if(t.value) C.caisse.date=t.value; APP().render(); return true; }
