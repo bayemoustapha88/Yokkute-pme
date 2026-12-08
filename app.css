@@ -303,3 +303,15 @@ body{font-size:1rem}
 .calchip:hover{background:var(--accent-soft)}
 .calchip:focus-visible{outline:2px solid var(--focus)}
 @media (max-width: 640px){ .cal{gap:2px} .calc{min-height:58px;padding:2px} .calchip{font-size:.62rem;padding:2px 3px} .calh{font-size:.62rem} }
+
+/* Grille de diagnostic 360° (v1.14) */
+.crit{border-bottom:1px solid var(--line);padding:12px 0;display:grid;gap:8px}
+.crit:last-of-type{border-bottom:none}
+.crit-h{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+.crit-n{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.crit-n label{position:relative;cursor:pointer}
+.crit-n input{position:absolute;opacity:0;pointer-events:none}
+.crit-n label span{display:inline-flex;min-width:44px;height:40px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:8px;font-weight:700;background:var(--surface);font-variant-numeric:tabular-nums}
+.crit-n label:has(input:checked) span{border-color:var(--brand);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--brand)}
+.crit-n label:has(input:focus-visible) span{outline:2px solid var(--focus);outline-offset:2px}
+.crit-p{width:100%}

@@ -201,3 +201,16 @@ Dans **Activités CADE**, un onglet **« Recettes prestations CADE »** se trouv
 - sur chaque carte, un bouton **« + Enregistrer… »** ouvre la saisie de l'activité avec la bonne prestation déjà choisie. Après l'enregistrement, on revient dans l'onglet ;
 - le total encaissé est comparé à l'objectif « Prestations du CADE » du plan annuel. Les montants « À recevoir » sont affichés à part et ne comptent pas ;
 - le détail peut être filtré (toutes, BP, agrément local, FRA, autres prestations) et exporté vers **Excel**.
+
+## Nouvelle grille de diagnostic à 360° (version 1.14)
+
+Le diagnostic suit désormais la **grille de diagnostic à 360° du Programme Yokkute PME** :
+
+- **Étape « Identification »** : fiche A (identification, avec année de création, effectif femmes et hommes, chiffre d'affaires annuel estimé) et fiche B (produits, clientèle, marchés, fournisseurs, équipements, difficultés, perspectives), suivies du barème de notation.
+- **Huit dimensions, 47 critères** notés de **0 à 4** (inexistant, très faible, faible, satisfaisant, avancé), avec la question en français et en wolof (traductions à valider) et une case « preuve ou observation ». **NA** (non applicable) retire un critère du calcul, par exemple la gouvernance pour une entreprise individuelle.
+- Chaque dimension affiche ses points et son **score en %**. Le **score global** est la **moyenne des huit dimensions** : chacune pèse autant.
+- **Profil de maturité** : très faible (jusqu'à 25 %), faible (jusqu'à 50 %), intermédiaire (jusqu'à 75 %), avancée (au-delà).
+- **Segment suggéré** : Structuration sous 50 %, Consolidation de 50 à 75 %, Croissance au-delà de 75 %. Garde-fou : si la gestion administrative ou la formalisation est sous 50 %, l'entreprise va en Structuration. Le conseiller peut retenir un autre segment, avec un **motif obligatoire**.
+- La synthèse liste les **besoins prioritaires** (critères notés 0 ou 1). Le PDI est généré comme avant.
+- Sur la fiche de l'entreprise : bouton **« Imprimer la fiche de diagnostic »** (fiches A et B, les 47 critères, la synthèse, les besoins, les signatures) et, dès le deuxième diagnostic, la **comparaison entre le premier et le dernier diagnostic** (radar et tableau des écarts).
+- Les diagnostics réalisés avant la version 1.14 sont conservés et affichés comme « ancienne grille ». Un brouillon commencé avec l'ancienne grille peut être terminé tel quel, ou repris avec la nouvelle grille par « Recommencer à zéro ».
