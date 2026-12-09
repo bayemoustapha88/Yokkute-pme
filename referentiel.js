@@ -191,7 +191,24 @@ var LIB = [
  Object.assign(L(5,["A","B"],{n:2,collectif:true},"M5","Répartir par écrit les rôles du bureau et des commissions, et pourvoir les postes vacants","Tableau des organes et des rôles validé en AG","Formation collective (MC11) + coaching","CADE",3,"essentiel","modele","Organes et rôles, « qui décide quoi » (MC11, onglet Organes_roles)"),{mc:"MC11"}),
  Object.assign(L(5,["A","B"],{n:3,collectif:true},"M5","Présenter la caisse à chaque réunion mensuelle et instaurer la double signature des dépenses","Registre de caisse présenté trois mois de suite ; règle adoptée en AG","Coaching sur site","CADE",3,"rapide","outil","Cotisations et registre de caisse (MC11, onglet Cotisations_caisse)"),{mc:"MC11"}),
  Object.assign(L(5,["B","C"],{n:3,collectif:true},"M5","Réaliser l'autodiagnostic participatif du groupement et adopter en AG un plan d'action à 12 mois","Autodiagnostic rempli ; plan d'action voté en AG","Formation collective (MC11) + coaching","CADE",4,"essentiel","modele","Autodiagnostic et plan d'action (MC11, onglets Autodiagnostic et Plan_action)"),{mc:"MC11"}),
- Object.assign(L(5,["B","C"],{n:4,collectif:true},"M5","Mettre à jour les statuts et le règlement intérieur (adhésion, sanctions, médiation, seuils de dépense)","Statuts et règlement intérieur révisés, adoptés en AG","Coaching conseil","CADE",6,"complementaire","demarche","Modèle de statuts de SCOOPS (OHADA) et règlement intérieur du groupement"),{mc:"MC11"})
+ Object.assign(L(5,["B","C"],{n:4,collectif:true},"M5","Mettre à jour les statuts et le règlement intérieur (adhésion, sanctions, médiation, seuils de dépense)","Statuts et règlement intérieur révisés, adoptés en AG","Coaching conseil","CADE",6,"complementaire","demarche","Modèle de statuts de SCOOPS (OHADA) et règlement intérieur du groupement"),{mc:"MC11"}),
+ /* Version 1.15 : actions qui couvrent les critères de la grille 360° restés sans réponse, et masterclasses MC12 (production, qualité, normes) et MC13 (foires, B2B, export) */
+ Object.assign(L(0,["A","B","C"],{n:3},"M2","Tenir un tableau de bord mensuel de 3 à 5 indicateurs (ventes, marge, trésorerie, clients) et le revoir avec le conseiller","Tableau de bord rempli trois mois de suite","Coaching sur site","CADE",3,"rapide","outil","Tableau de bord mensuel (MC4)"),{mc:"MC4"}),
+ Object.assign(L(0,["A","B"],{n:3},"M2","Établir le calendrier des activités sur 12 mois, avec les périodes fortes et creuses (campagne, Tabaski, Magal, rentrée)","Calendrier annuel affiché dans l'entreprise","Coaching sur site","CADE",2,"rapide","modele","Calendrier annuel des activités (MC4)"),{mc:"MC4"}),
+ Object.assign(L(1,["B","C"],{n:3},"M3","Rédiger un plan commercial simple : clients visés, offre, prix, canaux de vente et objectifs de vente par mois","Plan commercial rempli et suivi chaque mois","Formation collective (MC3) + coaching","CADE",3,"essentiel","modele","Plan commercial d'une page (MC3)"),{mc:"MC3"}),
+ Object.assign(L(1,["B","C"],{n:3},"M3","Tenir un fichier clients et organiser une action de fidélisation (relance, remise, service après-vente)","Fichier clients à jour, action de fidélisation menée","Coaching sur site","CADE",3,"rapide","outil","Fichier clients et plan de fidélisation (MC3)"),{mc:"MC3"}),
+ Object.assign(L(1,["A","B","C"],{n:3},"M3","Préparer la participation à une foire, un salon ou une rencontre B2B : fiche produit, prix, échantillons, cartes de visite et suivi des contacts","Participation effective et fiche de suivi des contacts remplie","Formation collective (MC13) + accompagnement","CADE, CCIAK (animation économique)",3,"essentiel","relation","Fiche produit, check-list foire et fiche de suivi des contacts (MC13)"),{mc:"MC13"}),
+ Object.assign(L(1,["C"],{n:4},"M3","Évaluer son potentiel à l'export et préparer un premier contact avec un acheteur hors du Sénégal","Grille de potentiel export remplie, premier contact établi","Formation collective (MC13) + mise en relation","CADE, ASEPEX",6,"complementaire","relation","Grille de potentiel export et fiche acheteur (MC13)"),{mc:"MC13"}),
+ Object.assign(L(2,["A","B","C"],{n:3},"M1","Décrire les étapes de production sur une fiche de processus et repérer les pertes de temps et de matière","Fiche de processus remplie, deux améliorations appliquées","Formation collective (MC12) + coaching","CADE",3,"essentiel","modele","Fiche de processus de production (MC12)"),{mc:"MC12"}),
+ Object.assign(L(2,["B","C"],{n:3},"M1","Faire l'inventaire des équipements, estimer la capacité de production et chiffrer les besoins d'équipement","Inventaire et calcul de capacité remplis, besoins chiffrés","Coaching sur site","CADE",3,"complementaire","modele","Inventaire des équipements et calcul de capacité (MC12)"),{mc:"MC12"}),
+ Object.assign(L(2,["A","B"],{n:3},"M1","Appliquer les bonnes pratiques d'hygiène et un contrôle qualité simple à chaque lot","Fiche de contrôle qualité tenue un mois","Formation collective (MC12) + coaching","CADE, service régional du commerce",3,"essentiel","outil","Règles d'hygiène et fiche de contrôle qualité (MC12)"),{mc:"MC12"}),
+ Object.assign(L(3,["A","B","C"],{n:3},"M1","Classer les documents administratifs et les pièces justificatives dans un classeur par mois (factures, bons, reçus, papiers de l'entreprise)","Classeur tenu et à jour","Coaching sur site","CADE",1,"rapide","outil","Classeur des pièces justificatives (MC1)"),{mc:"MC1"}),
+ Object.assign(L(3,["B","C"],{n:3},"M5","Fixer par écrit qui autorise les dépenses et à partir de quel montant, et contrôler la caisse chaque semaine","Règle écrite appliquée, contrôles hebdomadaires notés","Coaching sur site","CADE",2,"rapide","modele","Règles de décision et de contrôle (MC5)"),{mc:"MC5"}),
+ Object.assign(L(5,["A","B","C"],{n:3},"M5","Tenir une réunion d'équipe mensuelle sur les objectifs, les résultats et les difficultés","Trois comptes rendus de réunion","Coaching sur site","CADE",3,"rapide","coaching","Ordre du jour type de réunion d'équipe (MC5)"),{mc:"MC5"}),
+ Object.assign(L(5,["B","C"],{n:3},"M5","Identifier les besoins de formation de chaque collaborateur et établir un plan de formation simple","Plan de formation rempli","Coaching sur site","CADE",4,"complementaire","modele","Plan de formation du personnel (MC5)"),{mc:"MC5"}),
+ Object.assign(L(5,["B","C"],{n:3},"M5","Mettre en place des règles de motivation (primes, reconnaissance) et un temps de dialogue pour régler les différends","Règles adoptées et communiquées à l'équipe","Coaching sur site","CADE",3,"complementaire","coaching","Règles de motivation et de dialogue (MC5)"),{mc:"MC5"}),
+ Object.assign(L(7,["A","B"],{n:3},"CI","Choisir un outil de gestion simple sur smartphone ou tableur et l'utiliser chaque jour pour les ventes","Ventes du mois saisies dans l'outil","Formation collective (MC9) + coaching","CADE",3,"essentiel","outil","Outils numériques de gestion (MC9)"),{mc:"MC9"}),
+ Object.assign(L(7,["A","B","C"],{n:3},"CI","Sauvegarder les documents clés en photo ou en PDF dans un dossier en ligne","Dossier en ligne organisé","Coaching sur site","CADE",1,"rapide","outil","Guide de sauvegarde numérique (MC9)"),{mc:"MC9"})
 ];
 /* Masterclasses du parcours : titre, classeur des participants, segments (rec = recommandée, bes = selon le diagnostic) */
 var MC = {
@@ -205,11 +222,13 @@ var MC = {
  MC8:{t:"Employeur en règle", rec:["C"], bes:["A","B"]},
  MC9:{t:"Le numérique au service de mon entreprise", rec:["A","B"], bes:["C"]},
  MC10:{t:"Accéder aux marchés publics", rec:["C"], bes:[]},
- MC11:{t:"Dynamique organisationnelle et gestion participative", rec:["A","B"], bes:["C"], collectif:true}
+ MC11:{t:"Dynamique organisationnelle et gestion participative", rec:["A","B"], bes:["C"], collectif:true},
+ MC12:{t:"Produire mieux : organisation, qualité et normes", rec:["B","C"], bes:["A"]},
+ MC13:{t:"Vendre au-delà de son marché : foires, B2B et export", rec:["C"], bes:["B"]}
 };
 var MC_POURQUOI = {
- A:{MC11:"Pour les GIE, coopératives et associations : assemblée, rôles, caisse transparente", MC2:"Épargne et compte IMF ; mois creux et pics de saisonnalité", MC5:"Si l'entreprise dépend trop de son promoteur", MC8:"Si l'activité exige une autorisation (FRA, licence, agrément)"},
- B:{MC11:"Pour les GIE, coopératives et associations : autodiagnostic et plan d'action voté en AG", MC6:"Si le RCCM manque ou si la forme juridique doit changer", MC8:"Si l'entreprise emploie du personnel"},
+ A:{MC12:"Si l'entreprise produit ou transforme : hygiène, contrôle qualité, organisation de l'atelier", MC11:"Pour les GIE, coopératives et associations : assemblée, rôles, caisse transparente", MC2:"Épargne et compte IMF ; mois creux et pics de saisonnalité", MC5:"Si l'entreprise dépend trop de son promoteur", MC8:"Si l'activité exige une autorisation (FRA, licence, agrément)"},
+ B:{MC13:"Si l'entreprise est prête à exposer : foires, salons, rencontres B2B", MC11:"Pour les GIE, coopératives et associations : autodiagnostic et plan d'action voté en AG", MC6:"Si le RCCM manque ou si la forme juridique doit changer", MC8:"Si l'entreprise emploie du personnel"},
  C:{MC11:"Groupement qui prépare une extension ou un gros financement : statuts et règlement à jour", MC3:"Créances clients, référencement chez des distributeurs", MC9:"Tableur de suivi des ventes et du stock"}
 };
 function mcFichier(code){ return code+"_Outils_participants.xlsx"; }
@@ -219,7 +238,8 @@ function mcOf(p){
   if(p.mc) return p.mc;
   if(p.dim===7) return "MC9";
   if(/march[ée]s? publics?|acheteurs? publics?|dossier administratif/i.test(p.action||"")) return "MC10";
-  var m={M1:"MC1",M2:"MC4",M3:"MC3",M4:"MC2",M5:"MC5",M6:"MC7",U0:"MC6",U1:"MC6",U2:"MC7",U3:"MC7",U4:"MC8",U5:"MC8",U6:"MC8"}[p.module];
+  if(p.module==="U6" || (p.dim===2 && p.module==="CI")) return "MC12";
+  var m={M1:"MC1",M2:"MC4",M3:"MC3",M4:"MC2",M5:"MC5",M6:"MC7",U0:"MC6",U1:"MC6",U2:"MC7",U3:"MC7",U4:"MC8",U5:"MC8"}[p.module];
   if(m) return m;
   if(p.module==="CI" && p.dim===3) return "MC1";
   return null;
@@ -260,10 +280,26 @@ function propFromVolets(v){
 }
 /* Formes collectives : GIE, coopératives, associations (masterclass MC11). */
 function estCollectif(forme){ return /GIE|COOP|ASSOCIATION|GROUPEMENT|UNION|FEDERATION|FÉDÉRATION/i.test(String(forme||"")); }
+/* Version 1.15 : critères de la grille 360° que corrige chaque action (clé « dimension-critère »). Table appliquée à l'exécution,
+   pour valoir aussi sur les bibliothèques déjà enregistrées. Une action personnalisée peut porter sa propre liste (l.crit). */
+var CRITLINK = {L101:["0-0"],L102:["0-1","0-4"],L103:["0-1","4-5"],L104:["1-0","1-3"],L105:["1-0","1-4"],L106:["1-3"],L107:["1-5"],L108:["2-2","2-3"],L109:["2-3"],L110:["6-4"],L111:["2-4","6-5"],
+ L112:["3-1","3-2"],L113:["4-3"],L114:["3-3","1-2"],L115:["4-0","3-1","3-2"],L116:["4-4"],L117:["4-1","4-2"],L118:["4-5"],L119:["4-5"],L120:["4-1"],L121:["5-1"],L122:["5-1"],L123:["6-3"],L124:["6-3"],
+ L125:["6-0","6-1"],L126:["6-2"],L128:["6-5"],L129:["7-3"],L130:["7-2","7-3"],L131:["7-1"],L132:["1-5"],L133:["1-5"],L134:["1-5"],L135:["5-4"],L136:["5-4"],L137:["3-5"],L138:["5-4"],L139:["5-4","5-5"],
+ L140:["0-3"],L141:["0-2"],L142:["1-1"],L143:["1-3"],L144:["1-5"],L145:["1-5"],L146:["2-0"],L147:["2-1","2-5"],L148:["2-4"],L149:["3-0","3-4"],L150:["3-5"],L151:["5-0"],L152:["5-2"],L153:["5-3","5-5"],L154:["7-0","7-1","7-5"],L155:["7-4"]};
+function critsOf(l){ return (l && (l.crit || CRITLINK[l.id])) || []; }
+/* Note la plus basse (0 à 4) parmi les critères que l'action corrige ; null si aucun critère applicable n'est noté */
+function critMin(l, x){ if(!x || x.grille!==2 || !x.crit) return null; var m=null;
+  critsOf(l).forEach(function(k){ var v=x.crit[k]; if(v===undefined||v===null||v===""||v==="NA") return; if(m===null||v<m) m=Number(v); }); return m; }
+/* Seuils de déclenchement par dimension pour la grille 360° (en %), alignés sur les anciens seuils 2, 3 et 4 sur 5 */
+var SEUIL_PCT = {1:25, 2:50, 3:75, 4:90};
 function trigOK(l, x){
   var t=l.t, ok=false;
   if(t.collectif && !estCollectif(x.forme)) return false;
-  if(t.n!=null && x.notes[l.dim] && x.notes[l.dim]<=t.n) ok=true;
+  var cm=critMin(l,x); if(cm!==null && cm<=1) ok=true;
+  /* Grille 360° : une action dont tous les critères liés sont notés 4 (excellent) n'est pas proposée */
+  if(x.grille===2 && x.crit && critsOf(l).length){ var tous=true, un=false; critsOf(l).forEach(function(k){ var v=x.crit[k]; if(v===undefined||v===null||v===""||v==="NA") return; un=true; if(Number(v)<4) tous=false; }); if(un && tous) return false; }
+  if(x.grille===2 && x.pct){ if(t.n!=null && x.pct[l.dim]!=null && x.pct[l.dim]<(SEUIL_PCT[t.n]||75)) ok=true; }
+  else if(t.n!=null && x.notes[l.dim] && x.notes[l.dim]<=t.n) ok=true;
   if(t.v!=null && x.volets && x.volets[t.v]!=="Obtenu" && x.volets[t.v]!=="Non applicable") ok=true;
   if(t.frein && x.freins && x.freins.some(Boolean)) ok=true;
   if(t.att && x.att && x.att[t.att]) ok=true;
@@ -278,7 +314,7 @@ function trigText(l){
   return p.join(" ou ")+(t.collectif?" (GIE, coopérative ou association uniquement)":"");
 }
 function isBloqLib(l, x){
-  if(l.dim===IDX_GESTION && l.t.n!=null && x.notes[IDX_GESTION]<=2 && l.module==="M1" && l.type==="essentiel") return true;
+  if(l.dim===IDX_GESTION && l.t.n!=null && ((x.grille===2&&x.pct)?x.pct[IDX_GESTION]<50:x.notes[IDX_GESTION]<=2) && l.module==="M1" && l.type==="essentiel") return true;
   if(l.t.v===0 && x.volets && x.volets[0]!=="Obtenu") return true;
   return false;
 }
@@ -286,10 +322,16 @@ function isBloqLib(l, x){
 function genPDI(x, seg){
   var rank={essentiel:1,rapide:2,complementaire:3};
   var cand = LIB.filter(function(l){ return l.actif && l.segs.indexOf(seg)>=0 && trigOK(l,x); });
+  /* Grille 360° : un critère noté 0 ou 1 sans action prévue pour ce segment reçoit l'action liée la plus proche, même d'un autre segment */
+  if(x.grille===2 && x.crit){ var couverts={}; cand.forEach(function(l){ critsOf(l).forEach(function(k){ couverts[k]=1; }); });
+    Object.keys(x.crit).forEach(function(k){ var v=x.crit[k]; if(v==="NA"||v===null||v===undefined||Number(v)>1||couverts[k]) return;
+      var alt=LIB.filter(function(l){ return l.actif && critsOf(l).indexOf(k)>=0 && cand.indexOf(l)<0 && (!l.t.collectif || estCollectif(x.forme)); })[0];
+      if(alt){ cand.push(alt); critsOf(alt).forEach(function(c){ couverts[c]=1; }); } }); }
   cand.sort(function(a,b){
     var ba=isBloqLib(a,x)?0:1, bb=isBloqLib(b,x)?0:1; if(ba!==bb) return ba-bb;
+    var ca0=critMin(a,x), cb0=critMin(b,x); ca0=(ca0===null||ca0>1)?9:ca0; cb0=(cb0===null||cb0>1)?9:cb0; if(ca0!==cb0) return ca0-cb0;
     var fa=(seg!=="C" && a.dim===IDX_FORMAL && (a.t.v===0||a.t.v===2))?0:1, fb=(seg!=="C" && b.dim===IDX_FORMAL && (b.t.v===0||b.t.v===2))?0:1; if(fa!==fb) return fa-fb;
-    var na=x.notes[a.dim]||5, nb=x.notes[b.dim]||5; if(na!==nb) return na-nb;
+    var na=(x.grille===2&&x.pct)?x.pct[a.dim]:(x.notes[a.dim]||5), nb=(x.grille===2&&x.pct)?x.pct[b.dim]:(x.notes[b.dim]||5); if(na!==nb) return na-nb;
     /* Pour un GIE, une coopérative ou une association, les actions de gouvernance collective (MC11) passent avant les actions individuelles. */
     var ca=a.t.collectif?0:1, cb=b.t.collectif?0:1; if(ca!==cb) return ca-cb;
     return rank[a.type]-rank[b.type];
@@ -301,7 +343,12 @@ function genPDI(x, seg){
     var q = cand.filter(function(l){ return enMois(l.mois,l.unite)<=3 && out.indexOf(l)<0; })[0];
     if(q){ if(out.length>=5) out.pop(); out.push(q); }
   }
-  return out.map(function(l){ return libToItem(l, x.diagDate||TODAY); });
+  /* Grille 360° : si aucune action n'est déclenchée, le PDI reçoit deux actions de consolidation sur les dimensions les plus faibles */
+  if(!out.length && x.grille===2 && x.pct){
+    var ord=x.pct.map(function(p,i){ return {i:i,p:p==null?101:p}; }).sort(function(a,b){ return a.p-b.p; });
+    ord.forEach(function(o){ if(out.length>=2) return; var l=LIB.filter(function(l){ return l.actif && l.dim===o.i && l.segs.indexOf(seg)>=0 && (!l.t.collectif||estCollectif(x.forme)) && critsOf(l).some(function(k){ return x.crit[k]!=="NA" && Number(x.crit[k])<4; }); })[0]; if(l) out.push(l); }); }
+  /* Segment Croissance : parcours d'environ 6 mois, aucune action ne le dépasse */
+  return out.map(function(l){ var c=l; if(seg==="C" && enMois(l.mois,l.unite)>6){ c=Object.assign({},l,{mois:6,unite:"mois"}); } var it=libToItem(c, x.diagDate||TODAY); var cm=critMin(l,x); if(cm!==null) it.critMin=cm; it.crits=critsOf(l).slice(); return it; });
 }
 function addDur(d,n,u){ var x=new Date((d||TODAY)+"T00:00:00Z"); n=Number(n)||0; if(u==="jours") x.setUTCDate(x.getUTCDate()+n); else if(u==="semaines") x.setUTCDate(x.getUTCDate()+7*n); else x.setUTCMonth(x.getUTCMonth()+n); return x.toISOString().slice(0,10); }
 function enMois(n,u){ n=Number(n)||0; return u==="jours"? n/30 : u==="semaines"? n/4.3 : n; }
@@ -387,3 +434,28 @@ function noteEquiv(p){ return (p===null||p===undefined)?0:Math.max(1, Math.min(5
 function scoreOf(x){ if(!x) return null;
   if(x.grille===2 && x.pct){ var s=scoreGlobal(x.pct); return {v:s, txt:pc(s), v2:true}; }
   if(x.notes && x.notes.some(Boolean)){ var m=moyenne(x.notes); return {v:m, txt:nf(m)+" / 5", v2:false}; } return null; }
+
+/* Version 1.15 : matrices « besoins prioritaires » et « passage du diagnostic au PDI » (grille 360°) */
+function critLabel(k){ var a=String(k).split("-"), G=GRILLE[+a[0]]; return G && G.cr[+a[1]] ? G.cr[+a[1]].c : k; }
+function actionFor(k, x, seg){
+  var L=LIB.filter(function(l){ return l.actif && critsOf(l).indexOf(k)>=0 && (!l.t.collectif || estCollectif(x.forme)); });
+  return L.filter(function(l){ return l.segs.indexOf(seg)>=0; })[0] || L[0] || null;
+}
+function accompOf(o){ if(!o) return "Coaching sur site"; var m=o.mc||mcOf(o); return (o.modalite||"Coaching sur site")+(m&&MC[m]?" · "+m+" "+MC[m].t:""); }
+function besoinsMatrice(x, seg){
+  var out=[]; if(!x || x.grille!==2 || !x.crit) return out;
+  GRILLE.forEach(function(G,i){ G.cr.forEach(function(c,k){ var v=critVal(x.crit,i,k); if(v===null||v==="NA"||v>1) return;
+    var key=i+"-"+k, inPdi=(x.pdi||[]).filter(function(p){ return (p.crits||critsOf({id:p.lib})).indexOf(key)>=0; })[0], a=inPdi||actionFor(key,x,seg);
+    out.push({dim:i, k:k, key:key, c:c.c, v:v, difficulte:((x.preuve||{})[key]||""), priorite:v===0?"Très élevée":"Élevée", action:a?a.action:"À définir avec le promoteur", accomp:accompOf(a), dansPdi:!!inPdi}); }); });
+  return out.sort(function(a,b){ return a.v-b.v || a.dim-b.dim; });
+}
+function passageMatrice(x){
+  return (x.pdi||[]).map(function(p){
+    var cr=(p.crits||critsOf({id:p.lib})).filter(function(k){ if(!x.crit) return false; var v=x.crit[k]; return v!=="NA" && v!==undefined && v!==null && Number(v)<=1; });
+    var prob=cr.length ? cr.map(critLabel).join(" ; ")+" (note "+cr.map(function(k){return x.crit[k];}).join(", ")+")"
+      : DIMS[p.dim].nom+(x.pct&&x.pct[p.dim]!=null?" à "+Math.round(x.pct[p.dim])+" %":"");
+    var obj=cr.length ? "Atteindre au moins la note 3 sur "+(cr.length>1?"ces critères":"ce critère")
+      : "Renforcer la dimension "+DIMS[p.dim].nom.toLowerCase();
+    return {probleme:prob, objectif:obj, activites:p.action, indicateur:p.livrable, echeance:p.echeance};
+  });
+}

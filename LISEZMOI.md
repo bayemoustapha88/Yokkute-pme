@@ -214,3 +214,14 @@ Le diagnostic suit désormais la **grille de diagnostic à 360° du Programme Yo
 - La synthèse liste les **besoins prioritaires** (critères notés 0 ou 1). Le PDI est généré comme avant.
 - Sur la fiche de l'entreprise : bouton **« Imprimer la fiche de diagnostic »** (fiches A et B, les 47 critères, la synthèse, les besoins, les signatures) et, dès le deuxième diagnostic, la **comparaison entre le premier et le dernier diagnostic** (radar et tableau des écarts).
 - Les diagnostics réalisés avant la version 1.14 sont conservés et affichés comme « ancienne grille ». Un brouillon commencé avec l'ancienne grille peut être terminé tel quel, ou repris avec la nouvelle grille par « Recommencer à zéro ».
+
+## Lien entre critères et actions, matrices, masterclasses MC12 et MC13 (version 1.15)
+
+- **Chaque action de la bibliothèque est liée aux critères de la grille 360° qu'elle corrige.** Le PDI propose en priorité les actions dont un critère lié est noté 0, puis 1. Un critère noté 0 ou 1 sans action prévue pour le segment reçoit quand même l'action liée la plus proche. Une action dont tous les critères liés sont notés 4 n'est plus proposée.
+- **Seuils alignés pour la grille 360°** : une action prévue « note ≤ 2 » se déclenche sous 50 %, « note ≤ 3 » sous 75 %, « note ≤ 4 » sous 90 %. Le garde-fou « gestion » suit la même règle (moins de 50 %).
+- **Segment Croissance** : aucune action ne dépasse 6 mois, la durée du parcours.
+- **16 nouvelles actions** (L140 à L155) couvrent les critères qui n'en avaient pas : tableau de bord mensuel, calendrier annuel, plan commercial, fidélisation, foires et B2B, export, fiche de processus, capacité et équipements, hygiène et contrôle qualité, classement des pièces, règles de dépense, réunion d'équipe, plan de formation, motivation, outil de gestion numérique, sauvegarde. Elles s'ajoutent automatiquement à la bibliothèque enregistrée au premier chargement.
+- **Matrice des besoins prioritaires** (synthèse du diagnostic et fiche imprimable) : difficulté, note, priorité, action corrective, accompagnement nécessaire.
+- **Matrice de passage au PDI** (PDI à l'écran et imprimé) : problème identifié, objectif, activités, indicateur, échéance. Chaque action affiche les critères qu'elle corrige.
+- **Masterclasses MC12** « Produire mieux : organisation, qualité et normes » et **MC13** « Vendre au-delà de son marché : foires, B2B et export », avec leurs classeurs `MC12_Outils_participants.xlsx` et `MC13_Outils_participants.xlsx`. Les autorisations (FRA, licence, agrément) sont désormais rattachées à MC12.
+- Les guides et diaporamas MC12 et MC13 se téléversent comme les autres, dans « Masterclasses et outils » (nom du fichier contenant MC12 ou MC13 et « Guide » ou « Diaporama »).

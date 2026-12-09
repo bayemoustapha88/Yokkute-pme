@@ -173,7 +173,7 @@ function vMcPortefeuille(L){
       if(e.notes && MC[c].rec.indexOf(segOf(e))>=0 && (!MC[c].collectif || estCollectif(e.forme))) pot++; });
     return {c:c, conc:conc, fin:fin, pot:pot}; });
   var tc=lignes.reduce(function(s,l){ return s+l.conc; },0), tf=lignes.reduce(function(s,l){ return s+l.fin; },0);
-  var h='<section class="card"><div class="row between"><h2>Parcours des masterclasses · MC1 à MC11</h2><span class="small muted">'+tf+' parcours terminé(s) sur '+tc+' prévu(s) dans les PDI</span></div><div class="grid g2" style="gap:6px 24px">';
+  var h='<section class="card"><div class="row between"><h2>Parcours des masterclasses · MC1 à MC13</h2><span class="small muted">'+tf+' parcours terminé(s) sur '+tc+' prévu(s) dans les PDI</span></div><div class="grid g2" style="gap:6px 24px">';
   lignes.forEach(function(l){ var r=l.conc?l.fin/l.conc:0;
     h+='<div style="display:flex;flex-direction:column;gap:4px"><div class="row between" style="flex-wrap:nowrap"><span class="small" style="min-width:0"><b>'+l.c+'</b> '+esc(MC[l.c].t)+'</span>'+
       '<b class="num small" title="Terminées / concernées par le PDI">'+l.fin+' / '+l.conc+'</b></div><div class="bar"><span style="width:'+(r*100)+'%;background:var(--good)"></span></div>'+
@@ -635,9 +635,8 @@ function vDiag2(){
     '<p class="small muted">Le score ne doit pas être le seul critère : tenez compte de l\'ancienneté, de la nature de l\'activité, du potentiel économique, des ambitions du promoteur et de ses contraintes.</p>'+
     '<label class="f">Segment retenu par le conseiller (si différent)<select id="override"><option value="">Garder le segment suggéré</option>'+["A","B","C"].map(function(s){return '<option value="'+s+'"'+(d.override===s?" selected":"")+'>'+s+' · '+SEGLAB[s]+'</option>';}).join("")+'</select></label>'+
     (d.override && d.override!==sug ? '<label class="f">Motif du segment retenu (obligatoire)<input type="text" id="overj" value="'+esc(d.overj||"")+'"></label>':'')+'</div></div></section>';
-  var B=besoinsList(d.crit);
-  h+='<section class="card"><h3>Besoins prioritaires repérés</h3><p class="small muted">Critères notés 0 ou 1. Ils sont à traiter en priorité dans le PDI (trois à cinq priorités au plus).</p>'+
-    (B.length?'<div class="tablewrap"><table><thead><tr><th>Dimension</th><th>Critère</th><th class="num">Note</th><th>Priorité</th></tr></thead><tbody>'+B.map(function(b){ return '<tr><td>'+DIMS[b.dim].court+'</td><td>'+b.c+(d.preuve[b.dim+"-"+b.k]?'<div class="small muted">'+esc(d.preuve[b.dim+"-"+b.k])+'</div>':'')+'</td><td class="num">'+b.v+'</td><td>'+(b.v===0?'<span class="ko">Élevée</span>':'Élevée')+'</td></tr>'; }).join("")+'</tbody></table></div>':'<p class="small ok">Aucun critère noté 0 ou 1.</p>')+'</section>';
+  var B=besoinsMatrice({grille:2, crit:d.crit, preuve:d.preuve, forme:e.forme}, d.override||sug);
+  h+='<section class="card"><h3>Matrice des besoins prioritaires</h3><p class="small muted">Critères notés 0 ou 1, du plus faible au moins faible. L\'action corrective proposée vient de la bibliothèque ; le PDI généré retient trois à cinq priorités.</p>'+matBesoinsHTML(B)+'</section>';
   h+='<section class="card"><h3>Points d\'attention propres au contexte local</h3><div class="checks">';
   Object.keys(ATT).forEach(function(k){ h+='<label for="at_'+k+'"><input type="checkbox" id="at_'+k+'" data-att="'+k+'"'+(d.att[k]?" checked":"")+'><span>'+ATT[k]+'</span></label>'; });
   h+='</div></section>';
@@ -660,6 +659,16 @@ function saveDiag2(){
   journal("diagnostic", e, "Diagnostic 360° réalisé · score global "+pc(scoreGlobal(P))+" · segment "+segOf(e)+" · PDI de "+e.pdi.length+" action(s) généré");
   S.diag=null; toast("Diagnostic enregistré, PDI généré."); go("pdi", e.id);
 }
+function matBesoinsHTML(B){
+  if(!B.length) return '<p class="small ok">Aucun critère noté 0 ou 1.</p>';
+  return '<div class="tablewrap"><table><thead><tr><th>Dimension</th><th>Difficulté identifiée</th><th class="num">Note</th><th>Priorité</th><th>Action corrective</th><th>Accompagnement nécessaire</th></tr></thead><tbody>'+
+    B.map(function(b){ return '<tr><td>'+DIMS[b.dim].court+'</td><td>'+esc(b.c)+(b.difficulte?'<div class="small muted">'+esc(b.difficulte)+'</div>':'')+'</td><td class="num">'+b.v+'</td><td>'+(b.v===0?'<span class="ko">'+b.priorite+'</span>':b.priorite)+'</td><td>'+esc(b.action)+(b.dansPdi?' <span class="small ok">· dans le PDI</span>':'')+'</td><td>'+esc(b.accomp)+'</td></tr>'; }).join("")+'</tbody></table></div>';
+}
+function matPassageHTML(M){
+  if(!M.length) return '<p class="small muted">Le PDI ne contient pas encore d\'action.</p>';
+  return '<div class="tablewrap"><table><thead><tr><th>Problème identifié</th><th>Objectif</th><th>Activités</th><th>Indicateur</th><th>Échéance</th></tr></thead><tbody>'+
+    M.map(function(m){ return '<tr><td>'+esc(m.probleme)+'</td><td>'+esc(m.objectif)+'</td><td>'+esc(m.activites)+'</td><td>'+esc(m.indicateur)+'</td><td>'+fd(m.echeance)+'</td></tr>'; }).join("")+'</tbody></table></div>';
+}
 function diagPrintHTML(e){
   if(!e || e.grille!==2 || !e.pct) return '<div class="report"><p>Fiche disponible pour les diagnostics réalisés avec la grille 360°.</p></div>';
   var sg=scoreGlobal(e.pct), mt=maturite(sg), d0=(e.diags||[]).filter(function(x){return x.grille===2;}).slice(-1)[0]||{};
@@ -675,8 +684,8 @@ function diagPrintHTML(e){
       '<tr><td colspan="2"><b>Total dimension '+(i+1)+'</b></td><td><b>'+s.pts+' / '+s.max+'</b></td><td><b>'+pc(s.pct)+'</b></td></tr></tbody></table>'+((e.obs||{})[i]?'<p class="small">Observations : '+esc(e.obs[i])+'</p>':''); });
   h+='<h2>Synthèse et profil de maturité</h2>'+consoTable(e.crit)+'<p><b>Score global : '+pc(sg)+'</b> · '+mt.nom+' : '+mt.txt+'</p>'+
     '<p>Segment : <b>'+segOf(e)+' · '+SEGLAB[segOf(e)]+'</b> (durée indicative : '+SEGDUREE[segOf(e)].toLowerCase()+'). '+segReasonV2(e.pct)+(e.override?' Segment retenu par le conseiller, motif : '+esc(e.overj)+'.':'')+'</p>';
-  var B=besoinsList(e.crit);
-  h+='<h2>Besoins prioritaires repérés</h2>'+(B.length?'<table><thead><tr><th>Dimension</th><th>Critère</th><th>Note</th></tr></thead><tbody>'+B.map(function(b){ return '<tr><td>'+DIMS[b.dim].nom+'</td><td>'+b.c+'</td><td>'+b.v+'</td></tr>'; }).join("")+'</tbody></table>':'<p>Aucun critère noté 0 ou 1.</p>');
+  h+='<h2>Matrice des besoins prioritaires</h2>'+matBesoinsHTML(besoinsMatrice(e, segOf(e)));
+  if(e.pdi && e.pdi.length) h+='<h2>Passage du diagnostic au PDI</h2>'+matPassageHTML(passageMatrice(e));
   return h+'<p class="small muted" style="margin-top:24px">Signature du conseiller : ……………………………… &nbsp;&nbsp; Signature du promoteur : ………………………………</p></div>';
 }
 
@@ -688,6 +697,8 @@ function adder(key, dim){
     '<select id="addsel" aria-label="Action de la bibliothèque">'+opts.map(function(l){return '<option value="'+esc(l.id)+'">'+NATURES[l.nature]+' · '+modShort(l.module)+' · '+esc(l.action)+'</option>';}).join("")+'</select>'+
     '<div class="row"><button class="btn sm primary" data-act="addfrom" data-dim="'+dim+'" data-k="'+key+'">Ajouter cette action</button><button class="btn sm" data-act="addfree" data-dim="'+dim+'" data-k="'+key+'">Saisir une action libre</button><button class="btn sm ghost" data-act="closeadd">Annuler</button></div></div>';
 }
+function critsTag(e,p){ if(e.grille!==2 || !e.crit) return ''; var c=(p.crits||critsOf({id:p.lib})); if(!c.length) return '';
+  return '<span class="small muted">Critère(s) : '+c.map(function(k){ return esc(critLabel(k))+(e.crit[k]!==undefined&&e.crit[k]!==null?' ('+e.crit[k]+')':''); }).join(" ; ")+'</span>'; }
 function vPDI(){
   var e=byId(S.id); if(!e||!e.pdi) return '<p>PDI introuvable.</p>';
   var s=segOf(e), rd=!canEdit(e), dis=rd?" disabled":"";
@@ -697,7 +708,7 @@ function vPDI(){
   h+='<section class="card"><label class="f">Objectif général à 12 mois<input type="text" id="obj" value="'+esc(e.objectif)+'" placeholder="Une phrase, dans les mots du promoteur"'+dis+'></label>'+
     '<p class="small muted">Les actions viennent de la bibliothèque : critères bloquants d\'abord, puis dimensions les plus faibles, avec au moins une action à effet rapide. Les dates et durées sont libres.</p></section>';
   e.pdi.forEach(function(p,i){
-    h+='<div class="pdi-item"><div class="head"><div class="row"><span class="tag">'+DIMS[p.dim].nom+' · note '+e.notes[p.dim]+'</span>'+natTag(p.nature)+typeTag(p.type)+'</div>'+(rd?'':'<button class="btn ghost danger sm" data-act="delpdi" data-i="'+i+'">Retirer</button>')+'</div>'+
+    h+='<div class="pdi-item"><div class="head"><div class="row"><span class="tag">'+DIMS[p.dim].nom+' · '+(e.grille===2&&e.pct?pc(e.pct[p.dim]):'note '+e.notes[p.dim])+'</span>'+critsTag(e,p)+natTag(p.nature)+typeTag(p.type)+'</div>'+(rd?'':'<button class="btn ghost danger sm" data-act="delpdi" data-i="'+i+'">Retirer</button>')+'</div>'+
       '<label class="f full">Formation recommandée<select data-p="'+i+'" data-k="module"'+dis+'>'+Object.keys(MOD).map(function(k){return '<option value="'+k+'"'+(p.module===k?" selected":"")+'>'+esc(MOD[k])+'</option>';}).join("")+'</select></label>'+
       '<div class="reco">'+esc(p.reco)+'</div>'+
       '<label class="f full">Action pratique<textarea data-p="'+i+'" data-k="action"'+dis+'>'+esc(p.action)+'</textarea></label>'+
@@ -713,8 +724,9 @@ function vPDI(){
       (rd?'':'<div class="full">'+adder("i"+i, p.dim)+'</div>')+'</div>'; });
   if(!rd){ var present={}; e.pdi.forEach(function(p){present[p.dim]=1;});
     h+='<section class="card"><h3>Ajouter une action pour une autre dimension</h3><div style="display:flex;flex-direction:column;gap:8px">';
-    DIMS.forEach(function(D,i){ if(present[i]) return; h+='<div style="border-bottom:1px solid var(--line);padding:6px 0"><b>'+D.nom+'</b> <span class="small muted">note '+e.notes[i]+'</span></div>'+adder("d"+i, i); });
+    DIMS.forEach(function(D,i){ if(present[i]) return; h+='<div style="border-bottom:1px solid var(--line);padding:6px 0"><b>'+D.nom+'</b> <span class="small muted">'+(e.grille===2&&e.pct?pc(e.pct[i]):'note '+e.notes[i])+'</span></div>'+adder("d"+i, i); });
     h+='</div></section>'; }
+  if(e.grille===2) h+='<section class="card"><h3>Passage du diagnostic au PDI</h3><p class="small muted">Pour chaque action : le problème repéré au diagnostic, l\'objectif visé, l\'activité, l\'indicateur de réussite et l\'échéance.</p>'+matPassageHTML(passageMatrice(e))+'</section>';
   return h+'<section class="card"><h3>Engagements et signatures</h3><p class="small">L\'entreprise suit les formations recommandées, met en place les outils prévus, reçoit la visite mensuelle et partage ses chiffres. Le CADE assure le coaching, les formations et la mise en relation, et respecte la confidentialité. Le document imprimé comporte les cases de signature du promoteur, du conseiller et du responsable gestion portefeuille des entreprises (programme Yokkute).</p></section>';
 }
 function pdiPrintHTML(e){
@@ -724,7 +736,7 @@ function pdiPrintHTML(e){
     '<p><b>Objectif général à 12 mois :</b> '+esc(e.objectif||"…………………………………………")+'</p>'+
     '<table><thead><tr><th>N°</th><th>Formation recommandée et action</th><th>Outil ou modèle</th><th>Livrable</th><th>Partenaire</th><th>Début</th><th>Échéance</th></tr></thead><tbody>';
   e.pdi.forEach(function(p,i){ h+='<tr><td>'+(i+1)+'</td><td><b>'+esc(p.reco)+'</b><br>'+esc(p.action)+'</td><td>'+esc(p.outil||"")+'</td><td>'+esc(p.livrable)+'</td><td>'+esc(p.partenaire)+'</td><td>'+fd(p.debut)+'</td><td>'+fd(p.echeance)+'</td></tr>'; });
-  h+='</tbody></table><h2>Engagements réciproques</h2><p>L\'entreprise s\'engage à suivre les formations recommandées, mettre en place les outils prévus, recevoir la visite mensuelle du conseiller et partager ses chiffres d\'activité. La CCIAK s\'engage à assurer le coaching, les formations prévues et la mise en relation avec les partenaires, et à respecter la confidentialité des informations communiquées.</p>'+
+  h+='</tbody></table>'+(e.grille===2?'<h2>Passage du diagnostic au PDI</h2>'+matPassageHTML(passageMatrice(e)):'')+'<h2>Engagements réciproques</h2><p>L\'entreprise s\'engage à suivre les formations recommandées, mettre en place les outils prévus, recevoir la visite mensuelle du conseiller et partager ses chiffres d\'activité. La CCIAK s\'engage à assurer le coaching, les formations prévues et la mise en relation avec les partenaires, et à respecter la confidentialité des informations communiquées.</p>'+
     '<div class="sign"><div>Le promoteur<br>Nom, date et signature</div><div>Le conseiller référent<br>Nom, date et signature</div><div>Visa du responsable gestion portefeuille des entreprises (programme Yokkute)</div></div></div>';
   return h;
 }
@@ -809,7 +821,7 @@ function televerserRes(input){
   var files=[].slice.call(input.files||[]); input.value=""; if(!isOwner() || !files.length) return;
   var ok=[], ko=[];
   files.forEach(function(f){ var c=resCode(f.name), k=resKind(f.name); if(!c || (c!=="KIT" && k==="autre")) ko.push(f.name); else ok.push({f:f, id:(c==="KIT"?"KIT_kit":c+"_"+k), code:c, kind:c==="KIT"?"kit":k}); });
-  if(ko.length) toast("Non reconnus (le nom doit contenir MC1…MC11 et « guide » ou « diaporama ») : "+ko.join(", "));
+  if(ko.length) toast("Non reconnus (le nom doit contenir MC1…MC13 et « guide » ou « diaporama ») : "+ko.join(", "));
   if(!ok.length) return;
   S.busy++; render();
   Promise.all(ok.map(function(o){
@@ -853,8 +865,8 @@ function vRessources(){
     if(bes.length){ h+='<h2 style="margin-top:8px">À proposer selon le diagnostic</h2>'; bes.forEach(function(c){ h+=carte(c,"Selon le diagnostic"); }); }
   }
   if(form){ var kit=RESS.KIT_kit;
-    h+='<section class="card"><h2>Kit de mise en œuvre des PDI</h2><p class="small">Fiches de présence, d\'engagement et d\'évaluation, attestation, coaching sur site, grilles de vérification de MC1 à MC11, compte rendu.</p><div class="row">'+(kit?'<button class="btn sm" data-act="resdl" data-id="KIT_kit">Télécharger le kit (PDF · '+taille(kit.taille)+')</button>':'<span class="small muted">Pas encore téléversé</span>')+'</div></section>'; }
-  if(isOwner()) h+='<section class="card"><h2>Téléverser les supports du formateur</h2><p class="small">Sélectionnez un ou plusieurs PDF. Le nom de chaque fichier doit contenir le code de la masterclass (MC1 à MC11) et le mot « Guide » ou « Diaporama », par exemple <i>MC6_Guide_formateur.pdf</i> ; le kit doit contenir « Kit ». Un nouveau fichier remplace l\'ancien. Seuls le propriétaire et les conseillers peuvent les télécharger.</p>'+
+    h+='<section class="card"><h2>Kit de mise en œuvre des PDI</h2><p class="small">Fiches de présence, d\'engagement et d\'évaluation, attestation, coaching sur site, grilles de vérification des masterclasses, compte rendu.</p><div class="row">'+(kit?'<button class="btn sm" data-act="resdl" data-id="KIT_kit">Télécharger le kit (PDF · '+taille(kit.taille)+')</button>':'<span class="small muted">Pas encore téléversé</span>')+'</div></section>'; }
+  if(isOwner()) h+='<section class="card"><h2>Téléverser les supports du formateur</h2><p class="small">Sélectionnez un ou plusieurs PDF. Le nom de chaque fichier doit contenir le code de la masterclass (MC1 à MC13) et le mot « Guide » ou « Diaporama », par exemple <i>MC6_Guide_formateur.pdf</i> ; le kit doit contenir « Kit ». Un nouveau fichier remplace l\'ancien. Seuls le propriétaire et les conseillers peuvent les télécharger.</p>'+
     '<label class="btn primary" style="align-self:flex-start">'+(S.busy?"Envoi en cours…":"Choisir les fichiers")+'<input type="file" multiple accept=".pdf,.pptx,.docx" data-resup="1" hidden></label>'+
     (DB.mode==="local"?'<p class="small ko">Mode local : les supports restent sur cet appareil.</p>':'')+'</section>';
   return h;
