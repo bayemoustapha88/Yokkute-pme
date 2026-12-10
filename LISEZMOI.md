@@ -225,3 +225,40 @@ Le diagnostic suit désormais la **grille de diagnostic à 360° du Programme Yo
 - **Matrice de passage au PDI** (PDI à l'écran et imprimé) : problème identifié, objectif, activités, indicateur, échéance. Chaque action affiche les critères qu'elle corrige.
 - **Masterclasses MC12** « Produire mieux : organisation, qualité et normes » et **MC13** « Vendre au-delà de son marché : foires, B2B et export », avec leurs classeurs `MC12_Outils_participants.xlsx` et `MC13_Outils_participants.xlsx`. Les autorisations (FRA, licence, agrément) sont désormais rattachées à MC12.
 - Les guides et diaporamas MC12 et MC13 se téléversent comme les autres, dans « Masterclasses et outils » (nom du fichier contenant MC12 ou MC13 et « Guide » ou « Diaporama »).
+
+## Diagnostic sur la structure Précision DIAG (version 1.16)
+
+Le diagnostic reprend désormais la **structure de Précision DIAG**, plus détaillée :
+
+- **Étape « Identification »** inchangée : fiches A et B, puis le barème.
+- **Six axes, 46 questions** : Juridique et gouvernance, Organisation et ressources humaines, Commercial et marché, Production et opérations, Gestion financière et comptable, Accès au financement et partenariats.
+- Chaque question est notée de **0 à 3** (absent, embryonnaire, partiel, maîtrisé). **Chacun des quatre niveaux est décrit** : le conseiller choisit la description qui correspond à ce qu'il a vu, ce qui rend les notes comparables d'un conseiller à l'autre. **NA** retire une question du calcul.
+- Chaque question a un **poids de 1 à 3** selon son importance. Le score d'un axe = somme (poids × note) / somme (poids × 3). Le **score global** est la moyenne des six axes.
+- Le questionnaire s'adapte au **statut juridique** : formulations propres aux GIE et aux coopératives ou associations, et question sur l'engagement des membres réservée aux structures collectives.
+- **Wolof** : la question proche de la grille 360° est proposée quand elle existe (11 questions n'en ont pas encore ; traductions à valider).
+- **Segment suggéré** : mêmes seuils (Structuration sous 50 %, Consolidation jusqu'à 75 %, Croissance au-delà). Garde-fou : si l'axe juridique ou l'axe financier est sous 50 %, l'entreprise va en Structuration. Le conseiller peut retenir un autre segment avec un motif obligatoire.
+- **Nouveau sur l'axe Finances** : saisie facultative des **états financiers** des deux derniers exercices (bilan et compte de résultat). L'application calcule les **ratios clés** (croissance, marge nette, CAF, autonomie financière, endettement, liquidité, délais clients et fournisseurs, capacité de remboursement, BFR) avec une appréciation. Ils ne modifient pas le score.
+- **Nouveau dans la synthèse** : **préparation aux financements** (IMF, banque, FONGIP, DER/FJ, ADEPME, CPS, financements agricoles selon le secteur) : ce qui est prêt et ce qui reste à lever. Lecture indicative, à vérifier auprès de chaque guichet.
+- **PDI, matrices, masterclasses, volets FVE, rapports** : inchangés. Les actions de la bibliothèque sont reliées aux nouvelles questions ; le PDI retient en priorité les actions liées aux questions notées 0, puis 1. **10 nouvelles actions** (L156 à L165) couvrent les questions qui n'en avaient pas (délégation, prospection, méthodes de production, normes et autorisations, maintenance, budget prévisionnel, relation bancaire, dossier de financement, garanties, réseaux et partenaires). Elles s'ajoutent automatiquement à la bibliothèque au premier chargement.
+- La dimension « Digitalisation » de la grille 360° est couverte par les questions sur l'outil de gestion (F8) et la présence en ligne (C6).
+- **Fiche imprimable**, **comparaison entre diagnostics** et **export Excel** (colonnes des six axes ajoutées dans la feuille « Diagnostics ») suivent la nouvelle grille.
+- Les diagnostics déjà réalisés (grille 360° ou ancienne grille) restent affichés et imprimables tels quels ; leur PDI ne change pas. Un brouillon commencé avec une ancienne grille peut être terminé tel quel, ou repris avec la grille Précision par « Recommencer à zéro ».
+
+Fichiers à remplacer : `referentiel.js`, `app.js`, `excel.js`, `app.css`, `sw.js` (et ce `LISEZMOI.md`).
+
+## Dossier de diagnostic à onglets, comme Précision DIAG (version 1.17)
+
+Le diagnostic s'ouvre désormais dans un **dossier** organisé comme Précision DIAG, aux couleurs de Yokkute.
+
+- **En-tête du dossier** : nom de l'entreprise, date du diagnostic, avancement (questions notées sur 46), score sur 100, niveau de maturité et segment. Boutons **Diagnostic de suivi**, **Modifier**, **Exporter** et, pour un brouillon, **Supprimer le brouillon**.
+- **Six onglets, dans l'ordre** :
+  1. **Identification** : type d'entité en cartes (PME / Entreprise, GIE, Coopérative ou association) et forme juridique, informations de la fiche, dirigeants et effectifs, déroulement du diagnostic (date, conseiller, personnes rencontrées), informations générales sur l'activité, volets FVE et freins.
+  2. **Questionnaire** : les six axes dans une colonne à gauche, avec le nombre de questions notées et une barre de progression ; les questions de l'axe choisi à droite, avec leur poids, les quatre niveaux décrits, « Sans objet » et une zone pour les constats. Observations et pièces justificatives de l'axe en bas de page.
+  3. **Données financières** : chiffres clés déclarés, états financiers des deux derniers exercices et ratios.
+  4. **Résultats** : score global et scores par axe, radar, points forts, points faibles prioritaires, indicateurs financiers, segment (et segment retenu par le conseiller), matrice des besoins, préparation aux financements, points d'attention. Le bouton **« Enregistrer le diagnostic et générer le PDI »** est ici.
+  5. **PDI et plan d'actions** : avant l'enregistrement, aperçu des actions proposées ; ensuite, le PDI complet (modifiable et à valider comme avant) et la **synthèse du conseiller** (avec « Insérer la synthèse automatique »).
+  6. **Rapport** : aperçu du rapport de diagnostic et exports **Imprimer**, **PDF**, **Word** et **PowerPoint** (8 diapositives : couverture, synthèse, profil par axe, points forts et faibles, indicateurs financiers, besoins prioritaires, PDI, préparation aux financements). Les exports fonctionnent sans connexion.
+- **Diagnostic enregistré** : il s'affiche en lecture. « Diagnostic de suivi » ouvre un nouveau passage en reprenant les réponses précédentes, à mettre à jour ; « Modifier » corrige le dernier diagnostic sans en créer un nouveau (le PDI déjà validé est conservé).
+- Le menu **Diagnostic** et le bouton de la fiche de l'entreprise ouvrent ce dossier. Les diagnostics des anciennes grilles restent consultables comme avant.
+
+Fichiers à remplacer : `app.js`, `app.css`, `export.js`, `sw.js` (et ce `LISEZMOI.md`). La version 1.16 doit être installée (`referentiel.js`, `excel.js`).

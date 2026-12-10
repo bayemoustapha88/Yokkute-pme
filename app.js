@@ -23,7 +23,7 @@ function byId(id){ for(var i=0;i<ENT_ALL.length;i++) if(ENT_ALL[i].id===id) retu
 function libById(id){ for(var i=0;i<LIB.length;i++) if(LIB[i].id===id) return LIB[i]; return null; }
 function membreNom(email){ if(!email) return "—"; if(email===OWNER) return "Propriétaire ("+email+")"; var m=MEMBRES.filter(function(x){return x.email===email;})[0]; return m&&m.nom ? m.nom : email; }
 function court(email){ if(!email) return "—"; if(email===ME.email) return "moi"; if(email===OWNER) return "Propriétaire"; var m=MEMBRES.filter(function(x){return x.email===email;})[0]; return m&&m.nom ? m.nom : email.split("@")[0]; }
-window.segOf = function(e){ return e.notes ? (e.override || (e.grille===2 && e.pct ? segmentV2(e.pct) : segment(e.notes, e.projet))) : null; };
+window.segOf = function(e){ return e.notes ? (e.override || (e.grille===3 && e.pct ? segmentV3(e.pct) : e.grille===2 && e.pct ? segmentV2(e.pct) : segment(e.notes, e.projet))) : null; };
 function lastVisit(e){ var v=e.visites||[]; return v.length ? v[v.length-1].date : null; }
 
 /* ================= Droits ================= */
@@ -373,7 +373,7 @@ function vFiche(){
   var s=segOf(e), ce=canEdit(e);
   var h='<button class="linkbtn" data-act="go" data-v="entreprises">‹ Retour aux entreprises</button>';
   h+='<div class="row between"><div><p class="eyebrow">'+esc(e.id)+'</p><h1>'+esc(e.nom)+'</h1><div class="row" style="margin-top:6px">'+segChip(s)+feuChip(e.feu)+'</div></div><div class="row">'+
-    (ce?'<button class="btn primary" data-act="newdiag" data-id="'+esc(e.id)+'">'+(e.notes?"Refaire le diagnostic":"Démarrer le diagnostic")+'</button>':'')+
+    (ce?'<button class="btn primary" data-act="newdiag" data-id="'+esc(e.id)+'">'+(getDraft(e.id)||(e.grille===3&&e.pct)?"Ouvrir le dossier de diagnostic":e.notes?"Refaire le diagnostic":"Démarrer le diagnostic")+'</button>':'')+
     (e.pdi?'<button class="btn" data-act="pdi" data-id="'+esc(e.id)+'">'+(ce?"Voir le PDI":"Consulter le PDI")+'</button>':'')+
     (e.pdi&&ce?'<button class="btn" data-act="visite" data-id="'+esc(e.id)+'">Nouvelle visite</button>':'')+
     (isMgr()&&!e.horsSuivi&&S.retrait!==e.id?'<button class="btn ghost" data-act="retirer" data-id="'+esc(e.id)+'">Retirer du suivi</button>':'')+'</div></div>';
@@ -399,7 +399,8 @@ function vFiche(){
   var tk=TACHES.filter(function(t){ return t.entrepriseId===e.id && t.statut!=="Fait"; });
   if(tk.length){ h+='<section class="card"><h2>Tâches en cours sur cette entreprise</h2>'; tk.forEach(function(t){ h+='<div class="row between"><span><b>'+esc(t.titre)+'</b> <span class="small muted">· '+esc(court(t.assigneA))+' · échéance '+fd(t.echeance)+'</span></span>'+stat(t.statut)+'</div>'; }); h+='</section>'; }
   if(!e.notes){ h+='<section class="card"><h2>Profil de maturité</h2><p class="empty">Pas encore de diagnostic. Il se fait sur site et fonctionne sans connexion.</p></section>'; return h+vHistDiag(e)+vDelete(e); }
-  if(e.grille===2 && e.pct){ var gsc=scoreGlobal(e.pct), mt=maturite(gsc);
+  if(e.grille===3 && e.pct){ h+=profil3HTML(e); }
+  else if(e.grille===2 && e.pct){ var gsc=scoreGlobal(e.pct), mt=maturite(gsc);
     h+='<div class="grid g2"><section class="card"><div class="row between"><h2>Profil de maturité</h2><span class="small muted">Diagnostic du '+fd(e.diagDate)+'</span></div>'+radar(e.pct,true)+
       '<p class="small">Score global <b class="num">'+pc(gsc)+'</b>'+(mt?' · <b>'+mt.nom+'</b> : '+mt.txt:'')+' '+segReasonV2(e.pct)+(e.override?' Segment retenu par le conseiller : '+e.override+(e.overj?' ('+esc(e.overj)+')':'')+'.':'')+'</p>'+
       '<button class="btn sm ghost" data-act="printdiag" data-id="'+esc(e.id)+'">Imprimer la fiche de diagnostic</button></section>';
@@ -435,11 +436,12 @@ function vFiche(){
 function vHistDiag(e){
   if(!(e.diags||[]).length) return "";
   var h='<section class="card"><h2>Diagnostics successifs</h2><div class="tablewrap"><table><thead><tr><th>Date</th><th>Grille</th><th>Score</th><th>Segment</th><th class="hide-sm">Réalisé par</th></tr></thead><tbody>';
-  e.diags.slice().reverse().forEach(function(d,i,a){ var prev=a[i+1], sc=scoreOf(d), sp=prev?scoreOf(prev):null, cmp=sc&&sp&&sc.v2===sp.v2, dv=cmp?Math.round((sc.v-sp.v)*100)/100:0;
-    h+='<tr><td>'+fd(d.date)+'</td><td class="small">'+(d.grille===2?"360° (0 à 4)":"Ancienne (1 à 5)")+'</td><td class="num">'+(sc?sc.txt:"—")+(cmp?' <span class="small '+(dv>=0?"ok":"ko")+'">('+(dv>=0?"+":"")+(sc.v2?pc(dv):nf(dv))+')</span>':'')+'</td><td>'+segChip(d.segment)+'</td><td class="hide-sm">'+esc(court(d.auteur))+'</td></tr>'; });
+  e.diags.slice().reverse().forEach(function(d,i,a){ var prev=a[i+1], sc=scoreOf(d), sp=prev?scoreOf(prev):null, cmp=sc&&sp&&sc.g===sp.g, dv=cmp?Math.round((sc.v-sp.v)*100)/100:0;
+    h+='<tr><td>'+fd(d.date)+'</td><td class="small">'+grilleLabel(d.grille)+'</td><td class="num">'+(sc?sc.txt:"—")+(cmp?' <span class="small '+(dv>=0?"ok":"ko")+'">('+(dv>=0?"+":"")+(sc.v2?pc(dv):nf(dv))+')</span>':'')+'</td><td>'+segChip(d.segment)+'</td><td class="hide-sm">'+esc(court(d.auteur))+'</td></tr>'; });
   h+='</tbody></table></div>';
+  var ev3=evol3HTML(e); h+=ev3;
   var v2=e.diags.filter(function(d){ return d.grille===2 && d.pct; });
-  if(v2.length>=2){ var p0=v2[0].pct, p1=v2[v2.length-1].pct, g0=scoreGlobal(p0), g1=scoreGlobal(p1), gd=Math.round((g1-g0)*10)/10;
+  if(!ev3 && v2.length>=2){ var p0=v2[0].pct, p1=v2[v2.length-1].pct, g0=scoreGlobal(p0), g1=scoreGlobal(p1), gd=Math.round((g1-g0)*10)/10;
     h+='<h3>Évolution entre le premier et le dernier diagnostic</h3><p class="small muted">Trait pointillé : diagnostic du '+fd(v2[0].date)+' · surface pleine : diagnostic du '+fd(v2[v2.length-1].date)+'.</p>'+radar(p1,true,p0)+
       '<div class="tablewrap"><table><thead><tr><th>Dimension</th><th class="num">Initial</th><th class="num">Dernier</th><th class="num">Écart</th></tr></thead><tbody>'+
       DIMS.map(function(D,i){ var dd=(p1[i]!=null&&p0[i]!=null)?Math.round((p1[i]-p0[i])*10)/10:null; return '<tr><td>'+D.nom+'</td><td class="num">'+pc(p0[i])+'</td><td class="num">'+pc(p1[i])+'</td><td class="num '+(dd===null?"":dd>=0?"ok":"ko")+'">'+(dd===null?"—":(dd>=0?"+":"")+pc(dd))+'</td></tr>'; }).join("")+
@@ -456,7 +458,7 @@ function vDelete(e){
 /* ================= Diagnostic ================= */
 function vDiagPick(){
   var L=ENT.filter(function(e){ return canEdit(e); });
-  var h='<div><p class="eyebrow">Diagnostic 360°</p><h1>Choisir l\'entreprise à diagnostiquer</h1></div><p class="muted">Le diagnostic se fait sur site, en une demi-journée. Il fonctionne sans connexion et se garde en brouillon sur l\'appareil jusqu\'à l\'enregistrement.</p>';
+  var h='<div><p class="eyebrow">Diagnostic d\'entreprise</p><h1>Choisir l\'entreprise à diagnostiquer</h1></div><p class="muted">Le diagnostic se fait sur site, en une demi-journée. Il fonctionne sans connexion et se garde en brouillon sur l\'appareil jusqu\'à l\'enregistrement.</p>';
   h+='<div class="filters" style="grid-template-columns:1fr"><label class="f">Rechercher<input type="search" id="fq" value="'+esc(S.f.q)+'" placeholder="Nom, promoteur, matricule"></label></div>';
   var q=cle(S.f.q); L=L.filter(function(e){ return !q || cle(e.nom+" "+e.prom+" "+e.id).indexOf(q)>=0; }).sort(function(a,b){ return (a.notes?1:0)-(b.notes?1:0) || (a.nom<b.nom?-1:1); });
   if(!L.length) h+='<p class="empty">Aucune entreprise ne vous est attribuée pour le moment.</p>';
@@ -477,6 +479,7 @@ function qHTML(d, st, k, q){
   return h+'</div>';
 }
 function vDiag(){
+  if(S.diag && S.diag.grille===3){ S.dos=S.dos||{id:S.diag.id, tab:"ident", axe:0}; return vDossier(); }
   if(S.diag && S.diag.grille===2) return vDiag2();
   var d=S.diag, e=byId(d.id), st=d.step;
   if(!e) return '<p>Entreprise introuvable.</p>';
@@ -534,16 +537,9 @@ function vDiag(){
   h+='</div></section>';
   return h+'<div class="row between"><button class="btn" data-act="step" data-s="7">‹ Revenir aux dimensions</button><button class="btn primary" data-act="savediag">Enregistrer et générer le PDI ›</button></div>';
 }
-function startDiag(id){
-  var e=byId(id); if(!e || !canEdit(e)){ toast("Cette entreprise ne vous est pas attribuée."); return; }
-  var dr=getDraft(id);
-  if(dr){ S.diag=dr; toast("Brouillon repris là où vous l'aviez laissé."+(dr.grille===2?"":" Ce brouillon utilise l'ancienne grille ; « Recommencer à zéro » passe à la nouvelle grille 360°.")); }
-  else S.diag={id:e.id, grille:2, step:0, crit:{}, preuve:{}, infos:Object.assign({},e.infos||{}), ident:{annee:e.anneeCreation||"", effF:e.effF==null?"":e.effF, effH:e.effH==null?"":e.effH, caAn:e.caAnnuel==null?"":e.caAnnuel},
-    notes:[0,0,0,0,0,0,0,0], checks:{}, volets:e.volets?e.volets.slice():VOLETS.map(function(){return "Non engagé";}),
-    freins:(e.freins||[0,0,0,0,0]).slice(), att:Object.assign({},e.att||{}), obs:{}, projet:!!e.projet, override:null, overj:"", fin:Object.assign({source:"Déclaration orale"},e.fin||{}), rep:{}};
-  S.id=e.id; go("diag");
-}
+function startDiag(id){ openDossier(id); }
 function saveDiag(){
+  if(S.diag && S.diag.grille===3) return saveDiag3();
   if(S.diag && S.diag.grille===2) return saveDiag2();
   var d=S.diag, e=byId(d.id), sug=segment(d.notes,d.projet);
   e.notes=d.notes.slice(); e.projet=d.projet; e.fin=Object.assign({},d.fin); e.rep=JSON.parse(JSON.stringify(d.rep));
@@ -661,8 +657,8 @@ function saveDiag2(){
 }
 function matBesoinsHTML(B){
   if(!B.length) return '<p class="small ok">Aucun critère noté 0 ou 1.</p>';
-  return '<div class="tablewrap"><table><thead><tr><th>Dimension</th><th>Difficulté identifiée</th><th class="num">Note</th><th>Priorité</th><th>Action corrective</th><th>Accompagnement nécessaire</th></tr></thead><tbody>'+
-    B.map(function(b){ return '<tr><td>'+DIMS[b.dim].court+'</td><td>'+esc(b.c)+(b.difficulte?'<div class="small muted">'+esc(b.difficulte)+'</div>':'')+'</td><td class="num">'+b.v+'</td><td>'+(b.v===0?'<span class="ko">'+b.priorite+'</span>':b.priorite)+'</td><td>'+esc(b.action)+(b.dansPdi?' <span class="small ok">· dans le PDI</span>':'')+'</td><td>'+esc(b.accomp)+'</td></tr>'; }).join("")+'</tbody></table></div>';
+  return '<div class="tablewrap"><table><thead><tr><th>Axe ou dimension</th><th>Difficulté identifiée</th><th class="num">Note</th><th>Priorité</th><th>Action corrective</th><th>Accompagnement nécessaire</th></tr></thead><tbody>'+
+    B.map(function(b){ return '<tr><td>'+(b.axe!=null?AXES3[b.axe].court:DIMS[b.dim].court)+'</td><td>'+esc(b.c)+(b.difficulte?'<div class="small muted">'+esc(b.difficulte)+'</div>':'')+'</td><td class="num">'+b.v+'</td><td>'+(b.v===0?'<span class="ko">'+b.priorite+'</span>':b.priorite)+'</td><td>'+esc(b.action)+(b.dansPdi?' <span class="small ok">· dans le PDI</span>':'')+'</td><td>'+esc(b.accomp)+'</td></tr>'; }).join("")+'</tbody></table></div>';
 }
 function matPassageHTML(M){
   if(!M.length) return '<p class="small muted">Le PDI ne contient pas encore d\'action.</p>';
@@ -670,7 +666,8 @@ function matPassageHTML(M){
     M.map(function(m){ return '<tr><td>'+esc(m.probleme)+'</td><td>'+esc(m.objectif)+'</td><td>'+esc(m.activites)+'</td><td>'+esc(m.indicateur)+'</td><td>'+fd(m.echeance)+'</td></tr>'; }).join("")+'</tbody></table></div>';
 }
 function diagPrintHTML(e){
-  if(!e || e.grille!==2 || !e.pct) return '<div class="report"><p>Fiche disponible pour les diagnostics réalisés avec la grille 360°.</p></div>';
+  if(e && e.grille===3 && e.pct) return diagPrintHTML3(e);
+  if(!e || e.grille!==2 || !e.pct) return '<div class="report"><p>Fiche disponible pour les diagnostics réalisés avec la grille 360° ou la grille Précision.</p></div>';
   var sg=scoreGlobal(e.pct), mt=maturite(sg), d0=(e.diags||[]).filter(function(x){return x.grille===2;}).slice(-1)[0]||{};
   var h='<div class="report"><p class="muted">'+esc(CFG.nomStructure)+' · Programme Yokkute PME · Centre d\'Assistance au Développement des Entreprises (CADE)</p><h1>Fiche de diagnostic global de l\'entreprise</h1>'+
     '<h2>A. Identification de l\'entreprise</h2><table><tbody>'+
@@ -697,18 +694,18 @@ function adder(key, dim){
     '<select id="addsel" aria-label="Action de la bibliothèque">'+opts.map(function(l){return '<option value="'+esc(l.id)+'">'+NATURES[l.nature]+' · '+modShort(l.module)+' · '+esc(l.action)+'</option>';}).join("")+'</select>'+
     '<div class="row"><button class="btn sm primary" data-act="addfrom" data-dim="'+dim+'" data-k="'+key+'">Ajouter cette action</button><button class="btn sm" data-act="addfree" data-dim="'+dim+'" data-k="'+key+'">Saisir une action libre</button><button class="btn sm ghost" data-act="closeadd">Annuler</button></div></div>';
 }
-function critsTag(e,p){ if(e.grille!==2 || !e.crit) return ''; var c=(p.crits||critsOf({id:p.lib})); if(!c.length) return '';
+function critsTag(e,p){ if((e.grille!==2 && e.grille!==3) || !e.crit) return ''; var c=(p.crits||critsOf({id:p.lib},e)); if(!c.length) return '';
   return '<span class="small muted">Critère(s) : '+c.map(function(k){ return esc(critLabel(k))+(e.crit[k]!==undefined&&e.crit[k]!==null?' ('+e.crit[k]+')':''); }).join(" ; ")+'</span>'; }
-function vPDI(){
+function vPDI(inD){
   var e=byId(S.id); if(!e||!e.pdi) return '<p>PDI introuvable.</p>';
   var s=segOf(e), rd=!canEdit(e), dis=rd?" disabled":"";
-  var h='<button class="linkbtn" data-act="fiche" data-id="'+esc(e.id)+'">‹ Retour à la fiche</button>';
-  h+='<div class="row between"><div><p class="eyebrow">Plan de Développement Individuel · '+esc(e.id)+'</p><h1>'+esc(e.nom)+'</h1><div class="row" style="margin-top:6px">'+segChip(s)+'<span class="small muted">'+(e.pdiValide?"Validé le "+fd(e.pdiValide):"Brouillon généré à partir du diagnostic du "+fd(e.diagDate))+'</span></div></div>'+
+  var h=inD?'':'<button class="linkbtn" data-act="fiche" data-id="'+esc(e.id)+'">‹ Retour à la fiche</button>';
+  h+='<div class="row between"><div>'+(inD?'<h3>Plan de Développement Individuel</h3>':'<p class="eyebrow">Plan de Développement Individuel · '+esc(e.id)+'</p><h1>'+esc(e.nom)+'</h1>')+'<div class="row" style="margin-top:6px">'+segChip(s)+'<span class="small muted">'+(e.pdiValide?"Validé le "+fd(e.pdiValide):"Brouillon généré à partir du diagnostic du "+fd(e.diagDate))+'</span></div></div>'+
     '<div class="row"><button class="btn" data-act="printpdi">Imprimer / PDF</button>'+(e.pdiValide||rd?'':'<button class="btn primary" data-act="validpdi">Valider le PDI</button>')+'</div></div>';
   h+='<section class="card"><label class="f">Objectif général à 12 mois<input type="text" id="obj" value="'+esc(e.objectif)+'" placeholder="Une phrase, dans les mots du promoteur"'+dis+'></label>'+
     '<p class="small muted">Les actions viennent de la bibliothèque : critères bloquants d\'abord, puis dimensions les plus faibles, avec au moins une action à effet rapide. Les dates et durées sont libres.</p></section>';
   e.pdi.forEach(function(p,i){
-    h+='<div class="pdi-item"><div class="head"><div class="row"><span class="tag">'+DIMS[p.dim].nom+' · '+(e.grille===2&&e.pct?pc(e.pct[p.dim]):'note '+e.notes[p.dim])+'</span>'+critsTag(e,p)+natTag(p.nature)+typeTag(p.type)+'</div>'+(rd?'':'<button class="btn ghost danger sm" data-act="delpdi" data-i="'+i+'">Retirer</button>')+'</div>'+
+    h+='<div class="pdi-item"><div class="head"><div class="row"><span class="tag">'+DIMS[p.dim].nom+' · '+(pdOf(e)?pc(pdOf(e)[p.dim]):'note '+e.notes[p.dim])+'</span>'+critsTag(e,p)+natTag(p.nature)+typeTag(p.type)+'</div>'+(rd?'':'<button class="btn ghost danger sm" data-act="delpdi" data-i="'+i+'">Retirer</button>')+'</div>'+
       '<label class="f full">Formation recommandée<select data-p="'+i+'" data-k="module"'+dis+'>'+Object.keys(MOD).map(function(k){return '<option value="'+k+'"'+(p.module===k?" selected":"")+'>'+esc(MOD[k])+'</option>';}).join("")+'</select></label>'+
       '<div class="reco">'+esc(p.reco)+'</div>'+
       '<label class="f full">Action pratique<textarea data-p="'+i+'" data-k="action"'+dis+'>'+esc(p.action)+'</textarea></label>'+
@@ -724,19 +721,19 @@ function vPDI(){
       (rd?'':'<div class="full">'+adder("i"+i, p.dim)+'</div>')+'</div>'; });
   if(!rd){ var present={}; e.pdi.forEach(function(p){present[p.dim]=1;});
     h+='<section class="card"><h3>Ajouter une action pour une autre dimension</h3><div style="display:flex;flex-direction:column;gap:8px">';
-    DIMS.forEach(function(D,i){ if(present[i]) return; h+='<div style="border-bottom:1px solid var(--line);padding:6px 0"><b>'+D.nom+'</b> <span class="small muted">'+(e.grille===2&&e.pct?pc(e.pct[i]):'note '+e.notes[i])+'</span></div>'+adder("d"+i, i); });
+    DIMS.forEach(function(D,i){ if(present[i]) return; h+='<div style="border-bottom:1px solid var(--line);padding:6px 0"><b>'+D.nom+'</b> <span class="small muted">'+(pdOf(e)?pc(pdOf(e)[i]):'note '+e.notes[i])+'</span></div>'+adder("d"+i, i); });
     h+='</div></section>'; }
-  if(e.grille===2) h+='<section class="card"><h3>Passage du diagnostic au PDI</h3><p class="small muted">Pour chaque action : le problème repéré au diagnostic, l\'objectif visé, l\'activité, l\'indicateur de réussite et l\'échéance.</p>'+matPassageHTML(passageMatrice(e))+'</section>';
+  if(e.grille===2||e.grille===3) h+='<section class="card"><h3>Passage du diagnostic au PDI</h3><p class="small muted">Pour chaque action : le problème repéré au diagnostic, l\'objectif visé, l\'activité, l\'indicateur de réussite et l\'échéance.</p>'+matPassageHTML(passageMatrice(e))+'</section>';
   return h+'<section class="card"><h3>Engagements et signatures</h3><p class="small">L\'entreprise suit les formations recommandées, met en place les outils prévus, reçoit la visite mensuelle et partage ses chiffres. Le CADE assure le coaching, les formations et la mise en relation, et respecte la confidentialité. Le document imprimé comporte les cases de signature du promoteur, du conseiller et du responsable gestion portefeuille des entreprises (programme Yokkute).</p></section>';
 }
 function pdiPrintHTML(e){
   var h='<div class="report"><p class="muted">'+esc(CFG.nomStructure)+' · '+esc(CFG.nomApplication)+'</p><h1>Plan de Développement Individuel</h1>'+
     '<p><b>'+esc(e.nom)+'</b> · matricule '+esc(e.id)+' · promoteur : '+esc(e.prom)+' · '+esc(e.commune)+'</p>'+
-    '<p>Segment : '+(segOf(e)||"—")+' · '+(SEGLAB[segOf(e)]||"")+' · diagnostic du '+fd(e.diagDate)+' ('+(scoreOf(e)?(e.grille===2?"score global ":"moyenne ")+scoreOf(e).txt:"")+') · conseiller : '+esc(membreNom(e.conseiller))+'</p>'+
+    '<p>Segment : '+(segOf(e)||"—")+' · '+(SEGLAB[segOf(e)]||"")+' · diagnostic du '+fd(e.diagDate)+' ('+(scoreOf(e)?(e.grille>=2?"score global ":"moyenne ")+scoreOf(e).txt:"")+') · conseiller : '+esc(membreNom(e.conseiller))+'</p>'+
     '<p><b>Objectif général à 12 mois :</b> '+esc(e.objectif||"…………………………………………")+'</p>'+
     '<table><thead><tr><th>N°</th><th>Formation recommandée et action</th><th>Outil ou modèle</th><th>Livrable</th><th>Partenaire</th><th>Début</th><th>Échéance</th></tr></thead><tbody>';
   e.pdi.forEach(function(p,i){ h+='<tr><td>'+(i+1)+'</td><td><b>'+esc(p.reco)+'</b><br>'+esc(p.action)+'</td><td>'+esc(p.outil||"")+'</td><td>'+esc(p.livrable)+'</td><td>'+esc(p.partenaire)+'</td><td>'+fd(p.debut)+'</td><td>'+fd(p.echeance)+'</td></tr>'; });
-  h+='</tbody></table>'+(e.grille===2?'<h2>Passage du diagnostic au PDI</h2>'+matPassageHTML(passageMatrice(e)):'')+'<h2>Engagements réciproques</h2><p>L\'entreprise s\'engage à suivre les formations recommandées, mettre en place les outils prévus, recevoir la visite mensuelle du conseiller et partager ses chiffres d\'activité. La CCIAK s\'engage à assurer le coaching, les formations prévues et la mise en relation avec les partenaires, et à respecter la confidentialité des informations communiquées.</p>'+
+  h+='</tbody></table>'+((e.grille===2||e.grille===3)?'<h2>Passage du diagnostic au PDI</h2>'+matPassageHTML(passageMatrice(e)):'')+'<h2>Engagements réciproques</h2><p>L\'entreprise s\'engage à suivre les formations recommandées, mettre en place les outils prévus, recevoir la visite mensuelle du conseiller et partager ses chiffres d\'activité. La CCIAK s\'engage à assurer le coaching, les formations prévues et la mise en relation avec les partenaires, et à respecter la confidentialité des informations communiquées.</p>'+
     '<div class="sign"><div>Le promoteur<br>Nom, date et signature</div><div>Le conseiller référent<br>Nom, date et signature</div><div>Visa du responsable gestion portefeuille des entreprises (programme Yokkute)</div></div></div>';
   return h;
 }
@@ -765,6 +762,7 @@ function telecharger(nom, type, b64){
 }
 function cibleLabel(e, c){
   if(c.charAt(0)==="d") return "Diagnostic · "+DIMS[Number(c.slice(1))].nom;
+  if(c.charAt(0)==="a" && AXES3[Number(c.slice(1))]) return "Diagnostic · "+AXES3[Number(c.slice(1))].nom;
   var p=(e.pdi||[]).filter(function(x){ return "p:"+x.pid===c; })[0];
   return p ? "PDI · "+p.action : "PDI · action retirée";
 }
@@ -1122,7 +1120,7 @@ function render(){
   var v=S.view, html;
   try{
     if(v==="tableau") html=vTableau(); else if(v==="entreprises") html=vEntreprises(); else if(v==="newent") html=vEntForm(); else if(v==="fiche") html=vFiche();
-    else if(v==="diag") html=S.diag?vDiag():vDiagPick(); else if(v==="pdi") html=vPDI(); else if(v==="visite") html=vVisite(); else if(v==="taches") html=vTaches();
+    else if(v==="diag") html=S.dos?vDossier():S.diag?vDiag():vDiagPick(); else if(v==="pdi") html=vPDI(); else if(v==="visite") html=vVisite(); else if(v==="taches") html=vTaches();
     else if(v==="cade") html=window.YK_CADE.view();
     else if(v==="apparence") html=vApparence();
     else if(v==="rapports") html=vRapports(); else if(v==="biblio") html=vBiblio(); else if(v==="ressources") html=vRessources(); else html=vEquipe();
@@ -1183,7 +1181,7 @@ document.addEventListener("click", function(ev){
   if(a==="themereset"){ try{ ["yk_theme","yk_taille","yk_densite"].forEach(function(k){ localStorage.removeItem(k); }); }catch(e){} appliquerApparence(); render(); toast("Réglages d'origine rétablis."); return; }
   if(a==="signin"){ DB.signIn().catch(function(e){ toast("Connexion impossible : "+(e&&e.message||e)); }); return; }
   if(a==="signout"){ DB.signOut(); return; }
-  if(a==="go"){ if(t.getAttribute("data-v")==="diag") S.diag=null; S.edit=null; S.newTask=null; go(t.getAttribute("data-v")); }
+  if(a==="go"){ if(t.getAttribute("data-v")==="diag"){ S.diag=null; S.dos=null; } S.edit=null; S.newTask=null; go(t.getAttribute("data-v")); }
   else if(a==="fiche"){ S.dup=null; go("fiche", t.getAttribute("data-id")); }
   else if(a==="modele"){ YKX.modeleVierge(); }
   else if(a==="pdl"){ ouvrirPiece(byId(t.getAttribute("data-ent")), t.getAttribute("data-id")); }
@@ -1206,7 +1204,20 @@ document.addEventListener("click", function(ev){
   else if(a==="reintegrer"){ var ri=byId(t.getAttribute("data-id")); if(!ri) return; ri.horsSuivi=null; if(!ri.cohorte) ri.cohorte=TODAY.slice(0,4); saveEnt(ri); if(ENT.indexOf(ri)<0) ENT.push(ri); journal("entreprise_modifiee", ri, "Réintégrée au suivi · cohorte "+ri.cohorte); toast("Entreprise réintégrée au suivi."); render(); }
   else if(a==="delent"){ var de=byId(t.getAttribute("data-id")); DB.del("entreprises", de.id); journal("entreprise_modifiee", de, "Entreprise supprimée"); ENT=ENT.filter(function(x){return x.id!==de.id;}); ENT_ALL=ENT_ALL.filter(function(x){return x.id!==de.id;}); toast("Entreprise supprimée."); go("entreprises"); }
   else if(a==="newdiag"){ startDiag(t.getAttribute("data-id")); }
-  else if(a==="resetdiag"){ var rid=S.diag.id; dropDraft(rid); startDiag(rid); }
+  else if(a==="dostab"){ S.dos.tab=t.getAttribute("data-tab"); S.confirmDraft=null; render(); window.scrollTo(0,0); }
+  else if(a==="dosaxe"){ S.dos.axe=Number(t.getAttribute("data-axe")); S.dos.tab="quest"; render(); var qn=document.querySelector(".dtabs"); if(qn) window.scrollTo(0, Math.max(0, qn.getBoundingClientRect().top+window.scrollY-8)); }
+  else if(a==="dossuivi"||a==="doscorr"){ var es=byId(S.dos.id); if(!canEdit(es)) return; if(getDraft(es.id)){ toast("Un brouillon est déjà en cours pour cette entreprise."); return; }
+    S.diag=newDraft3(es, a==="dossuivi"?"suivi":"corr"); saveDraft(); S.dos.tab=a==="dossuivi"?"quest":"ident"; S.dos.axe=0;
+    toast(a==="dossuivi"?"Diagnostic de suivi ouvert : les réponses précédentes sont reprises, mettez à jour celles qui ont changé.":"Correction ouverte : modifiez, puis enregistrez depuis l'onglet Résultats."); render(); window.scrollTo(0,0); }
+  else if(a==="deldraft"){ S.confirmDraft=S.dos.id; render(); }
+  else if(a==="deldraftno"){ S.confirmDraft=null; render(); }
+  else if(a==="deldraftok"){ var ed=byId(S.dos.id); dropDraft(ed.id); S.diag=null; S.confirmDraft=null; toast("Brouillon supprimé."); if(ed.grille===3&&ed.pct){ S.dos.tab="res"; render(); } else go("fiche", ed.id); }
+  else if(a==="dossynth"){ var ey=byId(S.dos.id), dy=dosD(ey), sy=autoSynth3(ey,dy); if(dy.saved){ ey.synthese=sy; saveEnt(ey); } else { S.diag.synthese=sy; saveDraft(); } render(); }
+  else if(a==="dosprint"){ var ep=byId(S.dos.id); printHTML(rapDiagHTML(ep, dosD(ep), false)); }
+  else if(a==="dospdf"||a==="dosword"){ var ex=byId(S.dos.id), dx=dosD(ex), ox={title:"Rapport de diagnostic · "+ex.nom, file:dosFichier(ex,dx), org:null, pied:CFG.nomStructure+" · Diagnostic de "+ex.nom}, hx=rapDiagHTML(ex,dx,true);
+    if(a==="dospdf") YKE.pdf(hx,ox); else YKE.word(hx,ox); toast(a==="dospdf"?"Rapport PDF téléchargé.":"Rapport Word téléchargé."); }
+  else if(a==="dosppt"){ var ez=byId(S.dos.id); dosPPT(ez, dosD(ez)); toast("Présentation PowerPoint téléchargée."); }
+  else if(a==="resetdiag"){ var rid=S.diag.id, er=byId(rid); dropDraft(rid); S.diag=canEdit(er)?newDraft3(er):null; S.dos={id:rid, tab:"ident", axe:0}; S.confirmDraft=null; go("diag"); }
   else if(a==="step"){ S.diag.step=Number(t.getAttribute("data-s")); saveDraft(); render(); window.scrollTo(0,0); }
   else if(a==="wo"){ var k=t.getAttribute("data-k"); S.open[k]=!S.open[k]; render(); }
   else if(a==="useprop"){ S.diag.notes[S.diag.step]=Number(t.getAttribute("data-n")); saveDraft(); render(); }
@@ -1276,6 +1287,10 @@ document.addEventListener("change", function(ev){
     rd.onload=function(){ try{ var res=YKX.lire(new Uint8Array(rd.result)); if(res.erreur){ toast(res.erreur); return; } var R=preparerImport(res); R.fichier=f.name; S.imp=R; render(); }catch(err){ console.error(err); toast("Lecture du fichier impossible : "+err.message); } };
     rd.readAsArrayBuffer(f); t.value=""; return; }
   if(t.hasAttribute("data-conf")){ S.imp.conflits[Number(t.getAttribute("data-conf"))].choix=t.value; return; }
+  if(d && t.hasAttribute("data-dtype")){ var T3=TYPES3[t.value]; if(T3.formes.indexOf(d.forme)<0) d.forme=T3.formes[0]; saveDraft(); render(); return; }
+  if(d && t.hasAttribute("data-dforme")){ d.forme=t.value; saveDraft(); render(); return; }
+  if(d && t.hasAttribute("data-ddate")){ d.date=t.value||TODAY; saveDraft(); render(); return; }
+  if(t.hasAttribute("data-dsynth")){ var es2=S.dos&&byId(S.dos.id); if(es2 && !(d && d.id===es2.id)){ es2.synthese=t.value; saveEnt(es2); toast("Synthèse enregistrée."); } return; }
   if(d && t.name && t.name.indexOf("cr_")===0){ d.crit[t.name.slice(3)]=t.value==="NA"?"NA":Number(t.value); saveDraft(); render(); return; }
   if(d && t.name && t.name.indexOf("note")===0){ d.notes[d.step]=Number(t.value); saveDraft(); render(); return; }
   if(d && t.hasAttribute("data-ck")){ d.checks[d.step]=d.checks[d.step]||{}; d.checks[d.step][t.getAttribute("data-ck")]=t.checked; saveDraft(); render(); return; }
@@ -1339,6 +1354,11 @@ document.addEventListener("input", function(ev){
   if(S.diag && t.hasAttribute("data-qt")){ var tk=t.getAttribute("data-qt"); S.diag.rep[tk]=S.diag.rep[tk]||{}; S.diag.rep[tk].v=t.value; saveDraft(); return; }
   if(S.diag && t.hasAttribute("data-qp")){ var pk=t.getAttribute("data-qp"); S.diag.rep[pk]=S.diag.rep[pk]||{}; S.diag.rep[pk].p=t.value; saveDraft(); return; }
   if(S.diag && t.id==="overj"){ S.diag.overj=t.value; saveDraft(); return; }
+  if(S.diag && t.hasAttribute("data-drenc")){ S.diag.rencontres=t.value; saveDraft(); return; }
+  if(S.diag && t.hasAttribute("data-dsynth")){ S.diag.synthese=t.value; saveDraft(); return; }
+  if(S.diag && t.hasAttribute("data-et")){ var ek=t.getAttribute("data-et").split("."), et=S.diag.etats||(S.diag.etats=etatsVide()), raw=String(t.value).replace(/[\s\u00a0\u202f]/g,"").replace(",",".");
+    et[ek[0]][ek[1]]=(raw===""||isNaN(Number(raw)))?"":Number(raw); var rb=document.getElementById("ratios3"); if(rb) rb.innerHTML=ratiosHTML3(et); saveDraft(); return; }
+  if(S.diag && t.hasAttribute("data-eta")){ (S.diag.etats||(S.diag.etats=etatsVide())).annee=t.value; saveDraft(); return; }
   if(S.diag && (t.id==="fin_caMois"||t.id==="fin_charges")){ S.diag.fin[t.id.slice(4)]=t.value===""?null:Number(t.value); var bb=document.getElementById("fin_benef"); if(bb) bb.textContent=money(benef(S.diag.fin)); saveDraft(); return; }
   if(t.id==="vobs"){ S.vis.obs=t.value; return; }
   if(t.id==="vca"){ S.vis.ca=t.value?Number(t.value):null; return; }
@@ -1354,6 +1374,405 @@ window.addEventListener("beforeprint", function(){ if(!document.body.classList.c
 window.YK_APP = { get ME(){ return ME; }, get ENT(){ return ENT; }, get ENT_ALL(){ return ENT_ALL; }, saveEnt:saveEnt, nouvelleEnt:nouvelleEnt, get MEMBRES(){ return MEMBRES; },
   get TACHES(){ return TACHES; }, OWNER:OWNER, CFG:CFG, membreNom:membreNom, S_view:function(){ return S.view; }, conseillers:conseillers, isMgr:isMgr, terminerTache:terminerTache, enRetard:enRetard, printHTML:printHTML,
   render:render, refresh:refresh, go:go, journal:journal, court:court, byId:byId, toast:toast };
+
+/* ================= Diagnostic · grille 3, structure Précision DIAG (v1.16) =================
+   Étape 0 : fiches A et B ; étapes 1 à 6 : les six axes (46 questions notées de 0 à 3 ou NA, chaque niveau décrit) ; étape 7 : synthèse. */
+function bareme3HTML(){ return '<div class="tablewrap"><table><thead><tr><th>Note</th><th>Niveau</th><th>Interprétation</th></tr></thead><tbody>'+BAREME3.map(function(b,i){ return '<tr><td class="num"><b>'+i+'</b></td><td>'+b[0]+'</td><td>'+b[1]+'</td></tr>'; }).join("")+
+  '<tr><td><b>NA</b></td><td>Sans objet</td><td>Question sans objet pour cette entité (par exemple les organes d\'une entreprise individuelle sans associé) ; elle est retirée du calcul</td></tr></tbody></table></div>'+
+  '<p class="small muted">Chaque question décrit ses quatre niveaux : choisissez celui qui correspond le mieux à ce que vous avez vu. Les questions portent un poids de 1 à 3 selon leur importance ; le score d\'un axe tient compte de ce poids.</p>'; }
+function radar3(n, n2){
+  var N=AXES3.length, W=460, H=300, cx=230, cy=150, R=100, rings="", axes="", labels="", pts=[], pts2=[], has=function(v){ return v!==null && v!==undefined; };
+  var P=function(j,r){ var a=-Math.PI/2+j*2*Math.PI/N; return [cx+r*Math.cos(a), cy+r*Math.sin(a), a]; };
+  for(var r=1;r<=4;r++){ var ring=[]; for(var i=0;i<N;i++){ var p=P(i,R*r/4); ring.push(p[0].toFixed(1)+","+p[1].toFixed(1)); } rings+='<polygon points="'+ring.join(" ")+'" fill="none" stroke="var(--line)" stroke-width="1"/>'; }
+  for(var j=0;j<N;j++){ var e=P(j,R), a=e[2], lx=cx+(R+16)*Math.cos(a), ly=cy+(R+16)*Math.sin(a), anc=Math.abs(Math.cos(a))<0.2?"middle":(Math.cos(a)>0?"start":"end");
+    axes+='<line x1="'+cx+'" y1="'+cy+'" x2="'+e[0].toFixed(1)+'" y2="'+e[1].toFixed(1)+'" stroke="var(--line)"/>';
+    labels+='<text x="'+lx.toFixed(1)+'" y="'+(ly+4).toFixed(1)+'" text-anchor="'+anc+'">'+AXES3[j].court+(n&&has(n[j])?" ("+Math.round(n[j])+" %)":"")+'</text>';
+    if(n&&has(n[j])){ var q=P(j,R*n[j]/100); pts.push(q[0].toFixed(1)+","+q[1].toFixed(1)); }
+    if(n2&&has(n2[j])){ var q2=P(j,R*n2[j]/100); pts2.push(q2[0].toFixed(1)+","+q2[1].toFixed(1)); } }
+  var poly2=(n2&&pts2.length===N)?'<polygon points="'+pts2.join(" ")+'" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/>':"";
+  var poly=(n&&pts.length===N)?'<polygon points="'+pts.join(" ")+'" fill="var(--accent)" fill-opacity="0.22" stroke="var(--accent)" stroke-width="2"/>':"";
+  return '<svg class="radar" viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:420px" role="img" aria-label="Profil de maturité sur 6 axes">'+rings+axes+poly2+poly+labels+'</svg>';
+}
+function consoTable3(crit, forme){
+  var h='<div class="tablewrap"><table><thead><tr><th>Axe</th><th class="num">Points pondérés</th><th class="num">Maximum</th><th class="num">Score</th></tr></thead><tbody>';
+  AXES3.forEach(function(A,i){ var s=axeScore3(crit,i,forme); h+='<tr><td>'+(i+1)+'. '+A.nom+(s.complet?'':' <span class="small muted">('+s.faits+'/'+s.total+' notées)</span>')+'</td><td class="num">'+s.pts+'</td><td class="num">'+s.max+'</td><td class="num"><b>'+pc(s.pct)+'</b></td></tr>'; });
+  return h+'<tr><td><b>Score global</b></td><td></td><td></td><td class="num"><b>'+pc(scoreGlobal(pctAxes3(crit,forme)))+'</b></td></tr></tbody></table></div><p class="small muted">Score d\'un axe = somme (poids × note) / somme (poids × 3), hors questions sans objet. Score global = moyenne des six axes : chaque axe pèse autant.</p>';
+}
+function etatsVide(){ return {annee:String(Number(TODAY.slice(0,4))-1), n:{}, n1:{}}; }
+function etatVal(v){ return (v===""||v==null)?"":Number(v).toLocaleString("fr-FR").replace(/ | /g," "); }
+function ratiosHTML3(et){
+  var y=Number(et.annee)||Number(TODAY.slice(0,4))-1, R=ratios3(et.n,et.n1), Rp=ratios3(et.n1,null), lab={good:"Bon",warn:"À surveiller",crit:"Critique"};
+  if(!R.concat(Rp).some(function(r){ return r.v!=null; })) return '<p class="small muted">Les ratios s\'affichent dès que les montants utiles sont saisis.</p>';
+  return '<div class="tablewrap"><table><thead><tr><th>Ratio</th><th class="num">'+(y-1)+'</th><th class="num">'+y+'</th><th>Appréciation</th><th class="hide-sm">Calcul et repère</th></tr></thead><tbody>'+
+    R.map(function(r,i){ return '<tr><td><b>'+r.label+'</b></td><td class="num">'+fmtR3(Rp[i].v,r.fmt)+'</td><td class="num"><b>'+fmtR3(r.v,r.fmt)+'</b></td><td>'+(r.lvl&&lab[r.lvl]?'<span class="'+(r.lvl==="good"?"ok":r.lvl==="crit"?"ko":"")+'">'+lab[r.lvl]+'</span>':'')+'</td><td class="small muted hide-sm">'+r.help+'</td></tr>'; }).join("")+'</tbody></table></div>';
+}
+function etatsHTML(d){
+  var et=d.etats||(d.etats=etatsVide()), y=Number(et.annee)||Number(TODAY.slice(0,4))-1;
+  return '<section class="card"><h3>États financiers et ratios (facultatif)</h3><p class="small muted">À remplir si l\'entité dispose d\'états financiers ou de comptes fiables : bilan et compte de résultat des deux derniers exercices, en FCFA. Les ratios servent à la synthèse et à la fiche imprimée ; ils ne modifient pas le score.</p>'+
+    '<label class="f" style="max-width:220px">Dernier exercice clos<input type="number" min="2000" max="2100" data-eta="annee" value="'+esc(et.annee)+'"></label>'+
+    '<div class="tablewrap"><table><thead><tr><th>Rubrique</th><th class="num">'+(y-1)+'</th><th class="num">'+y+'</th></tr></thead><tbody>'+
+    ETATS3.map(function(r){ return '<tr><td>'+r[1]+'</td><td><input type="text" inputmode="decimal" class="num" data-et="n1.'+r[0]+'" value="'+etatVal(et.n1[r[0]])+'" aria-label="'+r[1]+' '+(y-1)+'"></td><td><input type="text" inputmode="decimal" class="num" data-et="n.'+r[0]+'" value="'+etatVal(et.n[r[0]])+'" aria-label="'+r[1]+' '+y+'"></td></tr>'; }).join("")+
+    '</tbody></table></div><h3 style="margin-top:12px">Ratios clés</h3><div id="ratios3">'+ratiosHTML3(et)+'</div></section>';
+}
+function eligHTML3(x){
+  return '<p class="small muted">Lecture indicative : ces prérequis sont tirés des réponses au diagnostic. Ils ne remplacent pas les critères officiels, à vérifier auprès de chaque guichet.</p>'+
+    eligibilite3(x).map(function(r){ return '<div style="border-bottom:1px solid var(--line);padding:8px 0"><div class="row between"><b>'+r.g.nom+'</b><span class="'+(r.st.k==="ok"?"ok":r.st.k==="ko"?"ko":"")+'"><b>'+r.st.t+'</b> · '+r.ok+'/'+r.n+'</span></div><p class="small muted">'+r.g.desc+'</p>'+(r.miss.length?'<p class="small">À lever : '+esc(r.miss.join(" ; "))+'</p>':'')+'</div>'; }).join("");
+}
+function diagPrintHTML3(e){
+  var sg=scoreGlobal(e.pct), mt=maturite(sg), forme=e.forme, d0=(e.diags||[]).filter(function(x){return x.grille===3;}).slice(-1)[0]||{};
+  var h='<div class="report"><p class="muted">'+esc(CFG.nomStructure)+' · Programme Yokkute PME · Centre d\'Assistance au Développement des Entreprises (CADE)</p><h1>Fiche de diagnostic de l\'entreprise</h1>'+
+    '<h2>A. Identification de l\'entité</h2><table><tbody>'+
+    [["Nom de l'entreprise ou du groupement",e.nom],["Promoteur ou responsable",e.prom],["Localisation · commune",e.commune],["Département",e.dept],["Secteur d'activité",e.activite||e.secteur],["Année de création",e.anneeCreation],["Statut juridique",forme],["NINEA · RCCM",(e.ninea||"—")+" · "+(e.rccm||"—")],
+     ["Effectif (femmes · hommes)",(e.effF==null?"—":e.effF)+" · "+(e.effH==null?"—":e.effH)],["Chiffre d'affaires annuel estimé",e.caAnnuel!=null?money(e.caAnnuel):"—"],["Diagnostic réalisé par",membreNom(d0.auteur||e.conseiller)],["Date du diagnostic",fd(e.diagDate)]]
+    .map(function(r){ return '<tr><td><b>'+r[0]+'</b></td><td>'+esc(r[1]||"—")+'</td></tr>'; }).join("")+'</tbody></table>'+
+    '<h2>B. Informations générales sur l\'activité</h2><table><tbody>'+INFOS_B.map(function(x){ return '<tr><td><b>'+x[1]+'</b></td><td>'+esc((e.infos||{})[x[0]]||"—")+'</td></tr>'; }).join("")+'</tbody></table>';
+  h+='<h2>Synthèse et profil de maturité</h2>'+radar3(e.pct)+consoTable3(e.crit,forme)+'<p><b>Score global : '+pc(sg)+'</b> · '+mt.nom+' : '+mt.txt+'</p>'+
+    '<p>Segment : <b>'+segOf(e)+' · '+SEGLAB[segOf(e)]+'</b> (durée indicative : '+SEGDUREE[segOf(e)].toLowerCase()+'). '+segReasonV3(e.pct)+(e.override?' Segment retenu par le conseiller, motif : '+esc(e.overj)+'.':'')+'</p>';
+  AXES3.forEach(function(A,i){ var s=axeScore3(e.crit,i,forme);
+    h+='<h2>Axe '+(i+1)+' · '+A.nom+' · '+pc(s.pct)+'</h2><table><thead><tr><th>Question</th><th>Note / 3</th><th>Situation observée</th><th>Preuve ou observation</th></tr></thead><tbody>'+
+      axe3Qs(i,forme).map(function(q){ var v=v3(e.crit,q.id); return '<tr><td><b>'+q.id+' · '+esc(q.s)+'</b> <span class="small">(poids '+q.w+')</span></td><td>'+(v===null?"—":v)+'</td><td>'+(v===null?"Non noté":v==="NA"?"Sans objet":esc(q.lv[v]))+'</td><td>'+esc((e.preuve||{})[q.id]||"")+'</td></tr>'; }).join("")+'</tbody></table>'+((e.obs||{})[i]?'<p class="small">Observations : '+esc(e.obs[i])+'</p>':''); });
+  var et=e.etats; if(et && ratios3(et.n,et.n1).concat(ratios3(et.n1,null)).some(function(r){ return r.v!=null; })) h+='<h2>Indicateurs financiers</h2>'+ratiosHTML3(et);
+  h+='<h2>Matrice des besoins prioritaires</h2>'+matBesoinsHTML(besoinsMatrice(e, segOf(e)));
+  h+='<h2>Préparation aux financements</h2>'+eligHTML3(e);
+  if(e.pdi && e.pdi.length) h+='<h2>Passage du diagnostic au PDI</h2>'+matPassageHTML(passageMatrice(e));
+  return h+'<p class="small muted" style="margin-top:24px">Signature du conseiller : ……………………………… &nbsp;&nbsp; Signature du promoteur : ………………………………</p></div>';
+}
+function profil3HTML(e){
+  var gsc=scoreGlobal(e.pct), mt=maturite(gsc);
+  return '<div class="grid g2"><section class="card"><div class="row between"><h2>Profil de maturité</h2><span class="small muted">Diagnostic du '+fd(e.diagDate)+'</span></div>'+radar3(e.pct)+
+    '<p class="small">Score global <b class="num">'+pc(gsc)+'</b>'+(mt?' · <b>'+mt.nom+'</b> : '+mt.txt:'')+' '+segReasonV3(e.pct)+(e.override?' Segment retenu par le conseiller : '+e.override+(e.overj?' ('+esc(e.overj)+')':'')+'.':'')+'</p>'+
+    '<div class="row"><button class="btn sm" data-act="newdiag" data-id="'+esc(e.id)+'">Ouvrir le dossier de diagnostic</button><button class="btn sm ghost" data-act="printdiag" data-id="'+esc(e.id)+'">Imprimer la fiche de diagnostic</button></div></section>';
+}
+function evol3HTML(e){
+  var v3l=(e.diags||[]).filter(function(d){ return d.grille===3 && d.pct; }); if(v3l.length<2) return "";
+  var p0=v3l[0].pct, p1=v3l[v3l.length-1].pct, g0=scoreGlobal(p0), g1=scoreGlobal(p1), gd=Math.round((g1-g0)*10)/10;
+  return '<h3>Évolution entre le premier et le dernier diagnostic (grille Précision)</h3><p class="small muted">Trait pointillé : diagnostic du '+fd(v3l[0].date)+' · surface pleine : diagnostic du '+fd(v3l[v3l.length-1].date)+'.</p>'+radar3(p1,p0)+
+    '<div class="tablewrap"><table><thead><tr><th>Axe</th><th class="num">Initial</th><th class="num">Dernier</th><th class="num">Écart</th></tr></thead><tbody>'+
+    AXES3.map(function(A,i){ var dd=(p1[i]!=null&&p0[i]!=null)?Math.round((p1[i]-p0[i])*10)/10:null; return '<tr><td>'+A.nom+'</td><td class="num">'+pc(p0[i])+'</td><td class="num">'+pc(p1[i])+'</td><td class="num '+(dd===null?"":dd>=0?"ok":"ko")+'">'+(dd===null?"—":(dd>=0?"+":"")+pc(dd))+'</td></tr>'; }).join("")+
+    '<tr><td><b>Score global</b></td><td class="num"><b>'+pc(g0)+'</b></td><td class="num"><b>'+pc(g1)+'</b></td><td class="num"><b>'+(gd>=0?"+":"")+pc(gd)+'</b></td></tr></tbody></table></div>';
+}
+
+
+/* ================= Dossier de diagnostic (v1.17) : même structure que Précision DIAG =================
+   En-tête (score, avancement, statut) puis six onglets : Identification, Questionnaire (axes en colonne),
+   Données financières, Résultats, PDI et plan d'actions, Rapport (impression, PDF, Word, PowerPoint).
+   Le dossier travaille sur le brouillon (S.diag) s'il existe, sinon il affiche le dernier diagnostic enregistré, en lecture. */
+var DTABS = [["ident","Identification"],["quest","Questionnaire"],["fin","Données financières"],["res","Résultats"],["pdi","PDI et plan d'actions"],["rapport","Rapport"]];
+var TYPES3 = {
+  PME:{label:"PME / Entreprise", desc:"Activité informelle, entreprise individuelle, SUARL, SARL, SA", formes:["Entreprise individuelle","Informelle","SUARL","SARL","SA"]},
+  GIE:{label:"GIE", desc:"Groupement d'intérêt économique (OHADA)", formes:["GIE"]},
+  COOP:{label:"Coopérative ou association", desc:"Société coopérative (SCOOPS, COOP-CA) ou association", formes:["SCOOPS / Coopérative","Association"]}};
+
+function dosSaved(e){
+  return {id:e.id, grille:3, saved:true, crit:e.crit||{}, preuve:e.preuve||{}, infos:e.infos||{},
+    ident:{annee:e.anneeCreation||"", effF:e.effF==null?"":e.effF, effH:e.effH==null?"":e.effH, caAn:e.caAnnuel==null?"":e.caAnnuel},
+    volets:e.volets||VOLETS.map(function(){ return "Non engagé"; }), freins:e.freins||[0,0,0,0,0], att:e.att||{}, obs:e.obs||{},
+    override:e.override||null, overj:e.overj||"", fin:e.fin||{}, etats:e.etats||etatsVide(), forme:e.forme, date:e.diagDate,
+    rencontres:e.rencontres||"", synthese:e.synthese||"", projet:!!e.projet};
+}
+function dosD(e){ return (S.diag && S.diag.id===e.id && S.diag.grille===3) ? S.diag : dosSaved(e); }
+function newDraft3(e, mode){
+  var d={id:e.id, grille:3, step:0, date:TODAY, forme:e.forme||"", rencontres:"", synthese:"",
+    etats:JSON.parse(JSON.stringify(e.etats||etatsVide())), crit:{}, preuve:{}, infos:Object.assign({},e.infos||{}),
+    ident:{annee:e.anneeCreation||"", effF:e.effF==null?"":e.effF, effH:e.effH==null?"":e.effH, caAn:e.caAnnuel==null?"":e.caAnnuel},
+    notes:[0,0,0,0,0,0,0,0], checks:{}, volets:e.volets?e.volets.slice():VOLETS.map(function(){ return "Non engagé"; }),
+    freins:(e.freins||[0,0,0,0,0]).slice(), att:Object.assign({},e.att||{}), obs:{}, projet:!!e.projet, override:null, overj:"",
+    fin:Object.assign({source:"Déclaration orale"},e.fin||{}), rep:{}};
+  if(mode==="suivi" && e.grille===3){ d.crit=JSON.parse(JSON.stringify(e.crit||{})); d.suivi=true; }
+  if(mode==="corr" && e.grille===3){ var s=dosSaved(e); d.crit=JSON.parse(JSON.stringify(s.crit)); d.preuve=Object.assign({},s.preuve); d.obs=Object.assign({},s.obs);
+    d.override=s.override; d.overj=s.overj; d.rencontres=s.rencontres; d.synthese=s.synthese; d.date=s.date||TODAY; d.corr=true; }
+  return d;
+}
+function openDossier(id, tab){
+  var e=byId(id); if(!e){ toast("Entreprise introuvable."); return; }
+  var dr=getDraft(id);
+  if(dr && dr.grille!==3){ S.dos=null; S.diag=dr; S.id=id; toast("Brouillon repris là où vous l'aviez laissé. Il utilise une ancienne grille ; « Recommencer à zéro » ouvre le dossier de diagnostic Précision."); go("diag"); return; }
+  S.diag=dr||null;
+  if(!S.diag && !(e.grille===3 && e.pct)){ if(!canEdit(e)){ toast("Cette entreprise ne vous est pas attribuée."); return; } S.diag=newDraft3(e); }
+  else if(dr) toast("Brouillon repris là où vous l'aviez laissé.");
+  S.dos={id:id, tab:tab||(S.diag?"ident":"res"), axe:0}; S.confirmDraft=null; S.id=id; go("diag");
+}
+function glob3(P){ var v=P.filter(function(x){ return x!=null; }); if(!v.length) return null; var s=0; v.forEach(function(x){ s+=x; }); return Math.round(s/v.length*10)/10; }
+function lvlK(p){ return p==null?"":p<=25?"k0":p<=50?"k1":p<=75?"k2":"k3"; }
+function matPill(G){ var m=maturite(G); return m?'<span class="pill3 '+lvlK(G)+'">'+m.nom+'</span>':''; }
+function forces3(d, forme){
+  var L=q3List(forme).map(function(q){ return {q:q, v:v3(d.crit,q.id)}; }).filter(function(x){ return x.v!==null && x.v!=="NA"; });
+  return {forces:L.filter(function(x){ return Number(x.v)===3; }).sort(function(a,b){ return b.q.w-a.q.w; }),
+    faibles:L.filter(function(x){ return Number(x.v)<=1; }).sort(function(a,b){ return b.q.w*(3-b.v)-a.q.w*(3-a.v); })};
+}
+/* Objet « entreprise » équivalent pour les calculs (segment, besoins, PDI proposé, financements) */
+function dosX(e, d){
+  var forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), x={id:e.id, grille:3, crit:d.crit, preuve:d.preuve, forme:forme, secteur:e.secteur, activite:e.activite, pct:P,
+    volets:d.volets, freins:d.freins, att:d.att, projet:d.projet, fin:d.fin, notes:[0,0,0,0,0,0,0,0]};
+  if(d.saved){ x.pdi=e.pdi||[]; x.pct8=e.pct8; x.notes=e.notes; }
+  else if(scoreGlobal(P)!==null){ x.pct8=pct8From3(d.crit,forme); x.notes=x.pct8.map(noteEquiv); }
+  return x;
+}
+function dosSeg(e, d, P){ if(d.saved) return segOf(e); var sg=scoreGlobal(P); return sg===null?null:(d.override||segmentV3(P)); }
+function dosPdi(e, d){
+  if(d.saved) return e.pdi||[];
+  var x=dosX(e,d), sg=dosSeg(e,d,x.pct); return (sg && x.pct8) ? genPDI(x, sg) : [];
+}
+function autoSynth3(e, d){
+  var forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), G=glob3(P), mt=maturite(G), sg=dosSeg(e,d,P);
+  if(G===null) return "Le questionnaire n'est pas encore rempli.";
+  var R=AXES3.map(function(A,i){ return {n:A.nom.toLowerCase(), p:P[i]}; }).filter(function(a){ return a.p!=null; }).sort(function(a,b){ return b.p-a.p; });
+  var f=function(a){ return a.n+" ("+Math.round(a.p)+"/100)"; };
+  var t=(e.nom||"L'entité")+" ("+TYPES3[type3(forme)].label+(e.activite?", "+e.activite.toLowerCase():"")+(e.commune?", "+e.commune:"")+") obtient un score global de "+Math.round(G)+"/100 : "+(mt?mt.nom.toLowerCase():"")+".\n\n";
+  t+="Les points les plus solides concernent "+R.slice(0,2).map(f).join(" et ")+". Les fragilités principales portent sur "+R.slice(-2).reverse().map(f).join(" et ")+".";
+  var fb=forces3(d,forme).faibles.slice(0,3).map(function(x){ return x.q.s.toLowerCase(); }); if(fb.length) t+=" Les points à traiter en priorité sont : "+fb.join(", ")+".";
+  if(sg) t+="\n\nL'entreprise est orientée vers le segment "+sg+" ("+SEGLAB[sg]+", durée indicative : "+SEGDUREE[sg].toLowerCase()+").";
+  var pd=dosPdi(e,d); if(pd.length) t+=" Le PDI "+(d.saved?"retient ":"proposé retient ")+pd.length+" action"+(pd.length>1?"s":"")+".";
+  var ok=eligibilite3(dosX(e,d)).filter(function(r){ return r.st.k==="ok"; }).map(function(r){ return r.g.nom; });
+  t+=ok.length?" En l'état, les prérequis observés sont réunis pour : "+ok.join(" ; ")+".":" En l'état, aucun guichet de financement ne voit tous ses prérequis réunis : la mise en œuvre des actions prioritaires est la première étape.";
+  return t;
+}
+
+/* ---------- Vue du dossier ---------- */
+function vDossier(){
+  var e=byId(S.dos.id); if(!e) return '<button class="linkbtn" data-act="go" data-v="diag">‹ Retour</button><p>Entreprise introuvable.</p>';
+  var d=dosD(e), draft=!d.saved, ce=canEdit(e), forme=d.forme||e.forme, qs=q3List(forme);
+  var done=qs.filter(function(q){ return v3(d.crit,q.id)!==null; }).length, P=pctAxes3(d.crit,forme), G=glob3(P), sg=dosSeg(e,d,P), tab=S.dos.tab;
+  var statut=draft?(d.corr?"Correction en cours":d.suivi?"Diagnostic de suivi en cours":"En cours"):(e.pdiValide?"Terminé · PDI validé":"Terminé");
+  var h='<button class="linkbtn" data-act="fiche" data-id="'+esc(e.id)+'">‹ Fiche de l\'entreprise</button>';
+  h+='<div class="dhead"><div><p class="eyebrow">'+TYPES3[type3(forme)].label+(forme&&TYPES3[type3(forme)].label!==forme?' · '+esc(forme):'')+' · '+esc(e.id)+'</p><h1>'+esc(e.nom)+'</h1>'+
+    '<div class="dmeta"><span>Diagnostic du '+fd(d.date||TODAY)+'</span><span>Avancement '+(qs.length?Math.round(done/qs.length*100):0)+' % ('+done+'/'+qs.length+')</span>'+
+    '<span>Score <b>'+(G===null?"—":Math.round(G))+'</b>/100 '+matPill(G)+'</span>'+(sg?'<span>'+segChip(sg)+'</span>':'')+'</div></div>'+
+    '<div class="dact"><span class="pill3 st'+(draft?' cours':'')+'">'+statut+'</span>'+
+    (!draft&&ce?'<button class="btn" data-act="dossuivi" title="Nouveau passage : les réponses du diagnostic actuel sont reprises pour être mises à jour">Diagnostic de suivi</button><button class="btn" data-act="doscorr">Modifier</button>':'')+
+    '<button class="btn" data-act="dostab" data-tab="rapport">Exporter</button>'+
+    (draft&&ce?'<button class="btn danger" data-act="deldraft">Supprimer le brouillon</button>':'')+'</div></div>';
+  if(S.confirmDraft===e.id) h+='<div class="confirm"><p>Le brouillon sera supprimé de cet appareil. '+(e.grille===3&&e.pct?'Le diagnostic enregistré du '+fd(e.diagDate)+' reste intact.':'Les réponses saisies seront perdues.')+'</p><div class="row"><button class="btn danger" data-act="deldraftok">Supprimer le brouillon</button><button class="btn ghost" data-act="deldraftno">Annuler</button></div></div>';
+  h+='<nav class="dtabs" role="tablist" aria-label="Rubriques du dossier">'+DTABS.map(function(T){ return '<button role="tab" aria-selected="'+(T[0]===tab)+'" class="'+(T[0]===tab?'on':'')+'" data-act="dostab" data-tab="'+T[0]+'">'+T[1]+'</button>'; }).join("")+'</nav>';
+  var ro=!draft||!ce;
+  if(ro && (tab==="ident"||tab==="quest"||tab==="fin")) h+='<p class="ro-banner">'+(!ce?'Lecture seule : cette entreprise ne vous est pas attribuée.':'Diagnostic enregistré le '+fd(e.diagDate)+', affiché en lecture. Pour le mettre à jour : « Diagnostic de suivi » (nouveau passage, réponses reprises) ou « Modifier » (correction de ce diagnostic).')+'</p>';
+  var body={ident:dtIdent, quest:dtQuest, fin:dtFin, res:dtRes, pdi:dtPdi, rapport:dtRapport}[tab]||dtIdent;
+  return h+body(e,d,forme,ro);
+}
+function dnav(prev, next){ return '<div class="qnav">'+(prev?'<button class="btn" data-act="dostab" data-tab="'+prev[0]+'">← '+prev[1]+'</button>':'<span></span>')+(next?'<button class="btn primary" data-act="dostab" data-tab="'+next[0]+'">'+next[1]+' →</button>':'')+'</div>'; }
+function roWrap(ro, html){ return ro?'<fieldset class="rofs" disabled>'+html+'</fieldset>':html; }
+
+function dtIdent(e, d, forme, ro){
+  var I=d.ident, ty=type3(forme), T=TYPES3[ty];
+  var h='<section class="card"><h3>Type d\'entité</h3><p class="small muted">Le questionnaire s\'adapte au type : questions sur les membres et les organes pour les GIE, coopératives et associations.</p><div class="types">'+
+    Object.keys(TYPES3).map(function(k){ return '<label class="typecard"><input type="radio" name="dtype" value="'+k+'" data-dtype="1"'+(k===ty?" checked":"")+'><b>'+TYPES3[k].label+'</b><span>'+TYPES3[k].desc+'</span></label>'; }).join("")+'</div>'+
+    (T.formes.length>1?'<label class="f" style="max-width:320px;margin-top:10px">Forme juridique<select data-dforme="1">'+T.formes.map(function(f){ return '<option'+(f===forme?" selected":"")+'>'+f+'</option>'; }).join("")+'</select></label>':'')+
+    (forme!==e.forme&&!d.saved?'<p class="small muted">La forme juridique de la fiche ('+esc(e.forme||"non renseignée")+') sera mise à jour à l\'enregistrement du diagnostic.</p>':'')+'</section>';
+  h+='<section class="card"><div class="row between"><h3>Identification</h3>'+(canEdit(e)?'<button class="btn sm" data-act="editent" data-id="'+esc(e.id)+'">Modifier la fiche</button>':'')+'</div><p class="small muted">Informations reprises de la fiche de l\'entreprise, en page de garde et dans la présentation du rapport.</p><div class="info">'+
+    inf("Nom de l'entreprise ou du groupement",e.nom)+inf("Matricule CCIAK",e.id)+inf("Promoteur ou responsable",e.prom||"—")+inf("Téléphone",e.tel||"—")+
+    inf("Localisation · commune",(e.commune||"—")+(e.dept?" · "+e.dept:""))+inf("Secteur d'activité",(e.activite||"—")+(e.secteur?" · "+e.secteur:""))+inf("NINEA · RCCM",(e.ninea||"—")+" · "+(e.rccm||"—"))+'</div></section>';
+  h+=roWrap(ro,'<section class="card"><h3>Dirigeants et effectifs</h3><div class="grid g4">'+
+    '<label class="f">Année de création<input type="number" min="1900" max="2100" data-idf="annee" value="'+esc(I.annee)+'"></label>'+
+    '<label class="f">Effectif femmes<input type="number" min="0" data-idf="effF" value="'+esc(I.effF)+'"></label>'+
+    '<label class="f">Effectif hommes<input type="number" min="0" data-idf="effH" value="'+esc(I.effH)+'"></label>'+
+    '<label class="f">Chiffre d\'affaires annuel estimé (FCFA)<input type="number" min="0" step="10000" data-idf="caAn" value="'+esc(I.caAn)+'"></label></div></section>'+
+    '<section class="card"><h3>Déroulement du diagnostic</h3><div class="grid g2">'+
+    '<label class="f">Date du diagnostic<input type="date" data-ddate="1" value="'+esc(d.date||TODAY)+'"></label>'+
+    '<div class="f"><span>Conseiller</span><b>'+esc(membreNom(d.saved?((e.diags||[]).slice(-1)[0]||{}).auteur||e.conseiller:ME.email))+'</b></div>'+
+    '<label class="f full">Personnes rencontrées<textarea data-drenc="1" rows="2" placeholder="Noms et fonctions">'+esc(d.rencontres||"")+'</textarea></label></div></section>'+
+    '<section class="card"><h3>Informations générales sur l\'activité</h3><div class="grid g2">'+
+    INFOS_B.map(function(x){ return '<label class="f">'+x[1]+'<textarea data-inf="'+x[0]+'" rows="2">'+esc(d.infos[x[0]]||"")+'</textarea></label>'; }).join("")+'</div></section>'+voletsHTML(d));
+  return h+dnav(null,["quest","Passer au questionnaire"]);
+}
+
+function q3Card(q, d, forme){
+  var key=q.id, v=v3(d.crit,key), op=S.open["w"+key];
+  return '<div class="q3'+(v!==null?' done':'')+'" id="q-'+key+'"><div class="q3-top"><span class="q3-id">'+key+'</span><span class="q3-t">'+esc(q3Text(q,forme))+'</span><span class="q3-w" title="Poids de la question dans le score de l\'axe : '+q.w+' sur 3">poids '+"●●●".slice(0,q.w)+"○○○".slice(0,3-q.w)+'</span></div>'+
+    (q.h?'<p class="q3-h">'+esc(q.h)+'</p>':'')+
+    (q.w2?'<button class="linkbtn small" data-act="wo" data-k="w'+key+'" aria-expanded="'+(op?"true":"false")+'">'+(op?"Masquer le wolof":"Question proche en wolof")+'</button>'+(op?'<p class="wo"><b>Wolof · à valider</b> '+q.w2+'</p>':''):'')+
+    '<div class="lv3" role="radiogroup" aria-label="Niveau : '+esc(q.s)+'">'+[0,1,2,3].map(function(n){ var id="cr"+key+"_"+n; return '<label for="'+id+'" class="l'+n+'"><input type="radio" name="cr_'+key+'" id="'+id+'" value="'+n+'"'+(v!==null&&String(v)===String(n)?" checked":"")+'><b>Niveau '+n+'</b>'+esc(q.lv[n])+'</label>'; }).join("")+
+    '<label for="cr'+key+'_NA" class="lna"><input type="radio" name="cr_'+key+'" id="cr'+key+'_NA" value="NA"'+(v==="NA"?" checked":"")+'>Sans objet</label></div>'+
+    '<textarea class="q3-c" data-crp="'+key+'" rows="1" placeholder="Constats, preuves observées, commentaires…" aria-label="Constats '+key+'">'+esc(d.preuve[key]||"")+'</textarea></div>';
+}
+function dtQuest(e, d, forme, ro){
+  var ax=Math.min(AXES3.length-1, S.dos.axe||0), A=AXES3[ax], qs=axe3Qs(ax,forme), as=axeScore3(d.crit,ax,forme);
+  var h='<div class="qlayout"><nav class="axnav" aria-label="Axes du diagnostic">'+AXES3.map(function(X,i){ var s=axeScore3(d.crit,i,forme);
+      return '<button data-act="dosaxe" data-axe="'+i+'" class="'+(i===ax?'on':'')+'"'+(i===ax?' aria-current="true"':'')+'><span class="axl"><b>'+X.court+'</b><small>'+s.faits+'/'+s.total+'</small></span><span class="track"><i class="'+(s.complet?lvlK(s.pct):'')+'" style="width:'+(s.total?Math.round(s.faits/s.total*100):0)+'%"></i></span></button>'; }).join("")+'</nav><div class="qmain">';
+  h+='<div class="row between"><div><p class="eyebrow">Axe '+(ax+1)+' sur '+AXES3.length+'</p><h2>'+A.nom+'</h2></div><button class="linkbtn" data-act="wo" data-k="bareme" aria-expanded="'+(S.open.bareme?"true":"false")+'">'+(S.open.bareme?"Masquer le barème":"Voir le barème")+'</button></div>'+
+    (S.open.bareme?bareme3HTML():'')+'<p class="small muted"><b>Objectif :</b> '+A.obj+'</p>'+
+    '<p class="dnote">Pour chaque question, choisissez le niveau qui décrit le mieux la situation observée, preuves à l\'appui si possible (documents, registres, visite). « Sans objet » retire la question du calcul.</p>';
+  h+=roWrap(ro, qs.map(function(q){ return q3Card(q,d,forme); }).join("")+
+    '<div class="propose"><span>Score de l\'axe :</span><b class="num">'+(as.pct==null?"—":Math.round(as.pct)+"/100")+'</b><span class="small muted">'+as.pts+' / '+as.max+' points pondérés · '+as.faits+' question(s) notée(s) sur '+as.total+'</span></div>'+
+    '<details class="card dmore"'+((d.obs[ax]||"")?' open':'')+'><summary><b>Observations et pièces justificatives de l\'axe</b></summary>'+
+    '<label class="f">Observations sur l\'axe<textarea data-obs="'+ax+'" placeholder="Points forts, points faibles, mots du promoteur…">'+esc(d.obs[ax]||"")+'</textarea></label>'+
+    '<p class="small muted">Photos ou documents vus sur place (cahier de caisse, RCCM, facture…) : ils sont enregistrés tout de suite dans la fiche de l\'entreprise.</p>'+piecesHTML(e,"a"+ax)+'</details>');
+  h+='<div class="qnav">'+(ax>0?'<button class="btn" data-act="dosaxe" data-axe="'+(ax-1)+'">← '+AXES3[ax-1].court+'</button>':'<button class="btn" data-act="dostab" data-tab="ident">← Identification</button>')+
+    (ax<AXES3.length-1?'<button class="btn primary" data-act="dosaxe" data-axe="'+(ax+1)+'">'+AXES3[ax+1].court+' →</button>':'<button class="btn primary" data-act="dostab" data-tab="fin">Données financières →</button>')+'</div></div></div>';
+  return h;
+}
+function dtFin(e, d, forme, ro){
+  return roWrap(ro, finHTML(d)+etatsHTML(d))+dnav(["quest","Questionnaire"],["res","Résultats"]);
+}
+function dtRes(e, d, forme, ro){
+  var qs=q3List(forme), done=qs.filter(function(q){ return v3(d.crit,q.id)!==null; }).length, P=pctAxes3(d.crit,forme), G=glob3(P), mt=maturite(G), complet=scoreGlobal(P)!==null;
+  if(!done) return '<section class="card dempty"><b>Pas encore de résultats</b><span>Répondez au questionnaire pour obtenir les scores.</span><button class="btn primary" data-act="dostab" data-tab="quest">Ouvrir le questionnaire</button></section>';
+  var X=dosX(e,d), sug=complet?segmentV3(P):null, sg=dosSeg(e,d,P), st=forces3(d,forme), et=d.etats||etatsVide();
+  var R=ratios3(et.n,et.n1).filter(function(r){ return r.v!=null && r.lvl && r.lvl!=="info"; });
+  var h=complet?'':'<p class="dnote">Questionnaire rempli à '+Math.round(done/qs.length*100)+' % : les scores portent sur les réponses données. Le segment et le PDI demandent un questionnaire complet.</p>';
+  h+='<div class="grid g2 dhero"><section class="card"><h3>Score global de maturité</h3><p class="small muted">Moyenne des six axes, chaque question pondérée de 1 à 3.</p>'+
+    '<div class="dbig"><span class="num">'+(G===null?"—":Math.round(G))+'<small>/100</small></span>'+matPill(G)+'</div>'+(mt?'<p class="small">'+mt.txt+'</p>':'')+
+    '<div class="axrows">'+AXES3.map(function(A,i){ return '<div class="axrow"><span>'+A.nom+'</span><span class="num">'+(P[i]==null?"—":Math.round(P[i]))+'</span><span class="track lg"><i class="'+lvlK(P[i])+'" style="width:'+(P[i]||0)+'%"></i></span></div>'; }).join("")+'</div>'+
+    '<p class="small muted">Échelle : jusqu\'à 25 très faible · 26 à 50 faible · 51 à 75 intermédiaire · plus de 75 avancée.</p></section>'+
+    '<section class="card"><h3>Profil par axe</h3><p class="small muted">Plus la surface est grande, plus l\'entité est structurée.</p>'+radar3(P)+'</section></div>';
+  h+='<div class="grid g2"><section class="card"><h3>Points forts</h3><p class="small muted">Questions au niveau 3, par poids décroissant.</p>'+(st.forces.length?'<ul class="dlist">'+st.forces.slice(0,8).map(function(x){ return '<li><span class="dot k3"></span><span><b>'+esc(x.q.s)+'</b> : '+esc(x.q.lv[3])+'</span></li>'; }).join("")+'</ul>':'<p class="small muted">Aucune question au niveau 3 pour l\'instant.</p>')+'</section>'+
+    '<section class="card"><h3>Points faibles prioritaires</h3><p class="small muted">Questions aux niveaux 0 et 1, par importance de l\'écart.</p>'+(st.faibles.length?'<ul class="dlist">'+st.faibles.slice(0,8).map(function(x){ return '<li><span class="dot '+(Number(x.v)===0?'k0':'k1')+'"></span><span><b>'+esc(x.q.s)+'</b> : '+esc(x.q.lv[x.v])+'</span></li>'; }).join("")+'</ul>':'<p class="small muted">Aucune question aux niveaux 0 ou 1.</p>')+'</section></div>';
+  if(R.length) h+='<section class="card"><h3>Indicateurs financiers</h3><p class="small muted">Issus de l\'onglet Données financières.</p><div class="tiles">'+R.map(function(r){ return '<div class="tile '+r.lvl+'"><span class="small muted">'+r.label+'</span><b class="num">'+fmtR3(r.v,r.fmt)+'</b><span class="small">'+({good:"Bon",warn:"À surveiller",crit:"Critique"}[r.lvl]||"")+'</span></div>'; }).join("")+'</div></section>';
+  if(complet){
+    h+='<section class="card"><h3>Segment et parcours</h3>';
+    if(d.saved) h+='<p>Segment retenu : '+segChip(sg)+' <span class="small muted">· durée indicative : '+SEGDUREE[sg].toLowerCase()+'</span></p><p class="rule">'+segReasonV3(P)+(e.override?' Segment retenu par le conseiller, motif : '+esc(e.overj)+'.':'')+'</p>';
+    else h+='<p>Segment suggéré : '+segChip(sug)+' <span class="small muted">· durée indicative : '+SEGDUREE[sug].toLowerCase()+'</span></p><p class="rule">'+segReasonV3(P)+'</p>'+
+      '<p class="small muted">Le score ne doit pas être le seul critère : tenez compte de l\'ancienneté, de la nature de l\'activité, du potentiel économique, des ambitions du promoteur et de ses contraintes.</p>'+
+      roWrap(ro,'<div class="grid g2"><label class="f">Segment retenu par le conseiller (si différent)<select id="override"><option value="">Garder le segment suggéré</option>'+["A","B","C"].map(function(s){ return '<option value="'+s+'"'+(d.override===s?" selected":"")+'>'+s+' · '+SEGLAB[s]+'</option>'; }).join("")+'</select></label>'+
+      (d.override && d.override!==sug?'<label class="f">Motif du segment retenu (obligatoire)<input type="text" id="overj" value="'+esc(d.overj||"")+'"></label>':'')+'</div>');
+    h+='</section>';
+    h+='<section class="card"><h3>Matrice des besoins prioritaires</h3><p class="small muted">Questions notées 0 ou 1, des plus faibles et des plus lourdes aux autres, avec l\'action corrective de la bibliothèque.</p>'+matBesoinsHTML(besoinsMatrice(X, sg))+'</section>';
+  }
+  h+='<section class="card"><h3>Préparation aux financements</h3>'+eligHTML3(X)+'</section>';
+  h+=roWrap(ro,'<section class="card"><h3>Points d\'attention propres au contexte local</h3><div class="checks">'+Object.keys(ATT).map(function(k){ return '<label for="at_'+k+'"><input type="checkbox" id="at_'+k+'" data-att="'+k+'"'+(d.att[k]?" checked":"")+'><span>'+ATT[k]+'</span></label>'; }).join("")+'</div></section>');
+  if(!d.saved && canEdit(e)){
+    var miss=AXES3.filter(function(A,i){ return !axeScore3(d.crit,i,forme).complet; }).map(function(A){ return A.court; });
+    h+='<section class="card dsave">'+(miss.length?'<p>Pour enregistrer le diagnostic et générer le PDI, notez les questions restantes (ou marquez-les « Sans objet ») dans : <b>'+miss.join(", ")+'</b>.</p>':
+      '<p>Le questionnaire est complet. '+(d.corr?'L\'enregistrement remplace le diagnostic du '+fd(e.diagDate)+(e.pdiValide?' ; le PDI déjà validé est conservé.':' et régénère le PDI.'):'L\'enregistrement fige le diagnostic, met à jour la fiche de l\'entreprise et génère le PDI.')+'</p><button class="btn primary" data-act="savediag">'+(d.corr?'Enregistrer la correction':'Enregistrer le diagnostic et générer le PDI')+'</button>')+'</section>';
+  }
+  return h+dnav(["fin","Données financières"],["pdi","PDI et plan d'actions"]);
+}
+function dtPdi(e, d, forme, ro){
+  var h='';
+  if(!d.saved){
+    var pd=dosPdi(e,d);
+    h+='<section class="card"><h3>Actions proposées</h3>'+(pd.length?'<p class="small muted">Aperçu : le PDI sera généré avec ces actions à l\'enregistrement du diagnostic (onglet Résultats). Il restera modifiable ensuite.</p><div class="tablewrap"><table><thead><tr><th>N°</th><th>Action</th><th>Dimension</th><th>Modalité</th><th>Durée</th></tr></thead><tbody>'+
+      pd.map(function(p,i){ return '<tr><td class="num">'+(i+1)+'</td><td><b>'+esc(p.reco)+'</b><br>'+esc(p.action)+'</td><td>'+DIMS[p.dim].court+'</td><td>'+esc(p.modalite)+'</td><td>'+p.duree+' '+esc(p.unite)+'</td></tr>'; }).join("")+'</tbody></table></div>'
+      :'<p class="small muted">Les actions apparaissent quand le questionnaire est complet. Le PDI est généré à l\'enregistrement du diagnostic (onglet Résultats).</p>')+'</section>';
+    if(e.pdi && e.pdi.length) h+='<p class="dnote">PDI actuel de l\'entreprise (diagnostic du '+fd(e.diagDate)+')'+(d.corr&&e.pdiValide?' : validé, il sera conservé.':' : il sera remplacé à l\'enregistrement du nouveau diagnostic.')+'</p>'+vPDI(true);
+  } else h+=(e.pdi?vPDI(true):'<section class="card dempty"><b>Pas de PDI</b></section>');
+  var ce=canEdit(e);
+  h+='<section class="card"><h3>Synthèse du conseiller</h3><p class="small muted">Texte repris dans le rapport. Laissé vide, le rapport utilise la synthèse automatique.</p>'+
+    '<textarea data-dsynth="1" rows="8" placeholder="Rédigez votre appréciation générale…"'+(ce?'':' disabled')+'>'+esc(d.synthese||"")+'</textarea>'+
+    (ce?'<div style="margin-top:8px"><button class="btn sm" data-act="dossynth">Insérer la synthèse automatique</button></div>':'')+'</section>';
+  return h+dnav(["res","Résultats"],["rapport","Voir le rapport"]);
+}
+function dtRapport(e, d){
+  return '<div class="row between noprint" style="align-items:flex-start;margin-bottom:10px"><p class="dnote" style="flex:1;margin:0">Aperçu du rapport'+(d.saved?'':' (version provisoire : le diagnostic n\'est pas encore enregistré)')+'. Il reprend l\'identification, la synthèse, les résultats, les constats, le PDI et la préparation aux financements.</p>'+
+    '<div class="row"><button class="btn" data-act="dosprint">Imprimer</button><button class="btn" data-act="dospdf">PDF</button><button class="btn" data-act="dosword">Word</button><button class="btn primary" data-act="dosppt">PowerPoint</button></div></div>'+
+    '<section class="card rprev">'+rapDiagHTML(e,d,false)+'</section>';
+}
+
+/* ---------- Rapport (aperçu, impression, PDF, Word) ---------- */
+function radarPNG(P){
+  var W=900, H=600, c=document.createElement("canvas"); c.width=W; c.height=H; var x=c.getContext("2d"), N=AXES3.length, cx=450, cy=300, R=200;
+  x.fillStyle="#FFFFFF"; x.fillRect(0,0,W,H);
+  var pt=function(j,r){ var a=-Math.PI/2+j*2*Math.PI/N; return [cx+r*Math.cos(a), cy+r*Math.sin(a), a]; };
+  x.strokeStyle="#CBD5CA"; x.lineWidth=1.5;
+  for(var r=1;r<=4;r++){ x.beginPath(); for(var i=0;i<=N;i++){ var p=pt(i%N,R*r/4); if(i) x.lineTo(p[0],p[1]); else x.moveTo(p[0],p[1]); } x.stroke(); }
+  for(var j=0;j<N;j++){ var e=pt(j,R); x.beginPath(); x.moveTo(cx,cy); x.lineTo(e[0],e[1]); x.stroke(); }
+  if(P.every(function(v){ return v!=null; })){ x.beginPath(); P.forEach(function(v,i){ var p=pt(i,R*v/100); if(i) x.lineTo(p[0],p[1]); else x.moveTo(p[0],p[1]); }); x.closePath();
+    x.fillStyle="rgba(184,116,31,0.25)"; x.fill(); x.strokeStyle="#B8741F"; x.lineWidth=4; x.stroke(); }
+  x.fillStyle="#1D2A25"; x.font="bold 24px Arial"; x.textBaseline="middle";
+  for(var k=0;k<N;k++){ var q=pt(k,R+34), ca=Math.cos(q[2]); x.textAlign=Math.abs(ca)<0.2?"center":(ca>0?"left":"right");
+    x.fillText(AXES3[k].court+(P[k]!=null?" ("+Math.round(P[k])+")":""), q[0], q[1]); }
+  return {png:c.toDataURL("image/png"), jpg:c.toDataURL("image/jpeg",0.92)};
+}
+function rapDiagHTML(e, d, exp){
+  var forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), G=glob3(P), mt=maturite(G), sg=dosSeg(e,d,P), X=dosX(e,d), st=forces3(d,forme), pd=dosPdi(e,d), I=d.ident, qs=q3List(forme);
+  var et=d.etats||etatsVide(), y=Number(et.annee)||Number(TODAY.slice(0,4))-1, Rr=ratios3(et.n,et.n1), Rp=ratios3(et.n1,null), hasFin=Rr.concat(Rp).some(function(r){ return r.v!=null; });
+  var auteur=d.saved?(((e.diags||[]).slice(-1)[0]||{}).auteur||e.conseiller):ME.email, synth=String(d.synthese||"").trim()||autoSynth3(e,d);
+  var kv=function(rows){ return '<table><tbody>'+rows.filter(function(r){ return r[1]!==""&&r[1]!=null; }).map(function(r){ return '<tr><td><b>'+r[0]+'</b></td><td>'+esc(r[1])+'</td></tr>'; }).join("")+'</tbody></table>'; };
+  var h='<div class="report"><p class="small muted">'+esc(CFG.nomStructure)+' · Programme Yokkute PME · Centre d\'Assistance au Développement des Entreprises (CADE)</p>'+
+    '<h1>Rapport de diagnostic · '+esc(e.nom)+'</h1>'+
+    '<p>'+TYPES3[type3(forme)].label+(forme&&forme!==TYPES3[type3(forme)].label?' ('+esc(forme)+')':'')+(e.activite?' · '+esc(e.activite):'')+(e.commune?' · '+esc(e.commune):'')+'</p>'+
+    '<p><b>Score global : '+(G===null?"—":Math.round(G)+"/100")+'</b>'+(mt?' · '+mt.nom:'')+(sg?' · segment '+sg+' ('+SEGLAB[sg]+')':'')+'</p>'+
+    '<p class="small muted">Diagnostic du '+fd(d.date||TODAY)+' · conseiller : '+esc(membreNom(auteur))+(d.saved?'':' · version provisoire')+'</p>';
+  h+='<h2>1. Présentation de l\'entité</h2>'+kv([["Dénomination",e.nom],["Matricule CCIAK",e.id],["Type d'entité",TYPES3[type3(forme)].label],["Forme juridique",forme||""],["Activité",e.activite||""],["Filière",e.secteur||""],
+    ["Localisation",[e.adresse,e.commune,e.dept].filter(Boolean).join(", ")],["Promoteur ou responsable",e.prom||""],["Téléphone",e.tel||""],["Année de création",I.annee||""],["NINEA · RCCM",(e.ninea||"—")+" · "+(e.rccm||"—")],
+    ["Effectif (femmes · hommes)",(I.effF===""?"—":I.effF)+" · "+(I.effH===""?"—":I.effH)],["Chiffre d'affaires annuel estimé",I.caAn!==""&&I.caAn!=null?money(Number(I.caAn)):""],["Personnes rencontrées",d.rencontres||""]]);
+  var IB=INFOS_B.filter(function(x){ return (d.infos||{})[x[0]]; }); if(IB.length) h+='<h3>Informations générales sur l\'activité</h3>'+kv(IB.map(function(x){ return [x[1], d.infos[x[0]]]; }));
+  h+='<h3>Méthode</h3><p>Le diagnostic a été réalisé par entretien et observation sur six axes : '+AXES3.map(function(A){ return A.nom.toLowerCase(); }).join(", ")+'. Chacune des '+qs.length+' questions applicables est notée de 0 (absent) à 3 (maîtrisé) et pondérée de 1 à 3 selon son importance. Le score de chaque axe est ramené sur 100 ; le score global est la moyenne des six axes.</p>';
+  h+='<h2>2. Synthèse</h2>'+synth.split(/\n+/).map(function(p){ return '<p>'+esc(p)+'</p>'; }).join("");
+  h+='<h2>3. Résultats par axe</h2>';
+  if(exp){ var im=radarPNG(P); h+='<img data-chart="1" src="'+im.png+'" data-jpg="'+im.jpg+'" alt="Profil par axe">'; } else h+='<div class="rradar">'+radar3(P)+'</div>';
+  h+='<table><thead><tr><th>Axe</th><th>Score /100</th><th>Niveau</th></tr></thead><tbody>'+AXES3.map(function(A,i){ var m=maturite(P[i]); return '<tr><td>'+A.nom+'</td><td>'+(P[i]==null?"—":Math.round(P[i]))+'</td><td>'+(m?m.nom:"—")+'</td></tr>'; }).join("")+
+    '<tr><td><b>Score global</b></td><td><b>'+(G===null?"—":Math.round(G))+'</b></td><td><b>'+(mt?mt.nom:"—")+'</b></td></tr></tbody></table>';
+  h+='<h3>Points forts</h3>'+(st.forces.length?'<ul>'+st.forces.slice(0,7).map(function(x){ return '<li><b>'+esc(x.q.s)+'</b> : '+esc(x.q.lv[3])+'</li>'; }).join("")+'</ul>':'<p>—</p>');
+  h+='<h3>Points faibles prioritaires</h3>'+(st.faibles.length?'<ul>'+st.faibles.slice(0,7).map(function(x){ return '<li><b>'+esc(x.q.s)+'</b> : '+esc(x.q.lv[x.v])+'</li>'; }).join("")+'</ul>':'<p>—</p>');
+  if(hasFin) h+='<h3>Indicateurs financiers</h3><table><thead><tr><th>Ratio</th><th>'+(y-1)+'</th><th>'+y+'</th><th>Appréciation</th></tr></thead><tbody>'+Rr.map(function(r,i){ if(r.v==null && Rp[i].v==null) return ""; return '<tr><td>'+r.label+'</td><td>'+fmtR3(Rp[i].v,r.fmt)+'</td><td>'+fmtR3(r.v,r.fmt)+'</td><td>'+({good:"Bon",warn:"À surveiller",crit:"Critique"}[r.lvl]||"")+'</td></tr>'; }).join("")+'</tbody></table>';
+  h+='<h2>4. Constats détaillés</h2>';
+  AXES3.forEach(function(A,i){ h+='<h3>'+A.nom+' · '+(P[i]==null?"—":Math.round(P[i])+"/100")+'</h3><table><thead><tr><th>Question</th><th>Niveau</th><th>Situation observée</th><th>Constat</th></tr></thead><tbody>'+
+    axe3Qs(i,forme).map(function(q){ var v=v3(d.crit,q.id); return '<tr><td>'+q.id+' · '+esc(q.s)+'</td><td>'+(v===null?"—":v==="NA"?"NA":v)+'</td><td>'+(v===null?"Non noté":v==="NA"?"Sans objet":esc(q.lv[v]))+'</td><td>'+esc((d.preuve||{})[q.id]||"")+'</td></tr>'; }).join("")+'</tbody></table>'+
+    ((d.obs||{})[i]?'<p class="small">Observations : '+esc(d.obs[i])+'</p>':''); });
+  h+='<h2>5. Besoins prioritaires et Plan de Développement Individuel</h2>';
+  var B=sg?besoinsMatrice(X, sg):[];
+  if(B.length) h+='<h3>Besoins prioritaires</h3><table><thead><tr><th>Axe</th><th>Difficulté identifiée</th><th>Note</th><th>Priorité</th><th>Action corrective</th></tr></thead><tbody>'+B.map(function(b){ return '<tr><td>'+AXES3[b.axe].court+'</td><td>'+esc(b.c)+(b.difficulte?' : '+esc(b.difficulte):'')+'</td><td>'+b.v+'</td><td>'+b.priorite+'</td><td>'+esc(b.action)+'</td></tr>'; }).join("")+'</tbody></table>';
+  if(pd.length) h+='<h3>'+(d.saved?'PDI'+(e.pdiValide?' validé le '+fd(e.pdiValide):' (à valider)'):'PDI proposé (à valider)')+'</h3>'+(d.saved&&e.objectif?'<p><b>Objectif général à 12 mois :</b> '+esc(e.objectif)+'</p>':'')+
+    '<table><thead><tr><th>N°</th><th>Action</th><th>Formation recommandée</th><th>Dimension</th><th>Échéance</th><th>Statut</th></tr></thead><tbody>'+pd.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(p.action)+'</td><td>'+esc(MOD[p.module]||p.modalite)+'</td><td>'+DIMS[p.dim].court+'</td><td>'+fd(p.echeance)+'</td><td>'+esc(p.statut||"À faire")+'</td></tr>'; }).join("")+'</tbody></table>';
+  else h+='<p>Le PDI sera établi à l\'enregistrement du diagnostic complet.</p>';
+  h+='<h2>6. Préparation aux financements</h2><p class="small muted">Lecture indicative fondée sur les réponses au diagnostic ; les critères officiels sont à vérifier auprès de chaque guichet.</p>'+
+    '<table><thead><tr><th>Guichet</th><th>Statut</th><th>Prérequis réunis</th><th>À lever</th></tr></thead><tbody>'+eligibilite3(X).map(function(r){ return '<tr><td>'+r.g.nom+'</td><td>'+r.st.t+'</td><td>'+r.ok+'/'+r.n+'</td><td>'+esc(r.miss.join(" ; ")||"—")+'</td></tr>'; }).join("")+'</tbody></table>';
+  h+='<p>Fait le '+fd(d.date||TODAY)+'. Signature du conseiller : ……………………………… Signature du promoteur : ………………………………</p></div>';
+  return h;
+}
+function dosFichier(e, d){ return "Diagnostic_"+String(e.nom||e.id).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,40)+"_"+String(d.date||TODAY); }
+
+/* ---------- PowerPoint ---------- */
+function dosPPT(e, d){
+  var forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), G=glob3(P), mt=maturite(G), sg=dosSeg(e,d,P), X=dosX(e,d), st=forces3(d,forme), pd=dosPdi(e,d);
+  var et=d.etats||etatsVide(), y=Number(et.annee)||Number(TODAY.slice(0,4))-1, Rr=ratios3(et.n,et.n1), Rp=ratios3(et.n1,null);
+  var auteur=d.saved?(((e.diags||[]).slice(-1)[0]||{}).auteur||e.conseiller):ME.email, cut=function(s,n){ s=String(s||""); return s.length>n?s.slice(0,n-1).replace(/\s+\S*$/,"")+"…":s; };
+  var niv=function(p){ var m=maturite(p); return m?m.nom.replace(/^Maturité /,"").replace(/^./,function(c){ return c.toUpperCase(); }):"—"; }, BR="17342C", AC="B8741F", INK="1D2A25", MU="5C6B65", IV="F3F5F1", pied=CFG.nomStructure+" · Programme Yokkute PME · Diagnostic de "+e.nom;
+  var head=function(t, sub){ var a=[{k:"text",x:0.6,y:0.35,w:12.1,h:0.75,paras:[{t:t,sz:28,b:true,color:BR}]},{k:"rect",x:0.6,y:1.12,w:1.2,h:0.06,fill:AC}];
+    if(sub) a.push({k:"text",x:0.6,y:1.25,w:12.1,h:0.45,paras:[{t:sub,sz:13,color:MU}]}); return a; };
+  var S2=[];
+  S2.push({bg:BR, items:[
+    {k:"text",x:0.8,y:1.1,w:11.7,h:0.5,paras:[{t:"RAPPORT DE DIAGNOSTIC",sz:14,b:true,color:"E2A253"}]},
+    {k:"text",x:0.8,y:1.7,w:11.7,h:1.5,paras:[{t:e.nom,sz:40,b:true,color:"FFFFFF"}]},
+    {k:"text",x:0.8,y:3.2,w:11.7,h:0.9,paras:[{t:[TYPES3[type3(forme)].label+(forme&&forme!==TYPES3[type3(forme)].label?" ("+forme+")":""), e.activite, e.commune].filter(Boolean).join(" · "),sz:18,color:"E7EDE9"}]},
+    {k:"text",x:0.8,y:4.2,w:11.7,h:0.7,paras:[{t:"Score global : "+(G===null?"—":Math.round(G)+"/100")+(mt?" · "+mt.nom:"")+(sg?" · Segment "+sg+" ("+SEGLAB[sg]+")":""),sz:20,b:true,color:"FFFFFF"}]},
+    {k:"text",x:0.8,y:5.7,w:11.7,h:1.0,paras:[{t:"Diagnostic du "+fd(d.date||TODAY)+" · Conseiller : "+membreNom(auteur)+(d.saved?"":" · version provisoire"),sz:14,color:"E7EDE9"},{t:CFG.nomStructure+" · Centre d'Assistance au Développement des Entreprises (CADE)",sz:14,color:"E7EDE9"}]}]});
+  var synth=(String(d.synthese||"").trim()||autoSynth3(e,d)).split(/\n+/).map(function(p){ return {t:cut(p,520),sz:15,color:INK,after:10}; });
+  S2.push({items:head("Synthèse").concat([
+    {k:"text",x:0.6,y:1.6,w:3.6,h:1.7,fill:IV,anchor:"ctr",paras:[{t:"Score global",sz:13,color:MU,al:"ctr"},{t:(G===null?"—":String(Math.round(G)))+" / 100",sz:40,b:true,color:BR,al:"ctr"}]},
+    {k:"text",x:0.6,y:3.45,w:3.6,h:1.2,fill:IV,anchor:"ctr",paras:[{t:"Maturité",sz:13,color:MU,al:"ctr"},{t:mt?mt.nom:"—",sz:17,b:true,color:INK,al:"ctr"}]},
+    {k:"text",x:0.6,y:4.8,w:3.6,h:1.2,fill:IV,anchor:"ctr",paras:[{t:"Segment",sz:13,color:MU,al:"ctr"},{t:sg?sg+" · "+SEGLAB[sg]:"—",sz:17,b:true,color:INK,al:"ctr"}]},
+    {k:"text",x:4.6,y:1.6,w:8.1,h:5.0,paras:synth.slice(0,4)}])});
+  var im=radarPNG(P);
+  S2.push({items:head("Profil par axe","Score de chaque axe sur 100, questions pondérées de 1 à 3").concat([{k:"img",x:0.4,y:1.9,w:6.6,h:4.4,png:im.png},
+    {k:"table",x:7.0,y:2.0,colW:[3.6,0.9,1.2],sz:12,head:["Axe","Score","Niveau"],rows:AXES3.map(function(A,i){ return [A.nom, P[i]==null?"—":String(Math.round(P[i])), niv(P[i])]; }).concat([["Score global", G===null?"—":String(Math.round(G)), niv(G)]])}])});
+  var bl=function(L, i){ return L.length?L.slice(0,6).map(function(x){ return {t:x.q.s+" : "+cut(x.q.lv[i===3?3:x.v],80),sz:13,color:INK,bullet:true,after:6}; }):[{t:"—",sz:13,color:MU}]; };
+  S2.push({items:head("Points forts et points faibles").concat([
+    {k:"text",x:0.6,y:1.6,w:5.9,h:0.5,paras:[{t:"Points forts (niveau 3)",sz:16,b:true,color:"2D7A4C"}]},{k:"text",x:0.6,y:2.1,w:5.9,h:4.6,paras:bl(st.forces,3)},
+    {k:"text",x:6.9,y:1.6,w:5.9,h:0.5,paras:[{t:"Points faibles prioritaires (niveaux 0 et 1)",sz:16,b:true,color:"B03F2C"}]},{k:"text",x:6.9,y:2.1,w:5.9,h:4.6,paras:bl(st.faibles,0)}])});
+  var RF=Rr.map(function(r,i){ return (r.v==null&&Rp[i].v==null)?null:[r.label, fmtR3(Rp[i].v,r.fmt), fmtR3(r.v,r.fmt), {good:"Bon",warn:"À surveiller",crit:"Critique"}[r.lvl]||""]; }).filter(Boolean);
+  if(RF.length) S2.push({items:head("Indicateurs financiers","États financiers des deux derniers exercices").concat([{k:"table",x:0.6,y:1.9,colW:[5.4,2.2,2.2,2.3],sz:12,head:["Ratio",String(y-1),String(y),"Appréciation"],rows:RF}])});
+  var B=sg?besoinsMatrice(X, sg):[];
+  if(B.length) S2.push({items:head("Besoins prioritaires","Questions notées 0 ou 1"+(B.length>8?" · les 8 premiers sur "+B.length:"")).concat([{k:"table",x:0.6,y:1.9,colW:[1.5,3.1,0.8,1.4,5.3],sz:11,head:["Axe","Difficulté","Note","Priorité","Action corrective"],
+    rows:B.slice(0,8).map(function(b){ return [AXES3[b.axe].court, b.c, String(b.v), b.priorite, cut(b.action,140)]; })}])});
+  if(pd.length) S2.push({items:head(d.saved?"Plan de Développement Individuel":"PDI proposé (à valider)",(e.objectif&&d.saved?"Objectif à 12 mois : "+cut(e.objectif,120):"Actions retenues")+(pd.length>7?" · 7 premières sur "+pd.length:"")).concat([{k:"table",x:0.6,y:1.9,colW:[0.6,5.2,3.3,1.5,1.5],sz:11,head:["N°","Action","Formation recommandée","Dimension","Échéance"],
+    rows:pd.slice(0,7).map(function(p,i){ return [String(i+1), cut(p.action,150), cut(MOD[p.module]||p.modalite,70), DIMS[p.dim].court, fd(p.echeance)]; })}])});
+  S2.push({items:head("Préparation aux financements","Lecture indicative ; critères officiels à vérifier auprès de chaque guichet").concat([{k:"table",x:0.6,y:1.9,colW:[3.4,1.8,1.2,5.7],sz:11,head:["Guichet","Statut","Prérequis","À lever"],
+    rows:eligibilite3(X).map(function(r){ return [r.g.nom, r.st.t, r.ok+"/"+r.n, cut(r.miss.join(" ; ")||"—",120)]; })}])});
+  S2.forEach(function(s,i){ if(i) s.items.push({k:"text",x:0.6,y:7.0,w:10.5,h:0.35,paras:[{t:pied,sz:9,color:MU}]},{k:"text",x:11.2,y:7.0,w:1.55,h:0.35,paras:[{t:String(i+1)+" / "+S2.length,sz:9,color:MU,al:"r"}]}); });
+  YKE.pptx(S2, {title:"Rapport de diagnostic · "+e.nom, file:dosFichier(e,d)+".pptx"});
+}
+function saveDiag3(){
+  var d=S.diag, e=byId(d.id), forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), P8=pct8From3(d.crit,forme), sug=segmentV3(P);
+  if(scoreGlobal(P)===null || AXES3.some(function(_,i){ return !axeScore3(d.crit,i,forme).complet; })){ toast("Notez toutes les questions (ou marquez-les « Sans objet ») avant d'enregistrer."); return; }
+  if(d.override && d.override!==sug && !String(d.overj||"").trim()){ toast("Indiquez le motif du segment retenu par le conseiller."); return; }
+  var I=d.ident||{}, num=function(x){ return (x===""||x==null)?null:Number(x); }, corr=!!d.corr && e.grille===3, date=d.date||TODAY;
+  e.forme=forme; e.grille=3; e.crit=JSON.parse(JSON.stringify(d.crit)); e.preuve=Object.assign({},d.preuve); e.infos=Object.assign({},d.infos);
+  e.anneeCreation=I.annee?String(I.annee):""; e.effF=num(I.effF); e.effH=num(I.effH); e.caAnnuel=num(I.caAn);
+  e.pct=P.slice(); e.pct8=P8.slice(); e.notes=P8.map(noteEquiv); e.projet=!!d.projet; e.fin=Object.assign({},d.fin); e.rep={};
+  e.etats=JSON.parse(JSON.stringify(d.etats||etatsVide())); e.rencontres=d.rencontres||""; e.synthese=d.synthese||"";
+  e.volets=d.volets.slice(); e.freins=d.freins.slice(); e.att=Object.assign({},d.att);
+  e.override=(d.override&&d.override!==sug)?d.override:null; e.overj=e.override?String(d.overj).trim():""; e.diagDate=date;
+  e.obs=d.obs; e.checks={};
+  var entry={date:date, auteur:ME.email, grille:3, pct:P.slice(), pct8:P8.slice(), crit:JSON.parse(JSON.stringify(d.crit)), notes:e.notes.slice(), segment:segOf(e), volets:e.volets.slice(), ca:e.fin&&e.fin.caMois!=null?e.fin.caMois:null};
+  if(corr && e.diags && e.diags.length){ entry.corrige=TODAY; e.diags=e.diags.slice(0,-1).concat([entry]); } else e.diags=(e.diags||[]).concat([entry]);
+  var garde=corr && e.pdiValide && e.pdi && e.pdi.length;
+  if(!garde){ e.pdi=genPDI(e, segOf(e)); e.pdiValide=null; e.objectif=""; }
+  saveEnt(e); dropDraft(d.id);
+  journal("diagnostic", e, (corr?"Diagnostic d'entreprise corrigé":"Diagnostic d'entreprise réalisé")+" · score global "+Math.round(scoreGlobal(P))+"/100 · segment "+segOf(e)+(garde?" · PDI validé conservé":" · PDI de "+e.pdi.length+" action(s) généré"));
+  S.diag=null; S.dos={id:e.id, tab:"pdi", axe:0}; toast(corr?"Correction enregistrée.":"Diagnostic enregistré, PDI généré."); go("diag");
+}
+
 if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(function(e){ console.warn(e); });
 render();
 })();
