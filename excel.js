@@ -98,10 +98,10 @@ var YKX = (function(){
   function exportTout(ents, taches, lib, membres){
     var wb = XLSX.utils.book_new();
     feuille(wb, "Entreprises", EXP_HEAD.concat(COMP_HEAD).concat(["Conseiller référent","Segment","Grille","Score global (%)","Moyenne ancienne grille (/5)","Date diagnostic","Feu","PDI validé le"]),
-      ents.map(function(e){ var v2=e.grille===2&&e.pct; return ligneEnt(e).concat([e.conseiller||"", segOf(e)||"", e.notes?(v2?"360° (0 à 4)":"Ancienne (1 à 5)"):"", v2?scoreGlobal(e.pct):"", (e.notes&&!v2)?moyenne(e.notes):"", e.diagDate||"", e.feu||"", e.pdiValide||""]); }));
-    var dl=[]; ents.forEach(function(e){ (e.diags||[]).forEach(function(d){ var v2=d.grille===2&&d.pct;
-      dl.push([e.id, e.nom, d.date, d.auteur||"", d.segment||"", v2?"360° (0 à 4)":"Ancienne (1 à 5)"].concat(v2?d.pct:(d.notes||[])).concat([v2?scoreGlobal(d.pct):(d.notes?moyenne(d.notes):"")])); }); });
-    feuille(wb, "Diagnostics", ["Matricule","Entreprise","Date","Réalisé par","Segment","Grille"].concat(DIMS.map(function(D){return D.nom+" (% ou note /5)";})).concat(["Score global (%) ou moyenne (/5)"]), dl);
+      ents.map(function(e){ var v2=(e.grille===2||e.grille===3)&&e.pct; return ligneEnt(e).concat([e.conseiller||"", segOf(e)||"", e.notes?grilleLabel(v2?e.grille:1):"", v2?scoreGlobal(e.pct):"", (e.notes&&!v2)?moyenne(e.notes):"", e.diagDate||"", e.feu||"", e.pdiValide||""]); }));
+    var dl=[]; ents.forEach(function(e){ (e.diags||[]).forEach(function(d){ var v2=(d.grille===2||d.grille===3)&&d.pct, d8=d.grille===3?(d.pct8||[]):v2?d.pct:(d.notes||[]);
+      dl.push([e.id, e.nom, d.date, d.auteur||"", d.segment||"", grilleLabel(v2?d.grille:1)].concat(DIMS.map(function(_,i){ return d8[i]==null?"":d8[i]; })).concat([v2?scoreGlobal(d.pct):(d.notes?moyenne(d.notes):"")]).concat(AXES3.map(function(_,i){ return d.grille===3&&d.pct[i]!=null?d.pct[i]:""; }))); }); });
+    feuille(wb, "Diagnostics", ["Matricule","Entreprise","Date","Réalisé par","Segment","Grille"].concat(DIMS.map(function(D){return D.nom+" (% ou note /5)";})).concat(["Score global (%) ou moyenne (/5)"]).concat(AXES3.map(function(A){ return "Grille Précision · "+A.nom+" (%)"; })), dl);
     var pl=[]; ents.forEach(function(e){ (e.pdi||[]).forEach(function(p){ pl.push([e.id, e.nom, DIMS[p.dim].nom, MOD[p.module]||"", NATURES[p.nature]||"", p.action, p.outil||"", p.livrable, p.partenaire, p.debut, p.duree+" "+p.unite, p.echeance, p.statut, p.dateFait||""]); }); });
     feuille(wb, "PDI", ["Matricule","Entreprise","Dimension","Formation recommandée","Nature","Action","Outil ou modèle","Livrable","Partenaire","Début","Durée","Échéance","Statut","Réalisée le"], pl);
     var vl=[]; ents.forEach(function(e){ (e.visites||[]).forEach(function(v){ vl.push([e.id, e.nom, v.date, v.auteur||"", v.feu, v.ca==null?"":v.ca, v.obs||""]); }); });

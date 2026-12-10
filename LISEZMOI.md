@@ -261,4 +261,4 @@ Le diagnostic s'ouvre désormais dans un **dossier** organisé comme Précision 
 - **Diagnostic enregistré** : il s'affiche en lecture. « Diagnostic de suivi » ouvre un nouveau passage en reprenant les réponses précédentes, à mettre à jour ; « Modifier » corrige le dernier diagnostic sans en créer un nouveau (le PDI déjà validé est conservé).
 - Le menu **Diagnostic** et le bouton de la fiche de l'entreprise ouvrent ce dossier. Les diagnostics des anciennes grilles restent consultables comme avant.
 
-Fichiers à remplacer : `app.js`, `app.css`, `export.js`, `sw.js` (et ce `LISEZMOI.md`). La version 1.16 doit être installée (`referentiel.js`, `excel.js`).
+Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js` (et ce `LISEZMOI.md`). Ce dossier contient aussi les fichiers de la version 1.16 : il suffit à passer directement de la version 1.15 à la version 1.17.

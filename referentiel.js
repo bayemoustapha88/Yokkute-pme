@@ -286,10 +286,10 @@ var CRITLINK = {L101:["0-0"],L102:["0-1","0-4"],L103:["0-1","4-5"],L104:["1-0","
  L112:["3-1","3-2"],L113:["4-3"],L114:["3-3","1-2"],L115:["4-0","3-1","3-2"],L116:["4-4"],L117:["4-1","4-2"],L118:["4-5"],L119:["4-5"],L120:["4-1"],L121:["5-1"],L122:["5-1"],L123:["6-3"],L124:["6-3"],
  L125:["6-0","6-1"],L126:["6-2"],L128:["6-5"],L129:["7-3"],L130:["7-2","7-3"],L131:["7-1"],L132:["1-5"],L133:["1-5"],L134:["1-5"],L135:["5-4"],L136:["5-4"],L137:["3-5"],L138:["5-4"],L139:["5-4","5-5"],
  L140:["0-3"],L141:["0-2"],L142:["1-1"],L143:["1-3"],L144:["1-5"],L145:["1-5"],L146:["2-0"],L147:["2-1","2-5"],L148:["2-4"],L149:["3-0","3-4"],L150:["3-5"],L151:["5-0"],L152:["5-2"],L153:["5-3","5-5"],L154:["7-0","7-1","7-5"],L155:["7-4"]};
-function critsOf(l){ return (l && (l.crit || CRITLINK[l.id])) || []; }
+function critsOf(l, x){ if(!l) return []; if(x && x.grille===3) return crits3Of(l); return l.crit || CRITLINK[l.id] || []; }
 /* Note la plus basse (0 à 4) parmi les critères que l'action corrige ; null si aucun critère applicable n'est noté */
-function critMin(l, x){ if(!x || x.grille!==2 || !x.crit) return null; var m=null;
-  critsOf(l).forEach(function(k){ var v=x.crit[k]; if(v===undefined||v===null||v===""||v==="NA") return; if(m===null||v<m) m=Number(v); }); return m; }
+function critMin(l, x){ if(!x || (x.grille!==2 && x.grille!==3) || !x.crit) return null; var m=null;
+  critsOf(l,x).forEach(function(k){ var v=x.crit[k]; if(v===undefined||v===null||v===""||v==="NA") return; if(m===null||v<m) m=Number(v); }); return m; }
 /* Seuils de déclenchement par dimension pour la grille 360° (en %), alignés sur les anciens seuils 2, 3 et 4 sur 5 */
 var SEUIL_PCT = {1:25, 2:50, 3:75, 4:90};
 function trigOK(l, x){
@@ -297,8 +297,9 @@ function trigOK(l, x){
   if(t.collectif && !estCollectif(x.forme)) return false;
   var cm=critMin(l,x); if(cm!==null && cm<=1) ok=true;
   /* Grille 360° : une action dont tous les critères liés sont notés 4 (excellent) n'est pas proposée */
-  if(x.grille===2 && x.crit && critsOf(l).length){ var tous=true, un=false; critsOf(l).forEach(function(k){ var v=x.crit[k]; if(v===undefined||v===null||v===""||v==="NA") return; un=true; if(Number(v)<4) tous=false; }); if(un && tous) return false; }
-  if(x.grille===2 && x.pct){ if(t.n!=null && x.pct[l.dim]!=null && x.pct[l.dim]<(SEUIL_PCT[t.n]||75)) ok=true; }
+  var CM=critMaxOf(x), PD=pdOf(x);
+  if((x.grille===2||x.grille===3) && x.crit && critsOf(l,x).length){ var tous=true, un=false; critsOf(l,x).forEach(function(k){ var v=x.crit[k]; if(v===undefined||v===null||v===""||v==="NA") return; un=true; if(Number(v)<CM) tous=false; }); if(un && tous) return false; }
+  if(PD){ if(t.n!=null && PD[l.dim]!=null && PD[l.dim]<(SEUIL_PCT[t.n]||75)) ok=true; }
   else if(t.n!=null && x.notes[l.dim] && x.notes[l.dim]<=t.n) ok=true;
   if(t.v!=null && x.volets && x.volets[t.v]!=="Obtenu" && x.volets[t.v]!=="Non applicable") ok=true;
   if(t.frein && x.freins && x.freins.some(Boolean)) ok=true;
@@ -311,10 +312,11 @@ function trigText(l){
   if(t.v!=null) p.push("volet FVE « "+VOLETS[t.v].nom+" » non obtenu");
   if(t.frein) p.push("frein à la formalisation exprimé");
   if(t.att) p.push("point d'attention : "+ATT[t.att].toLowerCase());
+  if(!p.length) p.push("question liée notée 0 ou 1");
   return p.join(" ou ")+(t.collectif?" (GIE, coopérative ou association uniquement)":"");
 }
 function isBloqLib(l, x){
-  if(l.dim===IDX_GESTION && l.t.n!=null && ((x.grille===2&&x.pct)?x.pct[IDX_GESTION]<50:x.notes[IDX_GESTION]<=2) && l.module==="M1" && l.type==="essentiel") return true;
+  if(l.dim===IDX_GESTION && l.t.n!=null && (pdOf(x)?(pdOf(x)[IDX_GESTION]!=null&&pdOf(x)[IDX_GESTION]<50):x.notes[IDX_GESTION]<=2) && l.module==="M1" && l.type==="essentiel") return true;
   if(l.t.v===0 && x.volets && x.volets[0]!=="Obtenu") return true;
   return false;
 }
@@ -323,15 +325,15 @@ function genPDI(x, seg){
   var rank={essentiel:1,rapide:2,complementaire:3};
   var cand = LIB.filter(function(l){ return l.actif && l.segs.indexOf(seg)>=0 && trigOK(l,x); });
   /* Grille 360° : un critère noté 0 ou 1 sans action prévue pour ce segment reçoit l'action liée la plus proche, même d'un autre segment */
-  if(x.grille===2 && x.crit){ var couverts={}; cand.forEach(function(l){ critsOf(l).forEach(function(k){ couverts[k]=1; }); });
+  if((x.grille===2||x.grille===3) && x.crit){ var couverts={}; cand.forEach(function(l){ critsOf(l,x).forEach(function(k){ couverts[k]=1; }); });
     Object.keys(x.crit).forEach(function(k){ var v=x.crit[k]; if(v==="NA"||v===null||v===undefined||Number(v)>1||couverts[k]) return;
-      var alt=LIB.filter(function(l){ return l.actif && critsOf(l).indexOf(k)>=0 && cand.indexOf(l)<0 && (!l.t.collectif || estCollectif(x.forme)); })[0];
-      if(alt){ cand.push(alt); critsOf(alt).forEach(function(c){ couverts[c]=1; }); } }); }
+      var alt=LIB.filter(function(l){ return l.actif && critsOf(l,x).indexOf(k)>=0 && cand.indexOf(l)<0 && (!l.t.collectif || estCollectif(x.forme)); })[0];
+      if(alt){ cand.push(alt); critsOf(alt,x).forEach(function(c){ couverts[c]=1; }); } }); }
   cand.sort(function(a,b){
     var ba=isBloqLib(a,x)?0:1, bb=isBloqLib(b,x)?0:1; if(ba!==bb) return ba-bb;
     var ca0=critMin(a,x), cb0=critMin(b,x); ca0=(ca0===null||ca0>1)?9:ca0; cb0=(cb0===null||cb0>1)?9:cb0; if(ca0!==cb0) return ca0-cb0;
     var fa=(seg!=="C" && a.dim===IDX_FORMAL && (a.t.v===0||a.t.v===2))?0:1, fb=(seg!=="C" && b.dim===IDX_FORMAL && (b.t.v===0||b.t.v===2))?0:1; if(fa!==fb) return fa-fb;
-    var na=(x.grille===2&&x.pct)?x.pct[a.dim]:(x.notes[a.dim]||5), nb=(x.grille===2&&x.pct)?x.pct[b.dim]:(x.notes[b.dim]||5); if(na!==nb) return na-nb;
+    var PDs=pdOf(x), na=PDs?(PDs[a.dim]==null?101:PDs[a.dim]):(x.notes[a.dim]||5), nb=PDs?(PDs[b.dim]==null?101:PDs[b.dim]):(x.notes[b.dim]||5); if(na!==nb) return na-nb;
     /* Pour un GIE, une coopérative ou une association, les actions de gouvernance collective (MC11) passent avant les actions individuelles. */
     var ca=a.t.collectif?0:1, cb=b.t.collectif?0:1; if(ca!==cb) return ca-cb;
     return rank[a.type]-rank[b.type];
@@ -344,11 +346,11 @@ function genPDI(x, seg){
     if(q){ if(out.length>=5) out.pop(); out.push(q); }
   }
   /* Grille 360° : si aucune action n'est déclenchée, le PDI reçoit deux actions de consolidation sur les dimensions les plus faibles */
-  if(!out.length && x.grille===2 && x.pct){
-    var ord=x.pct.map(function(p,i){ return {i:i,p:p==null?101:p}; }).sort(function(a,b){ return a.p-b.p; });
-    ord.forEach(function(o){ if(out.length>=2) return; var l=LIB.filter(function(l){ return l.actif && l.dim===o.i && l.segs.indexOf(seg)>=0 && (!l.t.collectif||estCollectif(x.forme)) && critsOf(l).some(function(k){ return x.crit[k]!=="NA" && Number(x.crit[k])<4; }); })[0]; if(l) out.push(l); }); }
+  if(!out.length && pdOf(x) && x.crit){ var CMx=critMaxOf(x);
+    var ord=pdOf(x).map(function(p,i){ return {i:i,p:p==null?101:p}; }).sort(function(a,b){ return a.p-b.p; });
+    ord.forEach(function(o){ if(out.length>=2) return; var l=LIB.filter(function(l){ return l.actif && l.dim===o.i && l.segs.indexOf(seg)>=0 && (!l.t.collectif||estCollectif(x.forme)) && critsOf(l,x).some(function(k){ return x.crit[k]!==undefined && x.crit[k]!==null && x.crit[k]!=="NA" && Number(x.crit[k])<CMx; }); })[0]; if(l) out.push(l); }); }
   /* Segment Croissance : parcours d'environ 6 mois, aucune action ne le dépasse */
-  return out.map(function(l){ var c=l; if(seg==="C" && enMois(l.mois,l.unite)>6){ c=Object.assign({},l,{mois:6,unite:"mois"}); } var it=libToItem(c, x.diagDate||TODAY); var cm=critMin(l,x); if(cm!==null) it.critMin=cm; it.crits=critsOf(l).slice(); return it; });
+  return out.map(function(l){ var c=l; if(seg==="C" && enMois(l.mois,l.unite)>6){ c=Object.assign({},l,{mois:6,unite:"mois"}); } var it=libToItem(c, x.diagDate||TODAY); var cm=critMin(l,x); if(cm!==null) it.critMin=cm; it.crits=critsOf(l,x).slice(); return it; });
 }
 function addDur(d,n,u){ var x=new Date((d||TODAY)+"T00:00:00Z"); n=Number(n)||0; if(u==="jours") x.setUTCDate(x.getUTCDate()+n); else if(u==="semaines") x.setUTCDate(x.getUTCDate()+7*n); else x.setUTCMonth(x.getUTCMonth()+n); return x.toISOString().slice(0,10); }
 function enMois(n,u){ n=Number(n)||0; return u==="jours"? n/30 : u==="semaines"? n/4.3 : n; }
@@ -360,6 +362,18 @@ function benef(f){ return (f && f.caMois!=null && f.charges!=null && f.caMois!==
 
 
 /* Copie de la bibliothèque par défaut : sert à initialiser la base au premier lancement. */
+/* Version 1.16 : actions pour les questions de la grille 3 qui n'avaient pas d'action liée (crit3 = questions corrigées) */
+[ [L(5,["A","B","C"],{},"M5","Fixer des objectifs de représentation des femmes et des jeunes dans les instances et les recrutements","Objectifs adoptés et suivis","Coaching sur site","CADE",6,"complementaire","coaching",""),["O8"],"MC5"],
+  [L(1,["A","B","C"],{},"M3","Prospecter deux nouveaux segments de clientèle pour qu'aucun client ne dépasse un tiers du chiffre d'affaires","Deux nouveaux clients réguliers","Coaching sur site","CADE",4,"essentiel","outil","Fichier de prospection (MC3)"),["C2"],"MC3"],
+  [L(2,["A","B","C"],{},"CI","Sécuriser l'occupation du site (bail enregistré, délibération communale ou titre)","Document d'occupation obtenu","Accompagnement administratif","CADE, mairie, services des domaines",6,"complementaire","demarche",""),["P2"],null],
+  [L(2,["A","B","C"],{},"M1","Organiser la gestion des déchets et fournir les équipements de protection au personnel","Gestion des déchets et protection en place","Coaching sur site","CADE, service régional de l'environnement",4,"complementaire","outil","Règles d'hygiène et de sécurité (MC12)"),["P7"],"MC12"],
+  [L(2,["B","C"],{},"CI","Étudier une solution d'autonomie en eau ou en énergie (solaire, stockage) et chiffrer l'investissement","Étude et devis disponibles","Coaching conseil","CADE",6,"complementaire","relation",""),["P8"],null],
+  [L(4,["A","B","C"],{},"U2","Faire établir les états financiers annuels et la DSF, puis les faire approuver et déposer","États financiers et DSF déposés","Mise en relation avec un comptable ou un centre de gestion agréé","CADE, centre de gestion agréé",6,"essentiel","demarche",""),["F2"],"MC7"],
+  [L(4,["A","B"],{},"M4","Régulariser les impayés et bâtir un historique avec un petit crédit IMF remboursé sans incident","Crédit remboursé à l'échéance","Éducation financière + mise en relation","IMF partenaire",9,"complementaire","relation",""),["A2"],"MC2"],
+  [L(4,["A","B","C"],{},"M4","Constituer un apport d'au moins 20 % du projet (épargne, libération du capital, mise en réserve des bénéfices)","Apport constaté sur le compte","Coaching sur site","CADE",9,"essentiel","outil","Plan d'épargne de l'apport"),["A3"],"MC2"],
+  [L(4,["B","C"],{},"M4","Recenser les garanties mobilisables et préparer une demande de garantie (FONGIP ou caution solidaire)","Liste des garanties et dossier de garantie prêts","Coaching dossier + mise en relation","CADE, FONGIP, banques",4,"complementaire","relation",""),["A4"],"MC2"],
+  [L(4,["A","B","C"],{},"M4","Participer à une séance d'information sur les dispositifs de financement adaptés et suivre les appels à projets","Participation et liste des dispositifs ciblés","Séance collective","CADE, DER/FJ, ADEPME, FONGIP",1,"rapide","formation",""),["A7"],"MC2"]
+].forEach(function(x){ x[0].crit3=x[1]; if(x[2]) x[0].mc=x[2]; LIB.push(x[0]); });
 var LIB_DEFAUT = JSON.parse(JSON.stringify(LIB));
 var FILIERES = ["Transformation agroalimentaire","Agriculture et maraîchage","Élevage et aviculture","Pêche et produits halieutiques","Sel","Commerce","Services","Artisanat (couture, menuiserie, coiffure)","BTP et matériaux","Transport et logistique","Autre"];
 var FORMES = ["Informelle","Entreprise individuelle","GIE","SUARL","SARL","SA","SCOOPS / Coopérative","Association"];
@@ -432,18 +446,23 @@ function segReasonV2(p){ var s=scoreGlobal(p); if(s===null) return "";
 function noteEquiv(p){ return (p===null||p===undefined)?0:Math.max(1, Math.min(5, Math.round(1+p/25))); }
 /* Score affichable d'une entreprise ou d'un diagnostic de l'historique */
 function scoreOf(x){ if(!x) return null;
-  if(x.grille===2 && x.pct){ var s=scoreGlobal(x.pct); return {v:s, txt:pc(s), v2:true}; }
-  if(x.notes && x.notes.some(Boolean)){ var m=moyenne(x.notes); return {v:m, txt:nf(m)+" / 5", v2:false}; } return null; }
+  if((x.grille===2||x.grille===3) && x.pct){ var s=scoreGlobal(x.pct); return {v:s, txt:pc(s), v2:true, g:x.grille}; }
+  if(x.notes && x.notes.some(Boolean)){ var m=moyenne(x.notes); return {v:m, txt:nf(m)+" / 5", v2:false, g:1}; } return null; }
 
 /* Version 1.15 : matrices « besoins prioritaires » et « passage du diagnostic au PDI » (grille 360°) */
-function critLabel(k){ var a=String(k).split("-"), G=GRILLE[+a[0]]; return G && G.cr[+a[1]] ? G.cr[+a[1]].c : k; }
+function critLabel(k){ if(QBY3[k]) return QBY3[k].s; var a=String(k).split("-"), G=GRILLE[+a[0]]; return G && G.cr[+a[1]] ? G.cr[+a[1]].c : k; }
 function actionFor(k, x, seg){
-  var L=LIB.filter(function(l){ return l.actif && critsOf(l).indexOf(k)>=0 && (!l.t.collectif || estCollectif(x.forme)); });
+  var L=LIB.filter(function(l){ return l.actif && critsOf(l,x).indexOf(k)>=0 && (!l.t.collectif || estCollectif(x.forme)); });
   return L.filter(function(l){ return l.segs.indexOf(seg)>=0; })[0] || L[0] || null;
 }
 function accompOf(o){ if(!o) return "Coaching sur site"; var m=o.mc||mcOf(o); return (o.modalite||"Coaching sur site")+(m&&MC[m]?" · "+m+" "+MC[m].t:""); }
 function besoinsMatrice(x, seg){
-  var out=[]; if(!x || x.grille!==2 || !x.crit) return out;
+  var out=[]; if(!x || !x.crit) return out;
+  if(x.grille===3){ q3List(x.forme).forEach(function(q){ var v=v3(x.crit,q.id); if(v===null||v==="NA"||Number(v)>1) return;
+      var key=q.id, inPdi=(x.pdi||[]).filter(function(p){ return (p.crits||critsOf({id:p.lib},x)).indexOf(key)>=0; })[0], a=inPdi||actionFor(key,x,seg);
+      out.push({dim:q.dim, axe:AXES3.map(function(A){return A.id;}).indexOf(q.id.charAt(0)), k:q.id, key:key, c:q.s, v:Number(v), w:q.w, difficulte:((x.preuve||{})[key]||""), priorite:(q.w*(3-Number(v))>=6)?"Très élevée":"Élevée", action:a?a.action:q.r, accomp:a?accompOf(a):"Coaching sur site", dansPdi:!!inPdi}); });
+    return out.sort(function(a,b){ return a.v-b.v || b.w-a.w || a.axe-b.axe; }); }
+  if(x.grille!==2) return out;
   GRILLE.forEach(function(G,i){ G.cr.forEach(function(c,k){ var v=critVal(x.crit,i,k); if(v===null||v==="NA"||v>1) return;
     var key=i+"-"+k, inPdi=(x.pdi||[]).filter(function(p){ return (p.crits||critsOf({id:p.lib})).indexOf(key)>=0; })[0], a=inPdi||actionFor(key,x,seg);
     out.push({dim:i, k:k, key:key, c:c.c, v:v, difficulte:((x.preuve||{})[key]||""), priorite:v===0?"Très élevée":"Élevée", action:a?a.action:"À définir avec le promoteur", accomp:accompOf(a), dansPdi:!!inPdi}); }); });
@@ -451,11 +470,174 @@ function besoinsMatrice(x, seg){
 }
 function passageMatrice(x){
   return (x.pdi||[]).map(function(p){
-    var cr=(p.crits||critsOf({id:p.lib})).filter(function(k){ if(!x.crit) return false; var v=x.crit[k]; return v!=="NA" && v!==undefined && v!==null && Number(v)<=1; });
+    var PDp=pdOf(x), cr=(p.crits||critsOf({id:p.lib},x)).filter(function(k){ if(!x.crit) return false; var v=x.crit[k]; return v!=="NA" && v!==undefined && v!==null && Number(v)<=1; });
     var prob=cr.length ? cr.map(critLabel).join(" ; ")+" (note "+cr.map(function(k){return x.crit[k];}).join(", ")+")"
-      : DIMS[p.dim].nom+(x.pct&&x.pct[p.dim]!=null?" à "+Math.round(x.pct[p.dim])+" %":"");
-    var obj=cr.length ? "Atteindre au moins la note 3 sur "+(cr.length>1?"ces critères":"ce critère")
+      : DIMS[p.dim].nom+(PDp&&PDp[p.dim]!=null?" à "+Math.round(PDp[p.dim])+" %":"");
+    var obj=cr.length ? (x.grille===3 ? "Atteindre au moins la note 2 sur "+(cr.length>1?"ces questions":"cette question") : "Atteindre au moins la note 3 sur "+(cr.length>1?"ces critères":"ce critère"))
       : "Renforcer la dimension "+DIMS[p.dim].nom.toLowerCase();
     return {probleme:prob, objectif:obj, activites:p.action, indicateur:p.livrable, echeance:p.echeance};
+  });
+}
+
+
+/* ================= Grille de diagnostic · version 3 (v1.16) : structure Précision DIAG =================
+   Six axes, 46 questions notées de 0 à 3 (ou « NA »), chaque niveau décrit, chaque question pondérée de 1 à 3.
+   Score d'un axe = somme (poids × note) / somme (poids × 3), hors NA, en %. Score global = moyenne des six axes.
+   Chaque question est aussi rattachée à une des huit dimensions d'accompagnement (DIMS) : cela alimente le PDI,
+   la bibliothèque d'actions, les masterclasses et les rapports, qui gardent leurs règles. */
+var AXES3 = [
+  {id:"J", nom:"Juridique et gouvernance", court:"Juridique", obj:"Vérifier que l'entité existe légalement, fonctionne selon ses statuts et respecte ses obligations."},
+  {id:"O", nom:"Organisation et ressources humaines", court:"Organisation", obj:"Apprécier le pilotage, la répartition des rôles, les compétences et, pour les groupements, l'engagement des membres."},
+  {id:"C", nom:"Commercial et marché", court:"Commercial", obj:"Évaluer la connaissance du marché, la politique de prix, les circuits de vente et le suivi des clients."},
+  {id:"P", nom:"Production et opérations", court:"Production", obj:"Apprécier l'outil de production, l'approvisionnement, les stocks, la qualité et les conditions d'exploitation."},
+  {id:"F", nom:"Gestion financière et comptable", court:"Finances", obj:"Évaluer la tenue des comptes, la trésorerie, la connaissance des coûts et le contrôle interne."},
+  {id:"A", nom:"Accès au financement et partenariats", court:"Financement", obj:"Mesurer la capacité de l'entité à mobiliser un financement et à s'appuyer sur des partenaires."}
+];
+var IDX3_JUR = 0, IDX3_FIN = 4;
+var BAREME3 = [["Absent","Aucun dispositif ni pratique"],["Embryonnaire","Pratiques informelles, ponctuelles ou incomplètes"],["Partiel","Pratiques en place mais insuffisantes ou irrégulières"],["Maîtrisé","Pratiques structurées, appliquées et vérifiables"]];
+/* q : identifiant, s : libellé court, t : question (tx : variante GIE ou COOP), h : aide, lv : 4 niveaux décrits (0 à 3), w : poids,
+   r : recommandation, dim : dimension d'accompagnement (index DIMS), only : formes concernées (« collectif » = GIE, coopérative, association) */
+var Q3 = [
+ {id:"J1", dim:6, w:3, s:"Immatriculation (RCCM, NINEA)", t:"L'entité est-elle immatriculée et identifiée (RCCM, NINEA) ?", tx:{COOP:"La coopérative est-elle immatriculée au registre des sociétés coopératives et dispose-t-elle d'un NINEA ?"}, lv:["Aucune immatriculation","Démarches entamées, documents manquants","Immatriculée, documents incomplets ou non à jour","Immatriculation et NINEA à jour, copies disponibles"], r:"Régulariser l'immatriculation (greffe ou guichet de formalisation), obtenir le NINEA et classer les copies dans un dossier administratif."},
+ {id:"J2", dim:6, w:2, s:"Statuts et forme juridique", t:"Les statuts sont-ils écrits, conformes à l'Acte uniforme OHADA applicable et adaptés à l'activité ?", h:"Acte uniforme sur les sociétés commerciales et le GIE ; Acte uniforme sur les sociétés coopératives (SCOOPS, COOP-CA). Pour une entreprise individuelle : forme juridique adaptée à l'activité.", lv:["Pas de statuts ni de forme juridique choisie","Statuts types non adaptés ou introuvables","Statuts conformes mais en partie dépassés","Statuts conformes, à jour et connus des dirigeants"], r:"Mettre à jour les statuts (objet, capital, organes, dirigeants) ou choisir la forme juridique adaptée, puis les faire adopter."},
+ {id:"J3", dim:5, w:3, s:"Fonctionnement des organes", t:"Les organes de décision (gérance, associés, conseil) fonctionnent-ils comme prévu ?", tx:{GIE:"L'assemblée des membres, l'administrateur et le contrôle de gestion fonctionnent-ils comme prévu ?", COOP:"L'assemblée générale, l'organe d'administration et l'organe de surveillance fonctionnent-ils ?"}, h:"« NA » pour une entreprise individuelle sans associé.", lv:["Organes inexistants ou inactifs","Réunions rares, sans procès-verbal","Réunions tenues, procès-verbaux incomplets","Réunions régulières, PV signés, comptes approuvés chaque année"], r:"Établir le calendrier des réunions statutaires (au moins une assemblée annuelle d'approbation des comptes), rédiger et archiver les procès-verbaux."},
+ {id:"J4", dim:3, w:1, s:"Registres et documents", t:"Les registres et documents de l'entité (membres ou associés, délibérations, papiers administratifs) sont-ils tenus et archivés ?", lv:["Aucun registre, papiers dispersés","Registres partiels ou non à jour","Registres tenus avec quelques retards","Registres complets, à jour et archivés"], r:"Ouvrir et tenir le registre des membres ou associés et le registre des délibérations ; classer les papiers administratifs dans un classeur."},
+ {id:"J5", dim:6, w:2, s:"Conformité fiscale", t:"L'entité déclare-t-elle et paie-t-elle ses impôts et taxes dans les délais ?", h:"Régime fiscal selon le chiffre d'affaires ; attestation de régularité fiscale.", lv:["Aucune déclaration","Déclarations irrégulières, arriérés","Déclarations faites avec retards ponctuels","À jour, attestation de régularité fiscale disponible"], r:"Identifier le régime fiscal applicable, régulariser les déclarations en retard au centre des services fiscaux et demander l'attestation de régularité fiscale."},
+ {id:"J6", dim:6, w:2, s:"Conformité sociale", t:"Les travailleurs ont-ils des contrats écrits et sont-ils déclarés (IPRES, CSS) ?", h:"« NA » si l'entité n'emploie aucun salarié.", lv:["Personnel non déclaré, aucun contrat","Quelques contrats, pas de déclaration sociale","Déclarations partielles ou irrégulières","Tous les salariés sous contrat et déclarés, cotisations à jour"], r:"Établir des contrats écrits, déclarer les travailleurs (Inspection du travail, IPRES, CSS) et payer régulièrement les cotisations."},
+ {id:"J7", dim:6, w:2, s:"Autorisations et agréments", t:"L'entité dispose-t-elle des autorisations propres à son activité ?", h:"Exemples : autorisation FRA pour les produits alimentaires, agrément sanitaire, licence de transport.", lv:["Activité exercée sans les autorisations requises","Demandes en cours","Autorisations obtenues, certaines expirées","Toutes les autorisations valides"], r:"Recenser les autorisations exigées pour l'activité, déposer les demandes manquantes et suivre les dates de renouvellement."},
+
+ {id:"O1", dim:0, w:2, s:"Vision et planification", t:"L'entité a-t-elle des objectifs écrits et un plan d'affaires ou de développement ?", lv:["Aucun objectif, survie au jour le jour","Objectifs oraux, non partagés","Plan écrit mais ancien ou non suivi","Plan à jour, partagé et suivi"], r:"Élaborer ou actualiser un plan d'affaires sur 3 à 5 ans avec des objectifs chiffrés, et le présenter aux membres ou associés."},
+ {id:"O2", dim:5, w:2, s:"Organigramme et rôles", t:"Les rôles et responsabilités sont-ils définis (organigramme, fiches de poste) ?", lv:["Tout repose sur une personne","Rôles connus oralement","Organigramme existant, fiches de poste partielles","Organigramme et fiches de poste à jour, délégations claires"], r:"Formaliser un organigramme simple et des fiches de poste ; définir les délégations de signature et de décision."},
+ {id:"O3", dim:5, w:3, s:"Compétences des dirigeants", t:"Les dirigeants maîtrisent-ils la gestion et la technique du métier ?", lv:["Compétences très insuffisantes","Bonne technique, faibles en gestion","Bonnes compétences, quelques lacunes","Compétences solides en gestion et en technique"], r:"Former les dirigeants à la gestion (caisse, trésorerie, marketing) et organiser un coaching de suivi."},
+ {id:"O4", dim:5, w:2, s:"Personnel et motivation", t:"L'effectif est-il suffisant, qualifié, stable et motivé ?", lv:["Insuffisant ou non qualifié, forte rotation","Effectif juste, qualifications faibles","Effectif adapté, quelques postes fragiles","Effectif adapté, qualifié, stable et motivé"], r:"Évaluer les besoins par poste, recruter ou former sur les postes clés, et fidéliser par des règles de motivation claires."},
+ {id:"O5", dim:5, w:1, s:"Formation", t:"Existe-t-il un plan de formation du personnel ou des membres ?", h:"Le 3FPT et l'ONFP financent ou organisent des formations.", lv:["Aucune formation","Formations occasionnelles, sans plan","Plan de formation partiel","Plan annuel mis en œuvre et évalué"], r:"Établir un plan annuel de formation et solliciter les dispositifs publics de financement de la formation (3FPT, ONFP)."},
+ {id:"O6", dim:5, w:3, only:"collectif", s:"Engagement des membres", t:"Les membres participent-ils activement (cotisations, parts libérées, assiduité, utilisation des services) ?", lv:["Membres désengagés, cotisations impayées","Participation faible et irrégulière","Participation correcte, quelques retards","Membres assidus, cotisations et parts à jour"], r:"Mobiliser les membres, clarifier droits et obligations dans un règlement intérieur et suivre les cotisations dans un registre."},
+ {id:"O7", dim:5, w:2, s:"Information, transparence et dialogue", t:"Les membres, associés ou employés sont-ils informés régulièrement de la gestion et des résultats, et les différends se règlent-ils par le dialogue ?", lv:["Aucune information, conflits non traités","Information orale et occasionnelle","Comptes présentés une fois par an, dialogue informel","Rapports réguliers, comptes approuvés, règles de dialogue connues"], r:"Présenter les comptes et un rapport d'activité au moins une fois par an, faire un point régulier et prévoir une règle de règlement des différends."},
+ {id:"O8", dim:5, w:1, s:"Inclusion femmes et jeunes", t:"Les femmes et les jeunes sont-ils représentés dans les instances et les emplois ?", lv:["Aucune représentation","Présence marginale","Présence réelle, peu de responsabilités","Représentation équilibrée, y compris aux postes de décision"], r:"Fixer des objectifs de représentation des femmes et des jeunes dans les instances et les recrutements ; c'est aussi un critère de nombreux bailleurs."},
+
+ {id:"C1", dim:1, w:2, s:"Connaissance du marché", t:"L'entité connaît-elle son marché (clients cibles, tendances, saisonnalité) ?", lv:["Aucune connaissance formalisée","Connaissance intuitive","Étude partielle ou ancienne","Étude de marché récente et utilisée"], r:"Réaliser une étude de marché simple (enquête clients, relevé des prix, estimation de la demande) et l'actualiser chaque année."},
+ {id:"C2", dim:1, w:2, s:"Diversité de la clientèle", t:"La clientèle est-elle diversifiée, sans dépendance excessive à un client ?", lv:["Un seul client ou débouché","Deux ou trois clients font l'essentiel","Clientèle variée, un client dominant","Clientèle large et diversifiée"], r:"Prospecter de nouveaux segments (ménages, revendeurs, institutions, restauration) pour qu'aucun client ne dépasse un tiers du chiffre d'affaires."},
+ {id:"C3", dim:1, w:3, s:"Fixation des prix", t:"Les prix sont-ils fixés à partir du coût de revient et des prix du marché ?", lv:["Prix fixés sans calcul","Prix alignés sur les concurrents, coût inconnu","Coût de revient estimé, mal actualisé","Coût de revient calculé et marges suivies"], r:"Calculer le coût de revient de chaque produit (matières, main-d'œuvre, charges) et fixer les prix avec une marge cible."},
+ {id:"C4", dim:1, w:1, s:"Concurrence et positionnement", t:"L'entité connaît-elle ses concurrents et ce qui la distingue d'eux ?", lv:["Concurrence ignorée","Concurrents connus de nom","Analyse sommaire des forces et faiblesses","Positionnement clair et avantage reconnu"], r:"Dresser une fiche des principaux concurrents (prix, qualité, réseau) et formuler en une phrase l'avantage distinctif de l'entité."},
+ {id:"C5", dim:1, w:2, s:"Circuits de vente et accès aux marchés", t:"Les circuits de vente sont-ils organisés et l'entité va-t-elle chercher de nouveaux marchés (foires, B2B, marchés publics) ?", lv:["Ventes occasionnelles sans circuit","Vente directe limitée","Plusieurs circuits, peu de contrats","Circuits diversifiés, contrats avec les acheteurs, foires ou B2B"], r:"Structurer les circuits de vente (points de vente, revendeurs, acheteurs institutionnels), formaliser des accords écrits et préparer une foire ou une rencontre B2B."},
+ {id:"C6", dim:1, w:1, s:"Promotion et numérique", t:"L'entité fait-elle connaître ses produits (marque, emballage, WhatsApp Business, réseaux sociaux, paiement mobile) ?", lv:["Aucune action","Bouche-à-oreille uniquement","Quelques actions ponctuelles","Plan de communication actif, présence numérique entretenue"], r:"Créer une identité visuelle simple, animer un catalogue WhatsApp Business ou une page Facebook et accepter le paiement mobile."},
+ {id:"C7", dim:3, w:2, s:"Suivi des ventes", t:"Les ventes sont-elles enregistrées et analysées (factures, cahier des ventes, créances) ?", lv:["Aucun enregistrement","Enregistrement partiel, crédits non notés","Enregistrement complet, peu analysé","Ventes suivies par produit et par client chaque mois"], r:"Tenir un cahier ou un fichier des ventes et des créances, émettre des factures et analyser chaque mois les ventes par produit et par client."},
+ {id:"C8", dim:1, w:1, s:"Satisfaction et fidélisation", t:"L'entité recueille-t-elle l'avis des clients et organise-t-elle leur fidélisation ?", lv:["Jamais","Réclamations traitées au cas par cas","Avis recueillis de façon informelle","Satisfaction mesurée, actions de fidélisation suivies"], r:"Tenir un fichier clients, recueillir leurs avis et organiser une action de fidélisation (relance, remise, service après-vente)."},
+
+ {id:"P1", dim:2, w:3, s:"Équipements", t:"Les équipements de production sont-ils en bon état et suffisants ?", lv:["Absents ou hors d'usage","Vétustes, pannes fréquentes","Corrects, capacité limitée","Adaptés, entretenus et suffisants"], r:"Faire l'inventaire des équipements, chiffrer les besoins et établir un plan d'entretien ; donner la priorité à ceux qui limitent la production."},
+ {id:"P2", dim:2, w:2, s:"Site et foncier", t:"Le site d'activité est-il adapté et son occupation est-elle sécurisée ?", h:"Titre foncier, bail, délibération communale ou affectation.", lv:["Site inadapté ou occupation précaire","Site provisoire, sans document","Site convenable, document partiel","Site adapté, occupation sécurisée par un document"], r:"Sécuriser l'occupation du site (bail enregistré, délibération communale, titre) et planifier les aménagements nécessaires."},
+ {id:"P3", dim:2, w:2, s:"Approvisionnement", t:"Les approvisionnements (matières, intrants, marchandises) sont-ils réguliers et maîtrisés ?", lv:["Ruptures fréquentes","Achats au jour le jour, fournisseurs peu fiables","Fournisseurs identifiés, ruptures occasionnelles","Fournisseurs fiables, accords et stock de sécurité"], r:"Identifier au moins deux fournisseurs par intrant clé, négocier des accords et constituer un stock de sécurité."},
+ {id:"P4", dim:2, w:2, s:"Gestion des stocks", t:"Les stocks sont-ils suivis (fiches de stock, inventaires) ?", lv:["Aucun suivi","Suivi approximatif","Fiches de stock, inventaires irréguliers","Fiches à jour, inventaire périodique, pertes connues"], r:"Tenir des fiches de stock (entrées, sorties, solde) et faire un inventaire physique au moins chaque trimestre."},
+ {id:"P5", dim:2, w:2, s:"Qualité, hygiène et normes", t:"La qualité est-elle maîtrisée (procédures, hygiène, traçabilité, normes du secteur) ?", lv:["Aucune maîtrise","Contrôles ponctuels","Procédures écrites, appliquées en partie","Procédures appliquées, traçabilité, démarche de certification"], r:"Rédiger des procédures simples d'hygiène et de contrôle qualité, assurer la traçabilité par lot et viser la norme du secteur."},
+ {id:"P6", dim:2, w:2, s:"Organisation et capacité de production", t:"La production est-elle organisée et les capacités bien utilisées (et suffisantes si la demande augmente) ?", lv:["Moins de 25 % des capacités, aucune organisation","25 à 50 %, étapes peu organisées","50 à 75 %, organisation correcte","Plus de 75 %, production planifiée"], r:"Décrire les étapes de production, planifier selon les commandes et lever les goulots d'étranglement."},
+ {id:"P7", dim:2, w:1, s:"Environnement et sécurité", t:"Les déchets, la sécurité des travailleurs et l'impact environnemental sont-ils gérés ?", lv:["Aucune mesure","Mesures ponctuelles","Mesures en place, non formalisées","Plan de gestion appliqué (déchets, protection, prévention)"], r:"Organiser la gestion des déchets (valorisation, compostage), fournir les équipements de protection et former le personnel à la sécurité."},
+ {id:"P8", dim:2, w:1, s:"Eau, énergie et logistique", t:"L'accès à l'eau, à l'énergie et au transport est-il fiable et d'un coût maîtrisé ?", lv:["Contraintes bloquantes","Accès irrégulier, coûts élevés","Accès correct, coupures occasionnelles","Accès fiable, solutions de secours"], r:"Étudier les solutions d'autonomie (solaire, stockage d'eau, transport mutualisé) pour réduire les coûts et les interruptions."},
+
+ {id:"F1", dim:4, w:3, s:"Tenue de la comptabilité", t:"La comptabilité est-elle tenue (registre des recettes et des dépenses, système minimal de trésorerie ou SYSCOHADA selon le régime) ?", lv:["Aucun écrit","Cahier de recettes et dépenses incomplet","Comptabilité tenue avec retards ou erreurs","Comptabilité à jour, pièces classées"], r:"Mettre en place le journal de caisse puis une comptabilité adaptée au régime (système minimal de trésorerie ou SYSCOHADA), tenue chaque mois."},
+ {id:"F2", dim:4, w:3, s:"États financiers annuels", t:"Des états financiers annuels sont-ils produits, approuvés et déposés ?", h:"Bilan, compte de résultat, déclaration statistique et fiscale (DSF). « NA » pour un entreprenant non soumis.", lv:["Aucun état financier","Produits pour un besoin ponctuel","Produits chaque année, non approuvés ou non déposés","Produits, approuvés et déposés chaque année"], r:"Faire établir chaque année les états financiers et la DSF, les faire approuver et les déposer dans les délais."},
+ {id:"F3", dim:4, w:3, s:"Séparation des finances", t:"Les finances de l'entité sont-elles séparées de celles du promoteur, de la famille ou des membres ?", lv:["Caisse commune avec le ménage","Séparation théorique, mélanges fréquents","Séparation respectée avec quelques écarts","Séparation stricte, caisse et compte propres à l'entité"], r:"Séparer la caisse de l'entité (boîte dédiée, compte ou numéro mobile money), fixer une rémunération au promoteur et interdire les prélèvements non notés."},
+ {id:"F4", dim:4, w:3, s:"Gestion de la trésorerie", t:"La trésorerie est-elle suivie (caisse quotidienne, rapprochement bancaire, plan de trésorerie) ?", lv:["Aucun suivi","Brouillard de caisse irrégulier","Caisse et banque suivies, sans prévision","Suivi quotidien, rapprochements et plan de trésorerie"], r:"Tenir le journal de caisse chaque soir, rapprocher le relevé bancaire chaque mois et établir un plan de trésorerie qui anticipe les mois creux."},
+ {id:"F5", dim:4, w:2, s:"Coûts et rentabilité", t:"La rentabilité de chaque produit ou activité est-elle connue ?", lv:["Inconnue","Estimation globale","Calcul par activité, irrégulier","Compte d'exploitation par activité suivi"], r:"Établir un compte d'exploitation par activité pour repérer ce qui gagne et ce qui perd de l'argent."},
+ {id:"F6", dim:0, w:2, s:"Budget et suivi des résultats", t:"Un budget annuel est-il établi et les résultats sont-ils suivis (tableau de bord) ?", lv:["Pas de budget ni de suivi","Budget établi, non suivi","Résultats suivis en fin d'année","Tableau de bord mensuel, écarts analysés"], r:"Établir un budget annuel et tenir un tableau de bord mensuel de 3 à 5 indicateurs (ventes, marge, trésorerie, clients)."},
+ {id:"F7", dim:3, w:2, s:"Contrôle interne", t:"Existe-t-il des règles de contrôle (pièces justificatives, autorisation des dépenses, double signature, contrôle de caisse) ?", lv:["Aucune règle","Règles orales","Règles écrites, appliquées en partie","Règles appliquées, contrôles réguliers"], r:"Fixer par écrit qui autorise les dépenses, exiger une pièce pour chaque dépense et faire contrôler la caisse par une autre personne que le caissier."},
+ {id:"F8", dim:7, w:1, s:"Outils de gestion et numérique", t:"Quels outils de gestion sont utilisés (cahiers, tableur, application, sauvegarde des documents) ?", lv:["Aucun outil","Cahiers tenus irrégulièrement","Tableur, application ou cahiers bien tenus","Outil numérique utilisé chaque jour, documents sauvegardés"], r:"Passer des cahiers à un tableur ou une application de gestion sur smartphone, et sauvegarder les documents clés en ligne."},
+
+ {id:"A1", dim:4, w:2, s:"Relation bancaire ou IMF", t:"L'entité a-t-elle un compte en banque ou en IMF à son nom, utilisé régulièrement ?", lv:["Aucun compte","Compte ouvert, peu utilisé","Compte utilisé pour une partie des opérations","Compte actif, recettes et dépenses domiciliées"], r:"Ouvrir un compte au nom de l'entité et y domicilier les recettes pour bâtir un historique utile à une demande de crédit."},
+ {id:"A2", dim:4, w:2, s:"Historique de crédit", t:"L'entité a-t-elle un historique de crédit sain ?", lv:["Impayés en cours","Retards de remboursement passés","Aucun crédit à ce jour","Crédits remboursés sans incident"], r:"Régulariser les impayés éventuels et commencer par un petit crédit IMF remboursé sans incident pour constituer un historique."},
+ {id:"A3", dim:4, w:2, s:"Fonds propres et apport", t:"L'entité dispose-t-elle de fonds propres ou d'un apport mobilisable ?", lv:["Fonds propres nuls ou négatifs","Apport inférieur à 10 % des besoins","Apport de 10 à 20 % des besoins","Apport supérieur à 20 %, fonds propres positifs"], r:"Constituer un apport (épargne, libération du capital, mise en réserve des bénéfices) d'au moins 20 % des investissements visés."},
+ {id:"A4", dim:4, w:2, s:"Garanties", t:"L'entité peut-elle mobiliser des garanties (nantissement, caution, fonds de garantie) ?", lv:["Aucune garantie","Caution personnelle uniquement","Garanties partielles","Garanties suffisantes ou fonds de garantie envisageable"], r:"Recenser les garanties possibles (matériel, stocks, caution solidaire, dépôt) et étudier le recours à un fonds de garantie comme le FONGIP."},
+ {id:"A5", dim:4, w:2, s:"Dossier de financement", t:"L'entité a-t-elle un dossier de financement prêt (plan d'affaires, pièces administratives) ?", lv:["Aucun document","Idée de projet sans document","Plan d'affaires sommaire, pièces incomplètes","Plan d'affaires chiffré et pièces complètes"], r:"Constituer un dossier complet : plan d'affaires chiffré, pièces administratives, états financiers, factures pro forma."},
+ {id:"A6", dim:1, w:1, s:"Réseaux et partenaires", t:"L'entité est-elle membre d'organisations ou en lien avec des structures d'appui ?", h:"Faîtières, interprofessions, CCIAK, ADEPME, DER/FJ, ANPEJ, ONG, projets.", lv:["Isolée","Contacts ponctuels","Membre d'au moins une organisation","Réseau actif, partenariats en cours"], r:"Adhérer à la faîtière ou à l'interprofession de la filière et se faire connaître des structures d'appui."},
+ {id:"A7", dim:4, w:1, s:"Connaissance des dispositifs", t:"Les dirigeants connaissent-ils les dispositifs de financement et de subvention adaptés ?", lv:["Aucune connaissance","Connaissance vague","Connaissance de quelques dispositifs","Veille active, candidatures déjà déposées"], r:"Participer à une séance d'information sur les dispositifs adaptés au profil de l'entité et suivre les appels à projets."}
+];
+var QBY3 = {}; Q3.forEach(function(q){ QBY3[q.id]=q; });
+/* Correspondance entre les 47 critères de la grille 360° (v1.14) et les questions de la grille 3 :
+   sert à relier la bibliothèque d'actions et à reprendre les repères en wolof (sens proche, à valider). */
+var MAP23 = {"0-0":["O1"],"0-1":["O1"],"0-2":["O1"],"0-3":["F6"],"0-4":["O1"],
+ "1-0":["C1","C4"],"1-1":["C5"],"1-2":["C3"],"1-3":["C8"],"1-4":["C6"],"1-5":["C5","A6"],
+ "2-0":["P6"],"2-1":["P1"],"2-2":["P3"],"2-3":["P4"],"2-4":["P5"],"2-5":["P6","P1"],
+ "3-0":["J4"],"3-1":["C7","F1"],"3-2":["F1","F7"],"3-3":["C3","F5"],"3-4":["J4"],"3-5":["F7"],
+ "4-0":["F1"],"4-1":["F4"],"4-2":["F5"],"4-3":["F3"],"4-4":["A1"],"4-5":["A5"],
+ "5-0":["O3"],"5-1":["O2"],"5-2":["O5"],"5-3":["O4"],"5-4":["J3","O6","O7"],"5-5":["O7"],
+ "6-0":["J2"],"6-1":["J1"],"6-2":["J5"],"6-3":["J6"],"6-4":["J7"],"6-5":["P5","J7"],
+ "7-0":["F8"],"7-1":["F8"],"7-2":["C6"],"7-3":["C6"],"7-4":["F8"],"7-5":["F8"]};
+Object.keys(MAP23).forEach(function(k){ MAP23[k].forEach(function(id){ var q=QBY3[id], a=k.split("-"); if(q && !q.w2 && GRILLE[+a[0]] && GRILLE[+a[0]].cr[+a[1]]) q.w2=GRILLE[+a[0]].cr[+a[1]].w; }); });
+var CRITLINK3 = {}; Object.keys(CRITLINK).forEach(function(id){ var o=[]; CRITLINK[id].forEach(function(k){ (MAP23[k]||[]).forEach(function(q){ if(o.indexOf(q)<0) o.push(q); }); }); CRITLINK3[id]=o; });
+function crits3Of(l){ if(!l) return []; if(l.crit3) return l.crit3; if(CRITLINK3[l.id]) return CRITLINK3[l.id];
+  var o=[]; (l.crit||[]).forEach(function(k){ (MAP23[k]||[]).forEach(function(q){ if(o.indexOf(q)<0) o.push(q); }); }); return o; }
+
+/* Forme de l'entité pour adapter les questions : GIE, COOP (coopérative, association, union) ou PME */
+function type3(forme){ var f=String(forme||""); if(/\bGIE\b|GROUPEMENT/i.test(f)) return "GIE"; if(estCollectif(f)) return "COOP"; return "PME"; }
+function q3Applicable(q, forme){ return !q.only || (q.only==="collectif" && estCollectif(forme)); }
+function q3Text(q, forme){ return (q.tx && q.tx[type3(forme)]) || q.t; }
+function q3List(forme){ return Q3.filter(function(q){ return q3Applicable(q, forme); }); }
+function axe3Qs(ai, forme){ var id=AXES3[ai].id; return q3List(forme).filter(function(q){ return q.id.charAt(0)===id; }); }
+function v3(crit, id){ var v=crit?crit[id]:undefined; return (v===undefined||v===null||v==="")?null:v; }
+/* {pts, max, pct, faits, total, complet} d'un axe : points pondérés */
+function axeScore3(crit, ai, forme){
+  var pts=0, max=0, faits=0, qs=axe3Qs(ai, forme);
+  qs.forEach(function(q){ var v=v3(crit,q.id); if(v===null) return; faits++; if(v==="NA") return; pts+=q.w*Number(v); max+=q.w*3; });
+  return {pts:pts, max:max, pct: max? Math.round(pts/max*1000)/10 : null, faits:faits, total:qs.length, complet: faits===qs.length};
+}
+function pctAxes3(crit, forme){ return AXES3.map(function(_,ai){ return axeScore3(crit,ai,forme).pct; }); }
+/* Score par dimension d'accompagnement (8 DIMS), calculé à partir des mêmes réponses : il alimente le PDI */
+function pct8From3(crit, forme){
+  return DIMS.map(function(_,di){ var pts=0, max=0; q3List(forme).forEach(function(q){ if(q.dim!==di) return; var v=v3(crit,q.id); if(v===null||v==="NA") return; pts+=q.w*Number(v); max+=q.w*3; });
+    return max? Math.round(pts/max*1000)/10 : null; });
+}
+/* Segment suggéré : garde-fous (axes juridique ou finances sous 50 %), puis seuils de 50 et 75 % */
+function segmentV3(p){ var s=scoreGlobal(p); if(s===null) return null;
+  if(p[IDX3_JUR]<50 || p[IDX3_FIN]<50) return "A"; if(s<50) return "A"; if(s<=75) return "B"; return "C"; }
+function segReasonV3(p){ var s=scoreGlobal(p); if(s===null) return "";
+  var j=p[IDX3_JUR]<50, f=p[IDX3_FIN]<50;
+  if(j||f) return "Segment A : "+(j?"l'axe juridique et gouvernance ("+pc(p[IDX3_JUR])+")":"")+(j&&f?" et ":"")+(f?"l'axe gestion financière et comptable ("+pc(p[IDX3_FIN])+")":"")+(j&&f?" sont":" est")+" sous 50 % (garde-fou), quel que soit le score global ("+pc(s)+").";
+  if(s<50) return "Segment A : le score global ("+pc(s)+") est inférieur à 50 %.";
+  if(s<=75) return "Segment B : le score global ("+pc(s)+") est compris entre 50 et 75 %.";
+  return "Segment C : le score global ("+pc(s)+") dépasse 75 %."; }
+/* Scores par dimension d'accompagnement d'une entreprise ou d'un diagnostic, quelle que soit la grille (null pour l'ancienne grille) */
+function pdOf(x){ if(!x) return null; if(x.grille===3) return x.pct8||null; if(x.grille===2) return x.pct||null; return null; }
+function critMaxOf(x){ return x && x.grille===3 ? 3 : 4; }
+function grilleLabel(g){ return g===3 ? "Précision (0 à 3)" : g===2 ? "360° (0 à 4)" : "Ancienne (1 à 5)"; }
+
+/* États financiers sur deux exercices et ratios (facultatif, axe Finances) */
+var ETATS3 = [["ca","Chiffre d'affaires"],["charges","Charges d'exploitation totales"],["rn","Résultat net"],["dap","Dotations aux amortissements"],["cp","Capitaux propres"],["dfin","Dettes financières (emprunts)"],["tb","Total du bilan"],["stocks","Stocks"],["creances","Créances clients"],["treso","Trésorerie (caisse et banque)"],["fourn","Dettes fournisseurs"],["dct","Dettes à court terme (total)"]];
+function ratios3(f, prev){
+  var g=function(k){ var v=f?f[k]:null; return (v===""||v==null||isNaN(Number(v)))?null:Number(v); };
+  var ca=g("ca"), rn=g("rn"), dap=g("dap"), cp=g("cp"), dfin=g("dfin"), tb=g("tb"), st=g("stocks"), cr=g("creances"), tr=g("treso"), fo=g("fourn"), dct=g("dct"), ch=g("charges");
+  var caf=rn!=null ? rn+(dap||0) : null, caP=prev&&prev.ca!==""&&prev.ca!=null?Number(prev.ca):null;
+  var div=function(a,b){ return (a==null||b==null||b===0)?null:a/b; }, R=[];
+  var add=function(id,label,v,fmt,lvl,help){ R.push({id:id,label:label,v:v,fmt:fmt,lvl:v==null?null:lvl(v),help:help}); };
+  add("croiss","Croissance du chiffre d'affaires", ca!=null&&caP?(ca-caP)/caP:null,"pct",function(v){return v>=0.05?"good":v>=0?"warn":"crit";},"Par rapport à l'exercice précédent.");
+  add("marge","Marge nette",div(rn,ca),"pct",function(v){return v>=0.05?"good":v>=0?"warn":"crit";},"Résultat net / CA. Repère : 5 % ou plus.");
+  add("caf","Capacité d'autofinancement",caf,"money",function(v){return v>0?"good":"crit";},"Résultat net + dotations aux amortissements.");
+  add("auto","Autonomie financière",div(cp,tb),"pct",function(v){return v>=0.3?"good":v>=0.15?"warn":"crit";},"Capitaux propres / total du bilan. Repère : 30 % ou plus.");
+  add("endet","Endettement",(cp!=null&&cp<=0)?(dfin>0?Infinity:null):div(dfin,cp),"x",function(v){return v<=1?"good":v<=2?"warn":"crit";},"Dettes financières / capitaux propres. Repère : 1 ou moins.");
+  add("liq","Liquidité générale",div((st||0)+(cr||0)+(tr||0),dct),"x",function(v){return v>=1.2?"good":v>=1?"warn":"crit";},"(Stocks + créances + trésorerie) / dettes à court terme. Repère : 1,2 ou plus.");
+  add("dcli","Délai de paiement des clients",div(cr,ca)!=null?div(cr,ca)*360:null,"days",function(v){return v<=60?"good":v<=90?"warn":"crit";},"Créances clients / CA × 360. Repère : 60 jours ou moins.");
+  add("dfou","Délai de paiement des fournisseurs",div(fo,ch)!=null?div(fo,ch)*360:null,"days",function(){return "info";},"Dettes fournisseurs / charges × 360.");
+  add("remb","Capacité de remboursement",(caf>0&&dfin!=null)?dfin/caf:null,"yrs",function(v){return v<=3?"good":v<=5?"warn":"crit";},"Dettes financières / CAF, en années. Repère : 3 ans ou moins.");
+  add("bfr","Besoin en fonds de roulement d'exploitation",(st!=null||cr!=null||fo!=null)?(st||0)+(cr||0)-(fo||0):null,"money",function(){return "info";},"Stocks + créances clients − dettes fournisseurs.");
+  return R;
+}
+function fmtR3(v,f){ if(v==null) return "—"; if(v===Infinity) return "n.s."; var n=function(x,d){ return Number(x).toLocaleString("fr-FR",{maximumFractionDigits:d,minimumFractionDigits:d}).replace(/ | /g," "); };
+  return f==="pct"?n(v*100,1)+" %":f==="money"?money(Math.round(v)):f==="x"?n(v,2):f==="days"?n(v,0)+" j":f==="yrs"?n(v,1)+" ans":n(v,0); }
+
+/* Préparation aux financements : prérequis indicatifs observés dans le diagnostic (pas les critères officiels, à vérifier auprès de chaque guichet) */
+var GUICHETS3 = [
+ {id:"imf", nom:"Institutions de microfinance (IMF, mutuelles)", desc:"Crédit de proximité, souvent accessible aux GIE et aux petites entreprises.", req:[["J1",1],["A1",1],["A2",1],["F4",1]]},
+ {id:"banque", nom:"Crédit bancaire classique", desc:"Exige en général des comptes fiables, une relation bancaire et des garanties.", req:[["J1",3],["F1",2],["F2",2],["F3",2],["A1",2],["A2",2],["A4",2],["A5",2]]},
+ {id:"fongip", nom:"Garantie FONGIP (via une banque ou une IMF partenaire)", desc:"Garantie partielle du crédit ; le dossier passe par l'établissement prêteur.", req:[["J1",3],["J5",2],["F1",2],["A1",2],["A5",2]]},
+ {id:"der", nom:"DER/FJ – entrepreneuriat des femmes et des jeunes", desc:"Cible prioritaire : femmes et jeunes porteurs de projets.", req:[["J1",1],["O1",1],["A5",1]], cible:true},
+ {id:"adepme", nom:"ADEPME – appui et mise à niveau", desc:"Accompagnement technique, diagnostic et appui à la formalisation.", req:[["J1",1],["O1",1]]},
+ {id:"cps", nom:"Programmes à coûts partagés (ex. FSRP)", desc:"Subvention partielle avec apport ou crédit ; exigences environnementales et sociales.", req:[["J1",3],["A5",3],["A3",2],["A1",2],["P7",1],["O8",1]]},
+ {id:"agri", nom:"Financement agricole (ex. LBA)", desc:"Activités agro-sylvo-pastorales et halieutiques.", req:[["J1",2],["A1",1],["P2",2],["A5",2]], agri:true}
+];
+function eligibilite3(x){
+  var agri=/agri|élev|elev|avic|maraî|marai|pêche|peche|halieut|agroalim|sel/i.test(String((x.secteur||"")+" "+(x.activite||"")));
+  return GUICHETS3.filter(function(g){ return !g.agri || agri; }).map(function(g){
+    var miss=[]; g.req.forEach(function(r){ var v=v3(x.crit, r[0]), q=QBY3[r[0]]; if(!q || !q3Applicable(q, x.forme)) return;
+      if(v===null) miss.push(q.s+" (non noté)"); else if(v!=="NA" && Number(v)<r[1]) miss.push(q.s+" : note "+v+", "+r[1]+" attendu"); });
+    var n=g.req.length, ok=n-miss.length, r=ok/n;
+    return {g:g, miss:miss, ok:ok, n:n, st: r===1?{k:"ok",t:"Prérequis réunis"}: r>=0.6?{k:"warn",t:"Presque prêt"}:{k:"ko",t:"Non prêt"}};
   });
 }
