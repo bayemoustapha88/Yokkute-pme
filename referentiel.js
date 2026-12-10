@@ -212,25 +212,29 @@ var LIB = [
 ];
 /* Masterclasses du parcours : titre, classeur des participants, segments (rec = recommandée, bes = selon le diagnostic) */
 var MC = {
- MC1:{t:"Tenir sa caisse et connaître son vrai prix", rec:["A","B"], bes:[]},
+ MC1:{t:"Tenir sa caisse et connaître son vrai prix", rec:["A","B"], bes:["C"]},
  MC2:{t:"Piloter sa trésorerie et préparer son crédit", rec:["B","C"], bes:["A"]},
  MC3:{t:"Vendre plus et se faire payer", rec:["A","B"], bes:["C"]},
- MC4:{t:"Fixer son cap : objectifs et plan d'action", rec:["B","C"], bes:[]},
+ MC4:{t:"Fixer son cap : objectifs et plan d'action", rec:["B","C"], bes:["A"]},
  MC5:{t:"Déléguer et organiser son équipe", rec:["B","C"], bes:["A"]},
- MC6:{t:"Se formaliser : pourquoi et comment", rec:["A"], bes:["B"]},
- MC7:{t:"Tenir ses comptes et payer le juste impôt", rec:["B","C"], bes:[]},
+ MC6:{t:"Se formaliser : pourquoi et comment", rec:["A"], bes:["B","C"]},
+ MC7:{t:"Tenir ses comptes et payer le juste impôt", rec:["B","C"], bes:["A"]},
  MC8:{t:"Employeur en règle", rec:["C"], bes:["A","B"]},
  MC9:{t:"Le numérique au service de mon entreprise", rec:["A","B"], bes:["C"]},
- MC10:{t:"Accéder aux marchés publics", rec:["C"], bes:[]},
+ MC10:{t:"Accéder aux marchés publics", rec:["C"], bes:["B"]},
  MC11:{t:"Dynamique organisationnelle et gestion participative", rec:["A","B"], bes:["C"], collectif:true},
  MC12:{t:"Produire mieux : organisation, qualité et normes", rec:["B","C"], bes:["A"]},
- MC13:{t:"Vendre au-delà de son marché : foires, B2B et export", rec:["C"], bes:["B"]}
+ MC13:{t:"Vendre au-delà de son marché : foires, B2B et export", rec:["C"], bes:["A","B"]}
 };
 var MC_POURQUOI = {
  A:{MC12:"Si l'entreprise produit ou transforme : hygiène, contrôle qualité, organisation de l'atelier", MC11:"Pour les GIE, coopératives et associations : assemblée, rôles, caisse transparente", MC2:"Épargne et compte IMF ; mois creux et pics de saisonnalité", MC5:"Si l'entreprise dépend trop de son promoteur", MC8:"Si l'activité exige une autorisation (FRA, licence, agrément)"},
  B:{MC13:"Si l'entreprise est prête à exposer : foires, salons, rencontres B2B", MC11:"Pour les GIE, coopératives et associations : autodiagnostic et plan d'action voté en AG", MC6:"Si le RCCM manque ou si la forme juridique doit changer", MC8:"Si l'entreprise emploie du personnel"},
  C:{MC11:"Groupement qui prépare une extension ou un gros financement : statuts et règlement à jour", MC3:"Créances clients, référencement chez des distributeurs", MC9:"Tableur de suivi des ventes et du stock"}
 };
+/* v1.19 : motifs des masterclasses ajoutées « selon le diagnostic » */
+Object.assign(MC_POURQUOI.A, {MC4:"Pour écrire un premier plan d'action et suivre quelques indicateurs chaque mois", MC7:"Si l'entreprise doit régulariser sa fiscalité ou faire établir ses états financiers", MC13:"Si l'entreprise prépare une première foire ou un premier salon"});
+Object.assign(MC_POURQUOI.B, {MC10:"Si l'entreprise vise des marchés publics : dossier administratif à tenir à jour"});
+Object.assign(MC_POURQUOI.C, {MC1:"Si le classement des pièces, la séparation des caisses ou le prix de revient restent fragiles", MC6:"Si la forme juridique doit évoluer avec la croissance"});
 function mcFichier(code){ return code+"_Outils_participants.xlsx"; }
 /* Masterclass qui outille une action du PDI : d'abord la dimension Numérique et les actions de marchés publics, puis le module. */
 function mcOf(p){
@@ -374,6 +378,19 @@ function benef(f){ return (f && f.caMois!=null && f.charges!=null && f.caMois!==
   [L(4,["B","C"],{},"M4","Recenser les garanties mobilisables et préparer une demande de garantie (FONGIP ou caution solidaire)","Liste des garanties et dossier de garantie prêts","Coaching dossier + mise en relation","CADE, FONGIP, banques",4,"complementaire","relation",""),["A4"],"MC2"],
   [L(4,["A","B","C"],{},"M4","Participer à une séance d'information sur les dispositifs de financement adaptés et suivre les appels à projets","Participation et liste des dispositifs ciblés","Séance collective","CADE, DER/FJ, ADEPME, FONGIP",1,"rapide","formation",""),["A7"],"MC2"]
 ].forEach(function(x){ x[0].crit3=x[1]; if(x[2]) x[0].mc=x[2]; LIB.push(x[0]); });
+/* v1.19 : six actions ajoutées et segments élargis, pour que chaque question de la grille à huit axes ait une action dans chaque segment.
+   MAJ_LIB19 sert aussi à mettre à jour la bibliothèque déjà enregistrée : on ajoute seulement des segments, sans rien retirer ni toucher au texte. */
+[
+  [L(1,["B","C"],{},"M3","Analyser le marché et la concurrence (clients, prix pratiqués, points forts des concurrents) et choisir deux segments de clientèle à développer","Fiche marché et concurrence, segments retenus","Coaching sur site","CADE",3,"essentiel","modele","Fiche d'analyse du marché"),["C1","C4"],null],
+  [L(1,["B","C"],{},"M3","Élaborer un plan de communication annuel avec un budget : supports, foires, réseaux sociaux, une action par trimestre","Plan de communication et budget","Coaching sur site","CADE",3,"complementaire","modele","Canevas de plan de communication"),["C6","N2"],null],
+  [L(2,["B","C"],{},"CI","Formaliser les approvisionnements : accords écrits avec deux ou trois fournisseurs et calendrier d'achats selon la campagne","Accords fournisseurs et calendrier d'achats","Coaching sur site","CADE",3,"essentiel","outil","Calendrier d'approvisionnement"),["P3"],null],
+  [L(2,["A"],{},"CI","Repérer les coupures d'eau et d'électricité et prévoir une solution de secours (réserve d'eau, groupe partagé, horaires adaptés)","Solution de secours en place","Coaching sur site","CADE",2,"rapide","coaching",""),["P8"],null],
+  [L(4,["B","C"],{},"M4","Domicilier les recettes sur un compte bancaire ou IMF au nom de l'entreprise et suivre le relevé chaque mois","Relevés mensuels au nom de l'entreprise","Coaching + mise en relation","CADE, banques et IMF partenaires",3,"essentiel","relation",""),["A1","A2"],"MC2"],
+  [L(0,["A"],{},"M2","Écrire avec le conseiller un plan d'action d'une page : trois objectifs, les activités, le responsable, la date et les principaux risques à surveiller","Plan d'action d'une page affiché","Coaching sur site","CADE",2,"essentiel","modele","Plan d'action d'une page (modèle TAXAWU M2)"),["S1","S4","O1"],null]
+].forEach(function(x){ x[0].crit3=x[1]; if(x[2]) x[0].mc=x[2]; LIB.push(x[0]); });
+var MAJ_LIB19 = {L103:["A"], L109:["C"], L113:["C"], L114:["C"], L116:["B"], L118:["A"], L123:["A"], L130:["C"], L141:["C"], L147:["A"], L152:["A"], L153:["A"], L154:["C"], L164:["A"]};
+function majLib19(l){ var a=MAJ_LIB19[l.id]; if(!a || l.maj19) return false; a.forEach(function(sg){ if(l.segs.indexOf(sg)<0) l.segs.push(sg); }); l.segs.sort(); l.maj19=true; return true; }
+LIB.forEach(majLib19);
 var LIB_DEFAUT = JSON.parse(JSON.stringify(LIB));
 var FILIERES = ["Transformation agroalimentaire","Agriculture et maraîchage","Élevage et aviculture","Pêche et produits halieutiques","Sel","Commerce","Services","Artisanat (couture, menuiserie, coiffure)","BTP et matériaux","Transport et logistique","Autre"];
 var FORMES = ["Informelle","Entreprise individuelle","GIE","SUARL","SARL","SA","SCOOPS / Coopérative","Association"];
@@ -585,6 +602,8 @@ var MAP23 = {"0-0":["O1"],"0-1":["S1"],"0-2":["S2"],"0-3":["S3","F6"],"0-4":["S4
  "7-0":["N1"],"7-1":["F8"],"7-2":["N2"],"7-3":["N3"],"7-4":["N4"],"7-5":["N5"]};
 Object.keys(MAP23).forEach(function(k){ MAP23[k].forEach(function(id){ var q=QBY3[id], a=k.split("-"); if(q && !q.w2 && GRILLE[+a[0]] && GRILLE[+a[0]].cr[+a[1]]) q.w2=GRILLE[+a[0]].cr[+a[1]].w; }); });
 var CRITLINK3 = {}; Object.keys(CRITLINK).forEach(function(id){ var o=[]; CRITLINK[id].forEach(function(k){ (MAP23[k]||[]).forEach(function(q){ if(o.indexOf(q)<0) o.push(q); }); }); CRITLINK3[id]=o; });
+if(CRITLINK3.L102 && CRITLINK3.L102.indexOf("O1")<0) CRITLINK3.L102.unshift("O1");
+if(CRITLINK3.L103 && CRITLINK3.L103.indexOf("S5")<0) CRITLINK3.L103.push("S5");
 function crits3Of(l){ if(!l) return []; if(l.crit3) return l.crit3; if(CRITLINK3[l.id]) return CRITLINK3[l.id];
   var o=[]; (l.crit||[]).forEach(function(k){ (MAP23[k]||[]).forEach(function(q){ if(o.indexOf(q)<0) o.push(q); }); }); return o; }
 
@@ -667,16 +686,31 @@ function eligibilite3(x){
 
 /* ================= Plan d'actions de l'entreprise (v1.18, modèle Précision DIAG) =================
    x : {crit, forme, plan:{actions:{id:{t,prio,delai,resp,statut,inc}}, custom:[{id,t,ax,prio,delai,resp,statut,inc}]}}.
-   Chaque question notée 0, 1 ou 2 propose sa recommandation ; les 12 actions de niveau 0 ou 1 au plus fort enjeu sont retenues d'office. Priorité : poids × écart (6 et plus : haute, 3 et plus : moyenne). */
+   Chaque question notée 0, 1 ou 2 propose sa recommandation ; sont retenues d'office les actions de niveau 0 ou 1 que le PDI accompagne, complétées jusqu'à 12 par celles au plus fort enjeu, et au moins une action pour chaque action du PDI. Priorité : poids × écart (6 et plus : haute, 3 et plus : moyenne). */
 var PLAN3_MAX = 12;
 function planActions3(x, onlyInc){
-  var P=x.plan||{}, A=P.actions||{}, out=[];
+  var P=x.plan||{}, A=P.actions||{}, out=[], PD=x.pdi||[];
+  var appui=function(k){ for(var i=0;i<PD.length;i++){ var c=PD[i].crits||critsOf({id:PD[i].lib},{grille:3}); if(c.indexOf(k)>=0) return i; } return -1; };
   q3List(x.forme).forEach(function(q){ var v=v3(x.crit,q.id); if(v===null||v==="NA"||Number(v)>=3) return; v=Number(v);
     var raw=q.w*(3-v), o=A[q.id]||{};
-    out.push({key:q.id, q:q, v:v, auto:true, ax:axeIdx3(q), t:o.t!=null&&o.t!==""?o.t:q.r, prio:o.prio||(raw>=6?"Haute":raw>=3?"Moyenne":"Basse"), delai:o.delai||DELAIS3[q.d||"M"], resp:o.resp||"", statut:o.statut||"À faire", inc:o.inc!=null?!!o.inc:null, raw:raw}); });
+    out.push({key:q.id, q:q, v:v, auto:true, ax:axeIdx3(q), t:o.t!=null&&o.t!==""?o.t:q.r, prio:o.prio||(raw>=6?"Haute":raw>=3?"Moyenne":"Basse"), delai:o.delai||DELAIS3[q.d||"M"], resp:o.resp||"", statut:o.statut||"À faire", fait:o.fait||null, inc:o.inc!=null?!!o.inc:null, raw:raw, appui:appui(q.id)}); });
   /* Retenues d'office : les PLAN3_MAX actions de niveau 0 ou 1 au plus fort enjeu (poids × écart) ; les autres restent proposées */
-  out.filter(function(a){ return a.v<=1; }).sort(function(a,b){ return b.raw-a.raw || b.q.w-a.q.w; }).forEach(function(a,i){ a.rang=i; });
-  out.forEach(function(a){ if(a.inc===null) a.inc = a.rang!=null && a.rang<PLAN3_MAX; });
-  (P.custom||[]).forEach(function(c){ out.push({key:c.id, auto:false, ax:c.ax==null?0:c.ax, t:c.t||"", prio:c.prio||"Moyenne", delai:c.delai||DELAIS3.M, resp:c.resp||"", statut:c.statut||"À faire", inc:c.inc!=null?!!c.inc:true, raw:0}); });
+  /* Rang : d'abord les questions de niveau 0 ou 1 que le PDI accompagne, puis l'enjeu (poids × écart) */
+  out.filter(function(a){ return a.v<=1; }).sort(function(a,b){ return ((b.appui>=0)-(a.appui>=0)) || b.raw-a.raw || b.q.w-a.q.w; }).forEach(function(a,i){ a.rang=i; });
+  var dft=out.filter(function(a){ return a.inc===null; });
+  dft.forEach(function(a){ a.inc = a.rang!=null && (a.rang<PLAN3_MAX || a.appui>=0); });
+  /* Chaque action du PDI a au moins une action correspondante retenue dans le plan */
+  PD.forEach(function(p){ var c=p.crits||critsOf({id:p.lib},{grille:3}), L2=out.filter(function(a){ return c.indexOf(a.key)>=0; });
+    if(L2.length && !L2.some(function(a){ return a.inc; })){ var b=L2.filter(function(a){ return dft.indexOf(a)>=0; }).sort(function(x,y){ return y.raw-x.raw; })[0]; if(b){ b.inc=true; if(b.appui<0) b.appui=PD.indexOf(p); } } });
+  (P.custom||[]).forEach(function(c){ out.push({key:c.id, auto:false, ax:c.ax==null?0:c.ax, t:c.t||"", prio:c.prio||"Moyenne", delai:c.delai||DELAIS3.M, resp:c.resp||"", statut:c.statut||"À faire", fait:c.fait||null, inc:c.inc!=null?!!c.inc:true, raw:0, appui:-1}); });
   return out.filter(function(a){ return !onlyInc || a.inc; }).sort(function(a,b){ return PRIO3.indexOf(a.prio)-PRIO3.indexOf(b.prio) || b.raw-a.raw; });
+}
+
+/* ---------- Suivi du plan d'actions (v1.19) : date limite selon l'échéance, avancement ---------- */
+function planDue3(a, base){ var m=/^Court/.test(a.delai)?3:/^Long/.test(a.delai)?12:6; return addDur(base||TODAY, m, "mois"); }
+function planOfEnt(e){ return (e && e.grille===3 && e.crit) ? planActions3({crit:e.crit, forme:e.forme, plan:e.plan, pdi:e.pdi}, true) : []; }
+function planStats3(e){
+  var L=planOfEnt(e), r={n:L.length, fait:0, cours:0, afaire:0, retard:0, L:L};
+  L.forEach(function(a){ a.due=planDue3(a, e.diagDate); if(a.statut==="Réalisée") r.fait++; else { if(a.statut==="En cours") r.cours++; else r.afaire++; if(a.due<TODAY) r.retard++; } });
+  r.pct=r.n?Math.round(r.fait/r.n*100):null; return r;
 }

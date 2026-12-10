@@ -448,3 +448,7 @@ body{font-size:1rem}
   #print .rp-cover h1{font-size:30pt;color:#fff}
   #print .rp table.kv td{border:0}
 }
+
+/* ===== v1.19 : avancement du plan d'actions ===== */
+.pbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 4px}
+.pbar>i{display:block;height:100%;background:var(--accent);border-radius:4px}

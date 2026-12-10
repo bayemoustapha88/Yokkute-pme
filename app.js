@@ -401,7 +401,7 @@ function vFiche(){
   var tk=TACHES.filter(function(t){ return t.entrepriseId===e.id && t.statut!=="Fait"; });
   if(tk.length){ h+='<section class="card"><h2>Tâches en cours sur cette entreprise</h2>'; tk.forEach(function(t){ h+='<div class="row between"><span><b>'+esc(t.titre)+'</b> <span class="small muted">· '+esc(court(t.assigneA))+' · échéance '+fd(t.echeance)+'</span></span>'+stat(t.statut)+'</div>'; }); h+='</section>'; }
   if(!e.notes){ h+='<section class="card"><h2>Profil de maturité</h2><p class="empty">Pas encore de diagnostic. Il se fait sur site et fonctionne sans connexion.</p></section>'; return h+vHistDiag(e)+vDelete(e); }
-  if(e.grille===3 && e.pct){ h+=profil3HTML(e); }
+  if(e.grille===3 && e.pct){ h+=profil3HTML(e)+planFicheHTML(e); }
   else if(e.grille===2 && e.pct){ var gsc=scoreGlobal(e.pct), mt=maturite(gsc);
     h+='<div class="grid g2"><section class="card"><div class="row between"><h2>Profil de maturité</h2><span class="small muted">Diagnostic du '+fd(e.diagDate)+'</span></div>'+radar(e.pct,true)+
       '<p class="small">Score global <b class="num">'+pc(gsc)+'</b>'+(mt?' · <b>'+mt.nom+'</b> : '+mt.txt:'')+' '+segReasonV2(e.pct)+(e.override?' Segment retenu par le conseiller : '+e.override+(e.overj?' ('+esc(e.overj)+')':'')+'.':'')+'</p>'+
@@ -880,7 +880,7 @@ function vVisite(){
     (e.fin&&e.fin.caMois?'<p class="small muted">Référence au diagnostic : '+money(e.fin.caMois)+' par mois.</p>':'')+'</section>';
   h+='<section class="card"><h3>Avancement des actions du PDI</h3><p class="small muted">Vérifiez chaque livrable sur place avant de changer son statut.</p>';
   (e.pdi||[]).forEach(function(p,i){ h+='<div class="row between" style="flex-wrap:nowrap;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)"><div style="min-width:0"><b>'+esc(p.action)+'</b><div class="small muted">'+(p.nature?NATURES[p.nature]+' · ':'')+modShort(p.module)+' · livrable : '+esc(p.livrable)+' · échéance '+fd(p.echeance)+(p.statut!=="Fait"&&p.echeance<TODAY?' <b class="ko">(en retard)</b>':'')+'</div>'+mcLiens(p)+piecesHTML(e, p.pid?"p:"+p.pid:"p:-", i)+'</div><select data-vs="'+i+'" style="width:auto;flex:none" aria-label="Statut">'+["À faire","En cours","Fait"].map(function(x){return '<option'+(x===d.statuts[i]?" selected":"")+'>'+x+'</option>';}).join("")+'</select></div>'; });
-  h+='</section><section class="card"><h3>Appréciation globale</h3><div class="choice">'+["Vert","Orange","Rouge"].map(function(f){return '<label><input type="radio" name="vfeu" value="'+f+'"'+(d.feu===f?" checked":"")+'>'+feuChip(f)+'</label>';}).join("")+'</div>'+
+  h+='</section>'+visPlanHTML(e, d)+'<section class="card"><h3>Appréciation globale</h3><div class="choice">'+["Vert","Orange","Rouge"].map(function(f){return '<label><input type="radio" name="vfeu" value="'+f+'"'+(d.feu===f?" checked":"")+'>'+feuChip(f)+'</label>';}).join("")+'</div>'+
     '<p class="small muted">Vert : dans les temps · Orange : retard rattrapable · Rouge : blocage.</p><label class="f">Observations et obstacles rencontrés<textarea id="vobs" placeholder="Ce qui a avancé, ce qui bloque, ce que le promoteur demande…">'+esc(d.obs)+'</textarea></label></section>';
   return h+'<div class="row between"><span></span><button class="btn primary" data-act="savevisite">Enregistrer la visite</button></div>';
 }
@@ -1161,6 +1161,7 @@ DB.listen("bibliotheque", function(docs){
     var have={}; LIB.forEach(function(l){ have[l.id]=1; });
     var manq=LIB_DEFAUT.filter(function(l){ return !have[l.id]; });
     if(manq.length){ manq.forEach(function(l){ LIB.push(JSON.parse(JSON.stringify(l))); }); if(isOwner() && !LOADED.migr){ LOADED.migr=true; manq.forEach(function(l){ DB.save("bibliotheque", l.id, l); }); } }
+    var maj=LIB.filter(majLib19); if(maj.length && isOwner() && !LOADED.maj19){ LOADED.maj19=true; maj.forEach(function(l){ DB.save("bibliotheque", l.id, l); }); }
     LIB.sort(function(a,b){ return (a.ordre||0)-(b.ordre||0) || (Number(String(a.id).slice(1))||1e9)-(Number(String(b.id).slice(1))||1e9) || (a.id<b.id?-1:1); }); }
   refresh(); });
 DB.onStatus(status);
@@ -1214,6 +1215,7 @@ document.addEventListener("click", function(ev){
   else if(a==="demodel"){ S.confirmDemo=true; render(); }
   else if(a==="demodelno"){ S.confirmDemo=false; render(); }
   else if(a==="demodelok"){ demoDelete(); }
+  else if(a==="dosplan"){ openDossier(t.getAttribute("data-id"), "pdi"); }
   else if(a==="dostab"){ S.dos.tab=t.getAttribute("data-tab"); S.confirmDraft=null; render(); window.scrollTo(0,0); }
   else if(a==="dosaxe"){ S.dos.axe=Number(t.getAttribute("data-axe")); S.dos.tab="quest"; render(); var qn=document.querySelector(".dtabs"); if(qn) window.scrollTo(0, Math.max(0, qn.getBoundingClientRect().top+window.scrollY-8)); }
   else if(a==="dossuivi"||a==="doscorr"){ var es=byId(S.dos.id); if(!canEdit(es)) return; if(getDraft(es.id)){ toast("Un brouillon est déjà en cours pour cette entreprise."); return; }
@@ -1243,11 +1245,11 @@ document.addEventListener("click", function(ev){
     else item={lib:null, dim:dim, module:"CI", reco:recoText("CI"), action:"", livrable:"", modalite:"Coaching sur site", partenaire:"CADE", debut:TODAY, duree:3, unite:"mois", echeance:addDur(TODAY,3,"mois"), type:"complementaire", nature:"coaching", outil:"", statut:"À faire"};
     var pos=k2.charAt(0)==="i"?Number(k2.slice(1))+1:e3.pdi.length; e3.pdi.splice(pos,0,item); S.addFor=null; saveEnt(e3); render(); toast(a==="addfree"?"Action libre ajoutée : complétez-la.":"Action ajoutée au PDI."); }
   else if(a==="validpdi"){ var e4=byId(S.id); e4.pdiValide=TODAY; saveEnt(e4); journal("pdi_valide", e4, "PDI validé ("+e4.pdi.length+" actions)"); toast("PDI validé."); render(); }
-  else if(a==="visite"){ var e5=byId(t.getAttribute("data-id")); S.vis={date:TODAY, next:addDur(TODAY,1,"mois"), feu:e5.feu||"Vert", obs:"", ca:null, statuts:(e5.pdi||[]).map(function(p){return p.statut;})}; go("visite", e5.id); }
+  else if(a==="visite"){ var e5=byId(t.getAttribute("data-id")); S.vis={date:TODAY, next:addDur(TODAY,1,"mois"), feu:e5.feu||"Vert", obs:"", ca:null, statuts:(e5.pdi||[]).map(function(p){return p.statut;}), plan:planOfEnt(e5).reduce(function(o,x){ o[x.key]=x.statut; return o; },{})}; go("visite", e5.id); }
   else if(a==="savevisite"){ var e6=byId(S.id), v=S.vis, faites=0;
     e6.visites=(e6.visites||[]).concat([{date:v.date, feu:v.feu, obs:v.obs||"Visite de suivi.", ca:v.ca||null, auteur:ME.email, prochaine:v.next}]).sort(function(x,y){return x.date<y.date?-1:1;});
     e6.feu=v.feu; v.statuts.forEach(function(s,i){ var p=e6.pdi[i]; if(!p) return; if(s==="Fait" && p.statut!=="Fait"){ p.dateFait=v.date; p.faitPar=ME.email; faites++; } if(s!=="Fait"){ p.dateFait=null; } p.statut=s; });
-    saveEnt(e6); journal("visite", e6, "Visite de suivi · feu "+v.feu+(faites?" · "+faites+" action(s) réalisée(s)":"")+(v.ca?" · CA du mois "+money(v.ca):""));
+    var pf=majPlanVisite(e6, v); saveEnt(e6); journal("visite", e6, "Visite de suivi · feu "+v.feu+(faites?" · "+faites+" action(s) réalisée(s)":"")+(pf?" · "+pf+" action(s) du plan réalisée(s)":"")+(v.ca?" · CA du mois "+money(v.ca):""));
     toast("Visite enregistrée."); go("fiche", e6.id); }
   else if(a==="newtask"){ S.newTask={titre:"", type:"Diagnostic", axe:"A1", typeAction:"", priorite:"Normale", recurrence:"", assigneA:isMgr()?OWNER:ME.email, echeance:addDur(TODAY,2,"semaines"), entrepriseId:"", description:"", attribuer:isMgr()}; render(); }
   else if(a==="tvue"){ S.tf.vue=t.getAttribute("data-v"); render(); }
@@ -1299,7 +1301,7 @@ document.addEventListener("change", function(ev){
   if(t.hasAttribute("data-conf")){ S.imp.conflits[Number(t.getAttribute("data-conf"))].choix=t.value; return; }
   if(t.hasAttribute("data-pa") && S.dos){ var tr=t.closest("tr"), k=tr.getAttribute("data-key"), f=t.getAttribute("data-pa"), ep=byId(S.dos.id), dp=dosD(ep), pp=planOfD(ep,dp);
     var val=f==="inc"?t.checked:f==="ax"?Number(t.value):t.value, o=tr.getAttribute("data-auto")==="1"?(pp.actions[k]=pp.actions[k]||{}):pp.custom.filter(function(c){ return c.id===k; })[0];
-    if(o){ o[f]=val; if(dp.saved) saveEnt(ep); else saveDraft(); } if(f!=="t" && f!=="resp") render(); return; }
+    if(o){ o[f]=val; if(f==="statut") o.fait=val==="Réalisée"?TODAY:null; if(dp.saved) saveEnt(ep); else saveDraft(); } if(f!=="t" && f!=="resp") render(); return; }
   if(d && t.hasAttribute("data-dtype")){ var T3=TYPES3[t.value]; if(T3.formes.indexOf(d.forme)<0) d.forme=T3.formes[0]; saveDraft(); render(); return; }
   if(d && t.hasAttribute("data-dforme")){ d.forme=t.value; saveDraft(); render(); return; }
   if(d && t.hasAttribute("data-ddate")){ d.date=t.value||TODAY; saveDraft(); render(); return; }
@@ -1342,6 +1344,7 @@ document.addEventListener("change", function(ev){
     if(k3==="statut"){ if(p.statut==="Fait" && old2!=="Fait"){ p.dateFait=TODAY; p.faitPar=ME.email; journal("action_faite", e, "Action réalisée : "+p.action); } if(p.statut!=="Fait") p.dateFait=null; }
     saveEnt(e); if(["statut","duree","unite","debut","echeance","module"].indexOf(k3)>=0) render(); return; }
   if(t.id==="obj"){ var eo=byId(S.id); eo.objectif=t.value; saveEnt(eo); return; }
+  if(t.hasAttribute("data-vp")){ S.vis.plan[t.getAttribute("data-vp")]=t.value; return; }
   if(t.hasAttribute("data-vs")){ S.vis.statuts[Number(t.getAttribute("data-vs"))]=t.value; return; }
   if(t.name==="vfeu"){ S.vis.feu=t.value; return; }
   if(t.id==="vdate"){ S.vis.date=t.value; return; }
@@ -1720,11 +1723,11 @@ function dosPPT(e, d){
     {k:"text",x:6.9,y:1.6,w:5.9,h:0.5,paras:[{t:"Points faibles prioritaires (niveaux 0 et 1)",sz:16,b:true,color:"B03F2C"}]},{k:"text",x:6.9,y:2.1,w:5.9,h:4.6,paras:bl(st.faibles,0)}])});
   var RF=Rr.map(function(r,i){ return (r.v==null&&Rp[i].v==null)?null:[r.label, fmtR3(Rp[i].v,r.fmt), fmtR3(r.v,r.fmt), {good:"Bon",warn:"À surveiller",crit:"Critique"}[r.lvl]||""]; }).filter(Boolean);
   if(RF.length) S2.push({items:head("Indicateurs financiers","États financiers des deux derniers exercices").concat([{k:"table",x:0.6,y:1.9,colW:[5.4,2.2,2.2,2.3],sz:12,head:["Ratio",String(y-1),String(y),"Appréciation"],rows:RF}])});
-  var PLA=planActions3({crit:d.crit, forme:forme, plan:d.plan}, true);
+  var PLA=planActions3({crit:d.crit, forme:forme, plan:d.plan, pdi:pd}, true);
   if(PLA.length) S2.push({items:head("Plan d'actions prioritaires",PLA.length+" action(s) retenue(s) par l'entreprise"+(PLA.length>8?" · les 8 premières":"")).concat([{k:"table",x:0.6,y:1.9,colW:[0.5,6.0,1.4,1.1,1.6,1.5],sz:11,head:["N°","Action","Axe","Priorité","Échéance","Responsable"],
     rows:PLA.slice(0,8).map(function(a,i){ return [String(i+1), cut(a.t,150), AXES3[a.ax]?AXES3[a.ax].court:"", a.prio, a.delai.replace(/ \(.*\)/,""), a.resp||"—"]; })}])});
   if(pd.length) S2.push({items:head(d.saved?"Plan de Développement Individuel":"PDI proposé (à valider)",(e.objectif&&d.saved?"Objectif à 12 mois : "+cut(e.objectif,120):"Actions retenues")+(pd.length>7?" · 7 premières sur "+pd.length:"")).concat([{k:"table",x:0.6,y:1.9,colW:[0.6,5.2,3.3,1.5,1.5],sz:11,head:["N°","Action","Formation recommandée","Dimension","Échéance"],
-    rows:pd.slice(0,7).map(function(p,i){ return [String(i+1), cut(p.action,150), cut(MOD[p.module]||p.modalite,70), DIMS[p.dim].court, fd(p.echeance)]; })}])});
+    rows:pd.slice(0,7).map(function(p,i){ return [String(i+1), cut(p.action,150), cut((MOD[p.module]||p.modalite)+(mcOf(p)?" · "+mcOf(p):""),80), DIMS[p.dim].court, fd(p.echeance)]; })}])});
   S2.push({items:head("Préparation aux financements","Lecture indicative ; critères officiels à vérifier auprès de chaque guichet").concat([{k:"table",x:0.6,y:1.9,colW:[3.4,1.8,1.2,5.7],sz:11,head:["Guichet","Statut","Prérequis","À lever"],
     rows:eligibilite3(X).map(function(r){ return [r.g.nom, r.st.t, r.ok+"/"+r.n, cut(r.miss.join(" ; ")||"—",120)]; })}])});
   S2.forEach(function(s,i){ if(i) s.items.push({k:"text",x:0.6,y:7.0,w:10.5,h:0.35,paras:[{t:pied,sz:9,color:MU}]},{k:"text",x:11.2,y:7.0,w:1.55,h:0.35,paras:[{t:String(i+1)+" / "+S2.length,sz:9,color:MU,al:"r"}]}); });
@@ -1733,11 +1736,11 @@ function dosPPT(e, d){
 
 /* ================= v1.18 : plan d'actions de l'entreprise, rapport au format Précision DIAG, entreprises fictives ================= */
 function planOfD(e, d){ var p=d.saved?(e.plan=e.plan||{actions:{},custom:[]}):(d.plan=d.plan||{actions:{},custom:[]}); p.actions=p.actions||{}; p.custom=p.custom||[]; return p; }
-function appuiCADE(a, pd, X){ if(!a.auto) return ""; for(var i=0;i<pd.length;i++){ var c=pd[i].crits||critsOf({id:pd[i].lib},X); if(c.indexOf(a.key)>=0) return "PDI n° "+(i+1); } return ""; }
+function appuiCADE(a, pd, X){ if(!a.auto) return ""; if(a.appui!=null && a.appui>=0) return "PDI n° "+(a.appui+1); for(var i=0;i<pd.length;i++){ var c=pd[i].crits||critsOf({id:pd[i].lib},X); if(c.indexOf(a.key)>=0) return "PDI n° "+(i+1); } return ""; }
 function planHTML(e, d, ro){
-  var forme=d.forme||e.forme, L=planActions3({crit:d.crit, forme:forme, plan:d.plan}, false), pd=dosPdi(e,d), X=dosX(e,d), dis=ro?" disabled":"";
+  var forme=d.forme||e.forme, pd=dosPdi(e,d), L=planActions3({crit:d.crit, forme:forme, plan:d.plan, pdi:pd}, false), X=dosX(e,d), dis=ro?" disabled":"";
   var opt=function(v, list){ return list.map(function(o){ return '<option'+(o===v?" selected":"")+'>'+o+'</option>'; }).join(""); };
-  var h='<section class="card"><div class="row between" style="align-items:flex-start"><div><h3>Plan d\'actions prioritaires</h3><p class="small muted">Ce que l\'entreprise met en œuvre elle-même. Chaque question notée 0, 1 ou 2 propose une action ; les 12 actions de niveau 0 ou 1 au plus fort enjeu (poids × écart) sont retenues d\'office ; cochez ou décochez pour ajuster. Tout est modifiable. « Appui CADE » indique l\'action du PDI qui accompagne la mise en œuvre.</p></div>'+
+  var h='<section class="card"><div class="row between" style="align-items:flex-start"><div><h3>Plan d\'actions prioritaires</h3><p class="small muted">Ce que l\'entreprise met en œuvre elle-même. Chaque question notée 0, 1 ou 2 propose une action ; sont retenues d\'office les actions de niveau 0 ou 1 que le PDI accompagne, complétées jusqu\'à 12 par celles au plus fort enjeu (poids × écart) ; cochez ou décochez pour ajuster. Tout est modifiable. « Appui CADE » indique l\'action du PDI qui accompagne la mise en œuvre.</p></div>'+
     (ro?'':'<button class="btn sm" data-act="addplan">+ Ajouter une action</button>')+'</div>';
   if(!L.length) return h+'<p class="small muted">Les actions apparaissent quand des questions sont notées 0, 1 ou 2.</p></section>';
   var n=L.filter(function(a){ return a.inc; }).length, hi=L.filter(function(a){ return a.inc && a.prio==="Haute"; }).length;
@@ -1759,7 +1762,7 @@ function rapDiagHTML(e, d, exp){
   var forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), G=glob3(P), mt=maturite(G), sg=dosSeg(e,d,P), X=dosX(e,d), st=forces3(d,forme), pd=dosPdi(e,d), I=d.ident, qs=q3List(forme), date=d.date||TODAY;
   var et=d.etats||etatsVide(), y=Number(et.annee)||Number(TODAY.slice(0,4))-1, Rr=ratios3(et.n,et.n1), Rp=ratios3(et.n1,null), hasFin=Rr.concat(Rp).some(function(r){ return r.v!=null; });
   var auteur=d.saved?(((e.diags||[]).slice(-1)[0]||{}).auteur||e.conseiller):ME.email, synth=String(d.synthese||"").trim()||autoSynth3(e,d), TY=TYPES3[type3(forme)].label;
-  var PL=planActions3({crit:d.crit, forme:forme, plan:d.plan}, true);
+  var PL=planActions3({crit:d.crit, forme:forme, plan:d.plan, pdi:pd}, true);
   var foot='<div class="rp-foot noexport"><span>'+esc(CFG.nomStructure)+' · Diagnostic de '+esc(e.nom)+'</span><span>'+fd(date)+'</span></div>';
   var kv=function(rows){ return '<table class="kv"><tbody>'+rows.filter(function(r){ return r[1]!==""&&r[1]!=null; }).map(function(r){ return '<tr><td><b>'+r[0]+'</b></td><td>'+esc(r[1])+'</td></tr>'; }).join("")+'</tbody></table>'; };
   var h='<article class="rp">';
@@ -1787,10 +1790,10 @@ function rapDiagHTML(e, d, exp){
     ((d.obs||{})[i]?'<p class="small">Observations : '+esc(d.obs[i])+'</p>':''); });
   h+=foot+'</section>';
   h+='<section class="rp-page"><h2>5. Plan d\'actions et Plan de Développement Individuel</h2>';
-  h+='<h3>Plan d\'actions prioritaires de l\'entreprise</h3>'+(PL.length?'<table><thead><tr><th>N°</th><th>Action</th><th>Axe</th><th>Priorité</th><th>Échéance</th><th>Responsable</th><th>Appui CADE</th></tr></thead><tbody>'+
-    PL.map(function(a,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(a.t)+'</td><td>'+(AXES3[a.ax]?AXES3[a.ax].court:"")+'</td><td>'+a.prio+'</td><td>'+a.delai.replace(/ \(.*\)/,"")+'</td><td>'+esc(a.resp||"—")+'</td><td>'+appuiCADE(a,pd,X)+'</td></tr>'; }).join("")+'</tbody></table>':'<p>Aucune action retenue.</p>');
+  h+='<h3>Plan d\'actions prioritaires de l\'entreprise</h3>'+(PL.length?'<table><thead><tr><th>N°</th><th>Action</th><th>Axe</th><th>Priorité</th><th>Échéance</th><th>Responsable</th><th>Statut</th><th>Appui CADE</th></tr></thead><tbody>'+
+    PL.map(function(a,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(a.t)+'</td><td>'+(AXES3[a.ax]?AXES3[a.ax].court:"")+'</td><td>'+a.prio+'</td><td>'+a.delai.replace(/ \(.*\)/,"")+'</td><td>'+esc(a.resp||"—")+'</td><td>'+esc(a.statut)+'</td><td>'+appuiCADE(a,pd,X)+'</td></tr>'; }).join("")+'</tbody></table>':'<p>Aucune action retenue.</p>');
   h+='<h3>'+(d.saved?'Plan de Développement Individuel (accompagnement CADE)'+(e.pdiValide?' · validé le '+fd(e.pdiValide):' · à valider'):'Plan de Développement Individuel proposé (à valider)')+'</h3>'+(d.saved&&e.objectif?'<p><b>Objectif général à 12 mois :</b> '+esc(e.objectif)+'</p>':'');
-  h+=pd.length?'<table><thead><tr><th>N°</th><th>Action</th><th>Formation recommandée</th><th>Dimension</th><th>Échéance</th><th>Statut</th></tr></thead><tbody>'+pd.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(p.action)+'</td><td>'+esc(MOD[p.module]||p.modalite)+'</td><td>'+DIMS[p.dim].court+'</td><td>'+fd(p.echeance)+'</td><td>'+esc(p.statut||"À faire")+'</td></tr>'; }).join("")+'</tbody></table>'
+  h+=pd.length?'<table><thead><tr><th>N°</th><th>Action</th><th>Formation recommandée</th><th>Dimension</th><th>Échéance</th><th>Statut</th></tr></thead><tbody>'+pd.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(p.action)+'</td><td>'+esc(MOD[p.module]||p.modalite)+(mcOf(p)&&MC[mcOf(p)]?'<br><span class="small"> Masterclass '+mcOf(p)+' : '+esc(MC[mcOf(p)].t)+'</span>':'')+'</td><td>'+DIMS[p.dim].court+'</td><td>'+fd(p.echeance)+'</td><td>'+esc(p.statut||"À faire")+'</td></tr>'; }).join("")+'</tbody></table>'
     :'<p>Le PDI sera établi à l\'enregistrement du diagnostic complet.</p>';
   h+='<h2 style="margin-top:24px">6. Préparation aux financements</h2><p class="small muted">Lecture indicative fondée sur les réponses au diagnostic ; les critères officiels sont à vérifier auprès de chaque guichet.</p>'+
     '<table><thead><tr><th>Guichet</th><th>Statut</th><th>Prérequis réunis</th><th>À lever</th></tr></thead><tbody>'+eligibilite3(X).map(function(r){ return '<tr><td>'+r.g.nom+'</td><td>'+r.st.t+'</td><td>'+r.ok+'/'+r.n+'</td><td>'+esc(r.miss.join(" ; ")||"—")+'</td></tr>'; }).join("")+'</tbody></table>';
@@ -1860,7 +1863,7 @@ function demoCreate(){
     if(p.etats) d.etats=JSON.parse(JSON.stringify(p.etats));
     q3List(e.forme).forEach(function(q){ var a=axeOf3(q); d.crit[q.id]=(p.o[q.id]!==undefined)?p.o[q.id]:demoVal(p.base[a], q.id); });
     d.volets=VOLETS.map(function(_,k){ return p.base.J>=3?"Obtenu":(k===0&&p.rccm==="Oui"?"Obtenu":"Non engagé"); });
-    d.plan={actions:{}, custom:[]}; planActions3({crit:d.crit, forme:e.forme, plan:{}}, true).forEach(function(a){ d.plan.actions[a.key]={resp:p.resp[AXES3[a.ax].id]||""}; });
+    d.plan={actions:{}, custom:[]}; planActions3({crit:d.crit, forme:e.forme, plan:{}}, false).forEach(function(a){ d.plan.actions[a.key]={resp:p.resp[AXES3[a.ax].id]||""}; });
     ENT.push(e); ENT_ALL.push(e); commitDiag3(e, d, true); n++; });
   toast(n?n+" entreprise(s) fictive(s) créée(s), avec diagnostic, PDI et plan d'actions.":"Les entreprises fictives existent déjà."); render();
 }
@@ -1871,6 +1874,32 @@ function demoDelete(){
   toast(L.length+" entreprise(s) fictive(s) supprimée(s)."); go("entreprises");
 }
 
+
+/* ================= v1.19 : suivi du plan d'actions de l'entreprise ================= */
+function planFicheHTML(e){
+  var r=planStats3(e); if(!r.n) return "";
+  var todo=r.L.filter(function(a){ return a.statut!=="Réalisée"; }).sort(function(a,b){ return a.due<b.due?-1:a.due>b.due?1:PRIO3.indexOf(a.prio)-PRIO3.indexOf(b.prio); });
+  var h='<section class="card"><div class="row between"><h2>Plan d\'actions de l\'entreprise</h2><button class="btn sm" data-act="dosplan" data-id="'+esc(e.id)+'">Ouvrir le plan</button></div>'+
+    '<div class="pbar" role="img" aria-label="'+r.pct+' % des actions réalisées"><i style="width:'+r.pct+'%"></i></div>'+
+    '<p class="small"><b>'+r.fait+' / '+r.n+'</b> action(s) réalisée(s) · '+r.cours+' en cours · '+r.afaire+' à faire'+(r.retard?' · <b class="ko">'+r.retard+' en retard</b>':'')+'. Date limite : diagnostic du '+fd(e.diagDate)+' + 3, 6 ou 12 mois selon l\'échéance.</p>';
+  if(todo.length) h+='<div class="tablewrap"><table><thead><tr><th>Action</th><th>Priorité</th><th>Date limite</th><th>Responsable</th><th>Statut</th><th>Appui CADE</th></tr></thead><tbody>'+
+    todo.slice(0,6).map(function(a){ return '<tr><td>'+esc(a.t)+'</td><td>'+a.prio+'</td><td class="'+(a.due<TODAY?"ko":"")+'">'+fd(a.due)+'</td><td>'+esc(a.resp||"—")+'</td><td>'+esc(a.statut)+'</td><td>'+(a.appui>=0?"PDI n° "+(a.appui+1):"")+'</td></tr>'; }).join("")+'</tbody></table></div>'+
+    (todo.length>6?'<p class="small muted">… et '+(todo.length-6)+' autre(s) action(s), dans l\'onglet « PDI et plan d\'actions » du dossier.</p>':'');
+  return h+'</section>';
+}
+function visPlanHTML(e, d){
+  var r=planStats3(e); if(!r.n) return "";
+  return '<section class="card"><h3>Avancement du plan d\'actions de l\'entreprise</h3><p class="small muted">Actions que l\'entreprise met en œuvre elle-même ('+r.fait+' / '+r.n+' réalisées au début de la visite). Constatez sur place avant de passer une action à « Réalisée ».</p>'+
+    r.L.map(function(a){ var v=d.plan[a.key]||a.statut; return '<div class="row between" style="flex-wrap:nowrap;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)"><div style="min-width:0"><b>'+esc(a.t)+'</b><div class="small muted">'+a.prio+' · date limite '+fd(a.due)+(a.statut!=="Réalisée"&&a.due<TODAY?' <b class="ko">(en retard)</b>':'')+(a.resp?' · '+esc(a.resp):'')+(a.appui>=0?' · appui CADE : PDI n° '+(a.appui+1):'')+'</div></div>'+
+      '<select data-vp="'+esc(a.key)+'" aria-label="Statut de l\'action">'+STATUTS3.map(function(o){ return '<option'+(o===v?" selected":"")+'>'+o+'</option>'; }).join("")+'</select></div>'; }).join("")+'</section>';
+}
+function majPlanVisite(e, v){
+  var n=0; if(!v.plan || !Object.keys(v.plan).length) return 0;
+  e.plan=e.plan||{actions:{},custom:[]}; e.plan.actions=e.plan.actions||{}; e.plan.custom=e.plan.custom||[];
+  Object.keys(v.plan).forEach(function(k){ var c=e.plan.custom.filter(function(x){ return x.id===k; })[0], o=c||(e.plan.actions[k]=e.plan.actions[k]||{}), was=o.statut||"À faire", nv=v.plan[k];
+    if(nv===was) return; if(nv==="Réalisée"){ o.fait=v.date; n++; } else o.fait=null; o.statut=nv; });
+  return n;
+}
 if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(function(e){ console.warn(e); });
 render();
 })();

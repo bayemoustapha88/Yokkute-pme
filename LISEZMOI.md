@@ -280,3 +280,22 @@ Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `expo
 - **Diagnostics déjà enregistrés sur six axes** (v1.16-1.17) : ils restent lisibles ; les axes Stratégie et Numérique apparaissent vides jusqu'au prochain diagnostic de suivi, qui pose les nouvelles questions.
 
 Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js` (et ce `LISEZMOI.md`). Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou 1.16, 1.17) à la version 1.18.
+
+## Cohérence bibliothèque, masterclasses, PDI et plan d'actions ; suivi du plan (version 1.19)
+
+- **Bibliothèque d'actions** : chaque question de la grille à huit axes a désormais au moins une action dans chaque segment (A, B, C).
+  - Six actions ajoutées (L166 à L171) : analyse du marché et de la concurrence ; plan de communication annuel ; formalisation des approvisionnements ; solution de secours eau et électricité (segment A) ; domiciliation des recettes sur un compte ; plan d'action d'une page (segment A).
+  - Segments élargis pour 14 actions (L103, L109, L113, L114, L116, L118, L123, L130, L141, L147, L152, L153, L154, L164). La bibliothèque déjà enregistrée est mise à jour au premier chargement par le propriétaire : on ajoute seulement des segments, sans rien retirer ni modifier les textes.
+  - Liens ajoutés : O1 (vision) avec l'action SWOT et objectifs SMART (L102) ; S5 (projet de développement) avec le plan d'affaires (L103).
+- **Masterclasses** : chaque action renvoie à une masterclass proposée pour ses segments. Ajouts « selon le diagnostic » : MC1 en C, MC4 en A, MC6 en C, MC7 en A, MC10 en B, MC13 en A, avec leur motif. Le rapport et le PowerPoint citent la masterclass de chaque action du PDI.
+- **Plan d'actions et PDI reliés** :
+  - sont retenues d'office les actions de niveau 0 ou 1 que le PDI accompagne, complétées jusqu'à 12 par celles au plus fort enjeu ;
+  - chaque action du PDI a au moins une action correspondante retenue dans le plan ;
+  - la colonne « Appui CADE » indique l'action du PDI concernée.
+- **Suivi du plan** :
+  - **fiche de l'entreprise** : carte « Plan d'actions de l'entreprise » (barre d'avancement, actions réalisées, en cours, à faire, en retard, prochaines actions avec leur date limite) ; la date limite est la date du diagnostic + 3, 6 ou 12 mois selon l'échéance ;
+  - **visite de suivi** : nouvelle rubrique « Avancement du plan d'actions de l'entreprise » pour mettre à jour le statut de chaque action ; la date de réalisation est notée et la visite l'indique au journal ;
+  - le rapport affiche le statut des actions ; l'export Excel ajoute la date limite, la date de réalisation et l'appui CADE.
+- Voir `Audit_coherence_v1.19.md` pour le détail de la vérification.
+
+Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js` (et ce `LISEZMOI.md`). Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.19.
