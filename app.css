@@ -407,3 +407,44 @@ body{font-size:1rem}
   .types{grid-template-columns:minmax(0,1fr)}
   .q3 .lv3{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* ===== v1.18 : plan d'actions et rapport au format Précision DIAG ===== */
+.plan3 textarea{width:100%;min-width:260px;font:inherit;font-size:13px}
+.plan3 select,.plan3 input[type=text]{min-width:110px;font-size:13px}
+.plan3 tr.off{opacity:.55}
+.plan3 td{vertical-align:top}
+.rp{background:#fff;color:#1D2A25;max-width:860px;margin:0 auto}
+.rp-page{padding:36px 44px;border-bottom:1px dashed #cbd5ca}
+.rp-page:last-child{border-bottom:0}
+.rp-cover{min-height:760px;display:flex;flex-direction:column;background:linear-gradient(165deg,#0e211b 0%,#17342C 62%,#2a4d42 100%);color:#fff;border-radius:6px 6px 0 0;position:relative;overflow:hidden}
+.rp-cover::after{content:"";position:absolute;right:-150px;bottom:-150px;width:420px;height:420px;border-radius:50%;border:26px solid rgba(255,255,255,.07)}
+.rp-cover .org{margin:0}.rp-cover .org b{font-size:18px}
+.rp-cover .org-s{opacity:.8;font-size:12px;margin:4px 0 0}
+.rp-cover .title{margin:auto 0;padding-top:60px}
+.rp-cover .k{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#E2A253;font-weight:700;margin:0}
+.rp-cover h1{font-size:36px;line-height:1.1;margin:10px 0 14px;color:#fff}
+.rp-cover .title p{color:#e7ede9;margin:4px 0}
+.rp-cover .sc{font-size:17px;margin-top:18px!important}
+.rp-cover .foot{display:flex;justify-content:space-between;gap:20px;font-size:12.5px;border-top:1px solid rgba(255,255,255,.25);padding-top:14px}
+.rp-cover .foot p{margin:0;color:#e7ede9}
+.rp h2{font-size:19px;color:#17342C;margin:0 0 12px;padding-bottom:6px;border-bottom:2px solid #B8741F}
+.rp h3{font-size:14px;margin:18px 0 8px;color:#1D2A25}
+.rp p,.rp li{font-size:12.5px;line-height:1.55}
+.rp table{width:100%;border-collapse:collapse;font-size:11.5px;margin-bottom:6px}
+.rp th{background:#17342C;color:#fff;text-align:left;padding:5px 6px;font-weight:600}
+.rp td{border-bottom:1px solid #e3e8e2;padding:5px 6px;vertical-align:top}
+.rp table.kv td{border:0;padding:3px 6px}.rp table.kv td:first-child{width:34%;color:#5C6B65}
+.rp-score{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
+.rp-2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.rp-foot{font-size:10.5px;color:#7a8781;margin-top:24px;border-top:1px solid #e3e8e2;padding-top:8px;display:flex;justify-content:space-between}
+.rp table.sig td{border:1px solid #cbd5ca;width:50%}.rp table.sig td.sg{height:80px}
+.rprev{padding:0;overflow:hidden}
+@media (max-width:700px){.rp-page{padding:22px 16px}.rp-score,.rp-2{grid-template-columns:1fr}.rp-cover{min-height:520px}}
+@media print{
+  .rp-page{border:0;padding:0;break-after:page}.rp-page:last-child{break-after:auto}
+  .rp-cover{min-height:265mm;padding:18mm 16mm}
+  .rp,.rp *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #print .rp th{color:#fff;background:#17342C}
+  #print .rp-cover h1{font-size:30pt;color:#fff}
+  #print .rp table.kv td{border:0}
+}

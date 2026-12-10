@@ -240,9 +240,11 @@ function vEntreprises(){
     if(S.f.cons && e.conseiller!==S.f.cons) return false; return true; }).sort(function(a,b){ return a.nom<b.nom?-1:1; });
   var h='<div class="row between"><div><p class="eyebrow">'+ENT.length+' entreprise(s) suivie(s) par le programme</p><h1>'+(S.f.ret?"Entreprises retirées du suivi":"Entreprises suivies")+'</h1></div><div class="row">'+
     '<button class="btn" data-act="modele">Modèle Excel</button>'+
+    (isOwner()?(ENT_ALL.some(function(x){ return x.demo; })?'<button class="btn ghost danger" data-act="demodel">Supprimer les entreprises fictives</button>':'<button class="btn ghost" data-act="demoadd" title="Trois entreprises fictives avec diagnostic, PDI et plan d\'actions, pour vérifier les écrans et les rapports. Supprimables ensuite.">Charger 3 entreprises fictives</button>'):'')+
     (isOwner()?'<label class="btn file-btn" title="Pour les seules entreprises suivies. Les adhérents s\'importent dans Activités CADE › Base des adhérents.">Importer des entreprises suivies<input type="file" id="fimport" accept=".xls,.xlsx,.csv,.htm,.html"></label>':'')+
     (canCreate()?'<button class="btn primary" data-act="newent">+ Nouvelle entreprise</button>':'')+'</div></div>';
   if(S.imp) h+=vImport();
+  if(S.confirmDemo) h+='<div class="confirm"><p>Les '+ENT_ALL.filter(function(x){ return x.demo; }).length+' entreprises fictives (matricules DEMO-…) et leurs diagnostics seront supprimés de la base. Les autres entreprises ne sont pas touchées.</p><div class="row"><button class="btn danger" data-act="demodelok">Supprimer</button><button class="btn" data-act="demodelno">Annuler</button></div></div>';
   h+='<p class="small muted">Les entreprises suivies sont choisies dans la base des adhérents (Activités CADE › Base des adhérents › « Inscrire au programme »).'+(retirees.length||S.f.ret?' <a href="#" data-act="fret">'+(S.f.ret?"Revenir aux entreprises suivies":"Voir les "+retirees.length+" entreprise(s) retirée(s) du suivi")+'</a>':'')+'</p>';
   h+='<div class="card"><div class="filters" style="grid-template-columns:2fr 1fr 1fr'+(Object.keys(cohs).length?' 1fr':'')+(MEMBRES.length?' 1fr':'')+'"><label class="f s">Rechercher<input type="search" id="fq" value="'+esc(S.f.q)+'" placeholder="Nom, promoteur, matricule, commune, activité"></label>'+
     '<label class="f">Segment<select id="fseg"><option value="">Tous</option><option value="A">A · Structuration</option><option value="B">B · Consolidation</option><option value="C">C · Croissance</option><option value="none">À diagnostiquer</option></select></label>'+
@@ -1204,6 +1206,14 @@ document.addEventListener("click", function(ev){
   else if(a==="reintegrer"){ var ri=byId(t.getAttribute("data-id")); if(!ri) return; ri.horsSuivi=null; if(!ri.cohorte) ri.cohorte=TODAY.slice(0,4); saveEnt(ri); if(ENT.indexOf(ri)<0) ENT.push(ri); journal("entreprise_modifiee", ri, "Réintégrée au suivi · cohorte "+ri.cohorte); toast("Entreprise réintégrée au suivi."); render(); }
   else if(a==="delent"){ var de=byId(t.getAttribute("data-id")); DB.del("entreprises", de.id); journal("entreprise_modifiee", de, "Entreprise supprimée"); ENT=ENT.filter(function(x){return x.id!==de.id;}); ENT_ALL=ENT_ALL.filter(function(x){return x.id!==de.id;}); toast("Entreprise supprimée."); go("entreprises"); }
   else if(a==="newdiag"){ startDiag(t.getAttribute("data-id")); }
+  else if(a==="addplan"||a==="delplan"){ var ea=byId(S.dos.id), da=dosD(ea), pa=planOfD(ea,da);
+    if(a==="addplan") pa.custom.push({id:"X"+Date.now().toString(36), t:"", ax:0, prio:"Moyenne", delai:DELAIS3.C, resp:"", statut:"À faire", inc:true});
+    else pa.custom=pa.custom.filter(function(c){ return c.id!==t.getAttribute("data-key"); });
+    if(da.saved) saveEnt(ea); else saveDraft(); render(); }
+  else if(a==="demoadd"){ demoCreate(); }
+  else if(a==="demodel"){ S.confirmDemo=true; render(); }
+  else if(a==="demodelno"){ S.confirmDemo=false; render(); }
+  else if(a==="demodelok"){ demoDelete(); }
   else if(a==="dostab"){ S.dos.tab=t.getAttribute("data-tab"); S.confirmDraft=null; render(); window.scrollTo(0,0); }
   else if(a==="dosaxe"){ S.dos.axe=Number(t.getAttribute("data-axe")); S.dos.tab="quest"; render(); var qn=document.querySelector(".dtabs"); if(qn) window.scrollTo(0, Math.max(0, qn.getBoundingClientRect().top+window.scrollY-8)); }
   else if(a==="dossuivi"||a==="doscorr"){ var es=byId(S.dos.id); if(!canEdit(es)) return; if(getDraft(es.id)){ toast("Un brouillon est déjà en cours pour cette entreprise."); return; }
@@ -1287,6 +1297,9 @@ document.addEventListener("change", function(ev){
     rd.onload=function(){ try{ var res=YKX.lire(new Uint8Array(rd.result)); if(res.erreur){ toast(res.erreur); return; } var R=preparerImport(res); R.fichier=f.name; S.imp=R; render(); }catch(err){ console.error(err); toast("Lecture du fichier impossible : "+err.message); } };
     rd.readAsArrayBuffer(f); t.value=""; return; }
   if(t.hasAttribute("data-conf")){ S.imp.conflits[Number(t.getAttribute("data-conf"))].choix=t.value; return; }
+  if(t.hasAttribute("data-pa") && S.dos){ var tr=t.closest("tr"), k=tr.getAttribute("data-key"), f=t.getAttribute("data-pa"), ep=byId(S.dos.id), dp=dosD(ep), pp=planOfD(ep,dp);
+    var val=f==="inc"?t.checked:f==="ax"?Number(t.value):t.value, o=tr.getAttribute("data-auto")==="1"?(pp.actions[k]=pp.actions[k]||{}):pp.custom.filter(function(c){ return c.id===k; })[0];
+    if(o){ o[f]=val; if(dp.saved) saveEnt(ep); else saveDraft(); } if(f!=="t" && f!=="resp") render(); return; }
   if(d && t.hasAttribute("data-dtype")){ var T3=TYPES3[t.value]; if(T3.formes.indexOf(d.forme)<0) d.forme=T3.formes[0]; saveDraft(); render(); return; }
   if(d && t.hasAttribute("data-dforme")){ d.forme=t.value; saveDraft(); render(); return; }
   if(d && t.hasAttribute("data-ddate")){ d.date=t.value||TODAY; saveDraft(); render(); return; }
@@ -1376,11 +1389,12 @@ window.YK_APP = { get ME(){ return ME; }, get ENT(){ return ENT; }, get ENT_ALL(
   render:render, refresh:refresh, go:go, journal:journal, court:court, byId:byId, toast:toast };
 
 /* ================= Diagnostic · grille 3, structure Précision DIAG (v1.16) =================
-   Étape 0 : fiches A et B ; étapes 1 à 6 : les six axes (46 questions notées de 0 à 3 ou NA, chaque niveau décrit) ; étape 7 : synthèse. */
+   Étape 0 : fiches A et B ; étapes suivantes : les axes (questions notées de 0 à 3 ou NA, chaque niveau décrit) ; étape 7 : synthèse. */
 function bareme3HTML(){ return '<div class="tablewrap"><table><thead><tr><th>Note</th><th>Niveau</th><th>Interprétation</th></tr></thead><tbody>'+BAREME3.map(function(b,i){ return '<tr><td class="num"><b>'+i+'</b></td><td>'+b[0]+'</td><td>'+b[1]+'</td></tr>'; }).join("")+
   '<tr><td><b>NA</b></td><td>Sans objet</td><td>Question sans objet pour cette entité (par exemple les organes d\'une entreprise individuelle sans associé) ; elle est retirée du calcul</td></tr></tbody></table></div>'+
   '<p class="small muted">Chaque question décrit ses quatre niveaux : choisissez celui qui correspond le mieux à ce que vous avez vu. Les questions portent un poids de 1 à 3 selon leur importance ; le score d\'un axe tient compte de ce poids.</p>'; }
 function radar3(n, n2){
+  n=norm3(n); n2=norm3(n2);
   var N=AXES3.length, W=460, H=300, cx=230, cy=150, R=100, rings="", axes="", labels="", pts=[], pts2=[], has=function(v){ return v!==null && v!==undefined; };
   var P=function(j,r){ var a=-Math.PI/2+j*2*Math.PI/N; return [cx+r*Math.cos(a), cy+r*Math.sin(a), a]; };
   for(var r=1;r<=4;r++){ var ring=[]; for(var i=0;i<N;i++){ var p=P(i,R*r/4); ring.push(p[0].toFixed(1)+","+p[1].toFixed(1)); } rings+='<polygon points="'+ring.join(" ")+'" fill="none" stroke="var(--line)" stroke-width="1"/>'; }
@@ -1391,12 +1405,12 @@ function radar3(n, n2){
     if(n2&&has(n2[j])){ var q2=P(j,R*n2[j]/100); pts2.push(q2[0].toFixed(1)+","+q2[1].toFixed(1)); } }
   var poly2=(n2&&pts2.length===N)?'<polygon points="'+pts2.join(" ")+'" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/>':"";
   var poly=(n&&pts.length===N)?'<polygon points="'+pts.join(" ")+'" fill="var(--accent)" fill-opacity="0.22" stroke="var(--accent)" stroke-width="2"/>':"";
-  return '<svg class="radar" viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:420px" role="img" aria-label="Profil de maturité sur 6 axes">'+rings+axes+poly2+poly+labels+'</svg>';
+  return '<svg class="radar" viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:420px" role="img" aria-label="Profil de maturité par axe">'+rings+axes+poly2+poly+labels+'</svg>';
 }
 function consoTable3(crit, forme){
   var h='<div class="tablewrap"><table><thead><tr><th>Axe</th><th class="num">Points pondérés</th><th class="num">Maximum</th><th class="num">Score</th></tr></thead><tbody>';
   AXES3.forEach(function(A,i){ var s=axeScore3(crit,i,forme); h+='<tr><td>'+(i+1)+'. '+A.nom+(s.complet?'':' <span class="small muted">('+s.faits+'/'+s.total+' notées)</span>')+'</td><td class="num">'+s.pts+'</td><td class="num">'+s.max+'</td><td class="num"><b>'+pc(s.pct)+'</b></td></tr>'; });
-  return h+'<tr><td><b>Score global</b></td><td></td><td></td><td class="num"><b>'+pc(scoreGlobal(pctAxes3(crit,forme)))+'</b></td></tr></tbody></table></div><p class="small muted">Score d\'un axe = somme (poids × note) / somme (poids × 3), hors questions sans objet. Score global = moyenne des six axes : chaque axe pèse autant.</p>';
+  return h+'<tr><td><b>Score global</b></td><td></td><td></td><td class="num"><b>'+pc(scoreGlobal(pctAxes3(crit,forme)))+'</b></td></tr></tbody></table></div><p class="small muted">Score d\'un axe = somme (poids × note) / somme (poids × 3), hors questions sans objet. Score global = moyenne des huit axes : chaque axe pèse autant.</p>';
 }
 function etatsVide(){ return {annee:String(Number(TODAY.slice(0,4))-1), n:{}, n1:{}}; }
 function etatVal(v){ return (v===""||v==null)?"":Number(v).toLocaleString("fr-FR").replace(/ | /g," "); }
@@ -1445,7 +1459,7 @@ function profil3HTML(e){
 }
 function evol3HTML(e){
   var v3l=(e.diags||[]).filter(function(d){ return d.grille===3 && d.pct; }); if(v3l.length<2) return "";
-  var p0=v3l[0].pct, p1=v3l[v3l.length-1].pct, g0=scoreGlobal(p0), g1=scoreGlobal(p1), gd=Math.round((g1-g0)*10)/10;
+  var p0=norm3(v3l[0].pct), p1=norm3(v3l[v3l.length-1].pct), g0=scoreGlobal(p0), g1=scoreGlobal(p1), gd=Math.round((g1-g0)*10)/10;
   return '<h3>Évolution entre le premier et le dernier diagnostic (grille Précision)</h3><p class="small muted">Trait pointillé : diagnostic du '+fd(v3l[0].date)+' · surface pleine : diagnostic du '+fd(v3l[v3l.length-1].date)+'.</p>'+radar3(p1,p0)+
     '<div class="tablewrap"><table><thead><tr><th>Axe</th><th class="num">Initial</th><th class="num">Dernier</th><th class="num">Écart</th></tr></thead><tbody>'+
     AXES3.map(function(A,i){ var dd=(p1[i]!=null&&p0[i]!=null)?Math.round((p1[i]-p0[i])*10)/10:null; return '<tr><td>'+A.nom+'</td><td class="num">'+pc(p0[i])+'</td><td class="num">'+pc(p1[i])+'</td><td class="num '+(dd===null?"":dd>=0?"ok":"ko")+'">'+(dd===null?"—":(dd>=0?"+":"")+pc(dd))+'</td></tr>'; }).join("")+
@@ -1468,7 +1482,7 @@ function dosSaved(e){
     ident:{annee:e.anneeCreation||"", effF:e.effF==null?"":e.effF, effH:e.effH==null?"":e.effH, caAn:e.caAnnuel==null?"":e.caAnnuel},
     volets:e.volets||VOLETS.map(function(){ return "Non engagé"; }), freins:e.freins||[0,0,0,0,0], att:e.att||{}, obs:e.obs||{},
     override:e.override||null, overj:e.overj||"", fin:e.fin||{}, etats:e.etats||etatsVide(), forme:e.forme, date:e.diagDate,
-    rencontres:e.rencontres||"", synthese:e.synthese||"", projet:!!e.projet};
+    rencontres:e.rencontres||"", synthese:e.synthese||"", projet:!!e.projet, plan:e.plan||null};
 }
 function dosD(e){ return (S.diag && S.diag.id===e.id && S.diag.grille===3) ? S.diag : dosSaved(e); }
 function newDraft3(e, mode){
@@ -1481,6 +1495,7 @@ function newDraft3(e, mode){
   if(mode==="suivi" && e.grille===3){ d.crit=JSON.parse(JSON.stringify(e.crit||{})); d.suivi=true; }
   if(mode==="corr" && e.grille===3){ var s=dosSaved(e); d.crit=JSON.parse(JSON.stringify(s.crit)); d.preuve=Object.assign({},s.preuve); d.obs=Object.assign({},s.obs);
     d.override=s.override; d.overj=s.overj; d.rencontres=s.rencontres; d.synthese=s.synthese; d.date=s.date||TODAY; d.corr=true; }
+  if((mode==="suivi"||mode==="corr") && e.grille===3 && e.plan) d.plan=JSON.parse(JSON.stringify(e.plan));
   return d;
 }
 function openDossier(id, tab){
@@ -1609,7 +1624,7 @@ function dtRes(e, d, forme, ro){
   var X=dosX(e,d), sug=complet?segmentV3(P):null, sg=dosSeg(e,d,P), st=forces3(d,forme), et=d.etats||etatsVide();
   var R=ratios3(et.n,et.n1).filter(function(r){ return r.v!=null && r.lvl && r.lvl!=="info"; });
   var h=complet?'':'<p class="dnote">Questionnaire rempli à '+Math.round(done/qs.length*100)+' % : les scores portent sur les réponses données. Le segment et le PDI demandent un questionnaire complet.</p>';
-  h+='<div class="grid g2 dhero"><section class="card"><h3>Score global de maturité</h3><p class="small muted">Moyenne des six axes, chaque question pondérée de 1 à 3.</p>'+
+  h+='<div class="grid g2 dhero"><section class="card"><h3>Score global de maturité</h3><p class="small muted">Moyenne des huit axes, chaque question pondérée de 1 à 3.</p>'+
     '<div class="dbig"><span class="num">'+(G===null?"—":Math.round(G))+'<small>/100</small></span>'+matPill(G)+'</div>'+(mt?'<p class="small">'+mt.txt+'</p>':'')+
     '<div class="axrows">'+AXES3.map(function(A,i){ return '<div class="axrow"><span>'+A.nom+'</span><span class="num">'+(P[i]==null?"—":Math.round(P[i]))+'</span><span class="track lg"><i class="'+lvlK(P[i])+'" style="width:'+(P[i]||0)+'%"></i></span></div>'; }).join("")+'</div>'+
     '<p class="small muted">Échelle : jusqu\'à 25 très faible · 26 à 50 faible · 51 à 75 intermédiaire · plus de 75 avancée.</p></section>'+
@@ -1640,19 +1655,20 @@ function dtPdi(e, d, forme, ro){
   var h='';
   if(!d.saved){
     var pd=dosPdi(e,d);
-    h+='<section class="card"><h3>Actions proposées</h3>'+(pd.length?'<p class="small muted">Aperçu : le PDI sera généré avec ces actions à l\'enregistrement du diagnostic (onglet Résultats). Il restera modifiable ensuite.</p><div class="tablewrap"><table><thead><tr><th>N°</th><th>Action</th><th>Dimension</th><th>Modalité</th><th>Durée</th></tr></thead><tbody>'+
+    h+='<section class="card"><h3>Plan de Développement Individuel proposé (accompagnement CADE)</h3>'+(pd.length?'<p class="small muted">Aperçu : le PDI sera généré avec ces actions à l\'enregistrement du diagnostic (onglet Résultats). Il restera modifiable ensuite.</p><div class="tablewrap"><table><thead><tr><th>N°</th><th>Action</th><th>Dimension</th><th>Modalité</th><th>Durée</th></tr></thead><tbody>'+
       pd.map(function(p,i){ return '<tr><td class="num">'+(i+1)+'</td><td><b>'+esc(p.reco)+'</b><br>'+esc(p.action)+'</td><td>'+DIMS[p.dim].court+'</td><td>'+esc(p.modalite)+'</td><td>'+p.duree+' '+esc(p.unite)+'</td></tr>'; }).join("")+'</tbody></table></div>'
       :'<p class="small muted">Les actions apparaissent quand le questionnaire est complet. Le PDI est généré à l\'enregistrement du diagnostic (onglet Résultats).</p>')+'</section>';
     if(e.pdi && e.pdi.length) h+='<p class="dnote">PDI actuel de l\'entreprise (diagnostic du '+fd(e.diagDate)+')'+(d.corr&&e.pdiValide?' : validé, il sera conservé.':' : il sera remplacé à l\'enregistrement du nouveau diagnostic.')+'</p>'+vPDI(true);
   } else h+=(e.pdi?vPDI(true):'<section class="card dempty"><b>Pas de PDI</b></section>');
   var ce=canEdit(e);
+  h=planHTML(e, d, !ce)+h;
   h+='<section class="card"><h3>Synthèse du conseiller</h3><p class="small muted">Texte repris dans le rapport. Laissé vide, le rapport utilise la synthèse automatique.</p>'+
     '<textarea data-dsynth="1" rows="8" placeholder="Rédigez votre appréciation générale…"'+(ce?'':' disabled')+'>'+esc(d.synthese||"")+'</textarea>'+
     (ce?'<div style="margin-top:8px"><button class="btn sm" data-act="dossynth">Insérer la synthèse automatique</button></div>':'')+'</section>';
   return h+dnav(["res","Résultats"],["rapport","Voir le rapport"]);
 }
 function dtRapport(e, d){
-  return '<div class="row between noprint" style="align-items:flex-start;margin-bottom:10px"><p class="dnote" style="flex:1;margin:0">Aperçu du rapport'+(d.saved?'':' (version provisoire : le diagnostic n\'est pas encore enregistré)')+'. Il reprend l\'identification, la synthèse, les résultats, les constats, le PDI et la préparation aux financements.</p>'+
+  return '<div class="row between noprint" style="align-items:flex-start;margin-bottom:10px"><p class="dnote" style="flex:1;margin:0">Aperçu du rapport'+(d.saved?'':' (version provisoire : le diagnostic n\'est pas encore enregistré)')+'. Format Précision DIAG : page de garde, présentation et méthode, synthèse, résultats par axe, constats détaillés, plan d\'actions et PDI, préparation aux financements.</p>'+
     '<div class="row"><button class="btn" data-act="dosprint">Imprimer</button><button class="btn" data-act="dospdf">PDF</button><button class="btn" data-act="dosword">Word</button><button class="btn primary" data-act="dosppt">PowerPoint</button></div></div>'+
     '<section class="card rprev">'+rapDiagHTML(e,d,false)+'</section>';
 }
@@ -1671,44 +1687,6 @@ function radarPNG(P){
   for(var k=0;k<N;k++){ var q=pt(k,R+34), ca=Math.cos(q[2]); x.textAlign=Math.abs(ca)<0.2?"center":(ca>0?"left":"right");
     x.fillText(AXES3[k].court+(P[k]!=null?" ("+Math.round(P[k])+")":""), q[0], q[1]); }
   return {png:c.toDataURL("image/png"), jpg:c.toDataURL("image/jpeg",0.92)};
-}
-function rapDiagHTML(e, d, exp){
-  var forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), G=glob3(P), mt=maturite(G), sg=dosSeg(e,d,P), X=dosX(e,d), st=forces3(d,forme), pd=dosPdi(e,d), I=d.ident, qs=q3List(forme);
-  var et=d.etats||etatsVide(), y=Number(et.annee)||Number(TODAY.slice(0,4))-1, Rr=ratios3(et.n,et.n1), Rp=ratios3(et.n1,null), hasFin=Rr.concat(Rp).some(function(r){ return r.v!=null; });
-  var auteur=d.saved?(((e.diags||[]).slice(-1)[0]||{}).auteur||e.conseiller):ME.email, synth=String(d.synthese||"").trim()||autoSynth3(e,d);
-  var kv=function(rows){ return '<table><tbody>'+rows.filter(function(r){ return r[1]!==""&&r[1]!=null; }).map(function(r){ return '<tr><td><b>'+r[0]+'</b></td><td>'+esc(r[1])+'</td></tr>'; }).join("")+'</tbody></table>'; };
-  var h='<div class="report"><p class="small muted">'+esc(CFG.nomStructure)+' · Programme Yokkute PME · Centre d\'Assistance au Développement des Entreprises (CADE)</p>'+
-    '<h1>Rapport de diagnostic · '+esc(e.nom)+'</h1>'+
-    '<p>'+TYPES3[type3(forme)].label+(forme&&forme!==TYPES3[type3(forme)].label?' ('+esc(forme)+')':'')+(e.activite?' · '+esc(e.activite):'')+(e.commune?' · '+esc(e.commune):'')+'</p>'+
-    '<p><b>Score global : '+(G===null?"—":Math.round(G)+"/100")+'</b>'+(mt?' · '+mt.nom:'')+(sg?' · segment '+sg+' ('+SEGLAB[sg]+')':'')+'</p>'+
-    '<p class="small muted">Diagnostic du '+fd(d.date||TODAY)+' · conseiller : '+esc(membreNom(auteur))+(d.saved?'':' · version provisoire')+'</p>';
-  h+='<h2>1. Présentation de l\'entité</h2>'+kv([["Dénomination",e.nom],["Matricule CCIAK",e.id],["Type d'entité",TYPES3[type3(forme)].label],["Forme juridique",forme||""],["Activité",e.activite||""],["Filière",e.secteur||""],
-    ["Localisation",[e.adresse,e.commune,e.dept].filter(Boolean).join(", ")],["Promoteur ou responsable",e.prom||""],["Téléphone",e.tel||""],["Année de création",I.annee||""],["NINEA · RCCM",(e.ninea||"—")+" · "+(e.rccm||"—")],
-    ["Effectif (femmes · hommes)",(I.effF===""?"—":I.effF)+" · "+(I.effH===""?"—":I.effH)],["Chiffre d'affaires annuel estimé",I.caAn!==""&&I.caAn!=null?money(Number(I.caAn)):""],["Personnes rencontrées",d.rencontres||""]]);
-  var IB=INFOS_B.filter(function(x){ return (d.infos||{})[x[0]]; }); if(IB.length) h+='<h3>Informations générales sur l\'activité</h3>'+kv(IB.map(function(x){ return [x[1], d.infos[x[0]]]; }));
-  h+='<h3>Méthode</h3><p>Le diagnostic a été réalisé par entretien et observation sur six axes : '+AXES3.map(function(A){ return A.nom.toLowerCase(); }).join(", ")+'. Chacune des '+qs.length+' questions applicables est notée de 0 (absent) à 3 (maîtrisé) et pondérée de 1 à 3 selon son importance. Le score de chaque axe est ramené sur 100 ; le score global est la moyenne des six axes.</p>';
-  h+='<h2>2. Synthèse</h2>'+synth.split(/\n+/).map(function(p){ return '<p>'+esc(p)+'</p>'; }).join("");
-  h+='<h2>3. Résultats par axe</h2>';
-  if(exp){ var im=radarPNG(P); h+='<img data-chart="1" src="'+im.png+'" data-jpg="'+im.jpg+'" alt="Profil par axe">'; } else h+='<div class="rradar">'+radar3(P)+'</div>';
-  h+='<table><thead><tr><th>Axe</th><th>Score /100</th><th>Niveau</th></tr></thead><tbody>'+AXES3.map(function(A,i){ var m=maturite(P[i]); return '<tr><td>'+A.nom+'</td><td>'+(P[i]==null?"—":Math.round(P[i]))+'</td><td>'+(m?m.nom:"—")+'</td></tr>'; }).join("")+
-    '<tr><td><b>Score global</b></td><td><b>'+(G===null?"—":Math.round(G))+'</b></td><td><b>'+(mt?mt.nom:"—")+'</b></td></tr></tbody></table>';
-  h+='<h3>Points forts</h3>'+(st.forces.length?'<ul>'+st.forces.slice(0,7).map(function(x){ return '<li><b>'+esc(x.q.s)+'</b> : '+esc(x.q.lv[3])+'</li>'; }).join("")+'</ul>':'<p>—</p>');
-  h+='<h3>Points faibles prioritaires</h3>'+(st.faibles.length?'<ul>'+st.faibles.slice(0,7).map(function(x){ return '<li><b>'+esc(x.q.s)+'</b> : '+esc(x.q.lv[x.v])+'</li>'; }).join("")+'</ul>':'<p>—</p>');
-  if(hasFin) h+='<h3>Indicateurs financiers</h3><table><thead><tr><th>Ratio</th><th>'+(y-1)+'</th><th>'+y+'</th><th>Appréciation</th></tr></thead><tbody>'+Rr.map(function(r,i){ if(r.v==null && Rp[i].v==null) return ""; return '<tr><td>'+r.label+'</td><td>'+fmtR3(Rp[i].v,r.fmt)+'</td><td>'+fmtR3(r.v,r.fmt)+'</td><td>'+({good:"Bon",warn:"À surveiller",crit:"Critique"}[r.lvl]||"")+'</td></tr>'; }).join("")+'</tbody></table>';
-  h+='<h2>4. Constats détaillés</h2>';
-  AXES3.forEach(function(A,i){ h+='<h3>'+A.nom+' · '+(P[i]==null?"—":Math.round(P[i])+"/100")+'</h3><table><thead><tr><th>Question</th><th>Niveau</th><th>Situation observée</th><th>Constat</th></tr></thead><tbody>'+
-    axe3Qs(i,forme).map(function(q){ var v=v3(d.crit,q.id); return '<tr><td>'+q.id+' · '+esc(q.s)+'</td><td>'+(v===null?"—":v==="NA"?"NA":v)+'</td><td>'+(v===null?"Non noté":v==="NA"?"Sans objet":esc(q.lv[v]))+'</td><td>'+esc((d.preuve||{})[q.id]||"")+'</td></tr>'; }).join("")+'</tbody></table>'+
-    ((d.obs||{})[i]?'<p class="small">Observations : '+esc(d.obs[i])+'</p>':''); });
-  h+='<h2>5. Besoins prioritaires et Plan de Développement Individuel</h2>';
-  var B=sg?besoinsMatrice(X, sg):[];
-  if(B.length) h+='<h3>Besoins prioritaires</h3><table><thead><tr><th>Axe</th><th>Difficulté identifiée</th><th>Note</th><th>Priorité</th><th>Action corrective</th></tr></thead><tbody>'+B.map(function(b){ return '<tr><td>'+AXES3[b.axe].court+'</td><td>'+esc(b.c)+(b.difficulte?' : '+esc(b.difficulte):'')+'</td><td>'+b.v+'</td><td>'+b.priorite+'</td><td>'+esc(b.action)+'</td></tr>'; }).join("")+'</tbody></table>';
-  if(pd.length) h+='<h3>'+(d.saved?'PDI'+(e.pdiValide?' validé le '+fd(e.pdiValide):' (à valider)'):'PDI proposé (à valider)')+'</h3>'+(d.saved&&e.objectif?'<p><b>Objectif général à 12 mois :</b> '+esc(e.objectif)+'</p>':'')+
-    '<table><thead><tr><th>N°</th><th>Action</th><th>Formation recommandée</th><th>Dimension</th><th>Échéance</th><th>Statut</th></tr></thead><tbody>'+pd.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(p.action)+'</td><td>'+esc(MOD[p.module]||p.modalite)+'</td><td>'+DIMS[p.dim].court+'</td><td>'+fd(p.echeance)+'</td><td>'+esc(p.statut||"À faire")+'</td></tr>'; }).join("")+'</tbody></table>';
-  else h+='<p>Le PDI sera établi à l\'enregistrement du diagnostic complet.</p>';
-  h+='<h2>6. Préparation aux financements</h2><p class="small muted">Lecture indicative fondée sur les réponses au diagnostic ; les critères officiels sont à vérifier auprès de chaque guichet.</p>'+
-    '<table><thead><tr><th>Guichet</th><th>Statut</th><th>Prérequis réunis</th><th>À lever</th></tr></thead><tbody>'+eligibilite3(X).map(function(r){ return '<tr><td>'+r.g.nom+'</td><td>'+r.st.t+'</td><td>'+r.ok+'/'+r.n+'</td><td>'+esc(r.miss.join(" ; ")||"—")+'</td></tr>'; }).join("")+'</tbody></table>';
-  h+='<p>Fait le '+fd(d.date||TODAY)+'. Signature du conseiller : ……………………………… Signature du promoteur : ………………………………</p></div>';
-  return h;
 }
 function dosFichier(e, d){ return "Diagnostic_"+String(e.nom||e.id).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,40)+"_"+String(d.date||TODAY); }
 
@@ -1742,9 +1720,9 @@ function dosPPT(e, d){
     {k:"text",x:6.9,y:1.6,w:5.9,h:0.5,paras:[{t:"Points faibles prioritaires (niveaux 0 et 1)",sz:16,b:true,color:"B03F2C"}]},{k:"text",x:6.9,y:2.1,w:5.9,h:4.6,paras:bl(st.faibles,0)}])});
   var RF=Rr.map(function(r,i){ return (r.v==null&&Rp[i].v==null)?null:[r.label, fmtR3(Rp[i].v,r.fmt), fmtR3(r.v,r.fmt), {good:"Bon",warn:"À surveiller",crit:"Critique"}[r.lvl]||""]; }).filter(Boolean);
   if(RF.length) S2.push({items:head("Indicateurs financiers","États financiers des deux derniers exercices").concat([{k:"table",x:0.6,y:1.9,colW:[5.4,2.2,2.2,2.3],sz:12,head:["Ratio",String(y-1),String(y),"Appréciation"],rows:RF}])});
-  var B=sg?besoinsMatrice(X, sg):[];
-  if(B.length) S2.push({items:head("Besoins prioritaires","Questions notées 0 ou 1"+(B.length>8?" · les 8 premiers sur "+B.length:"")).concat([{k:"table",x:0.6,y:1.9,colW:[1.5,3.1,0.8,1.4,5.3],sz:11,head:["Axe","Difficulté","Note","Priorité","Action corrective"],
-    rows:B.slice(0,8).map(function(b){ return [AXES3[b.axe].court, b.c, String(b.v), b.priorite, cut(b.action,140)]; })}])});
+  var PLA=planActions3({crit:d.crit, forme:forme, plan:d.plan}, true);
+  if(PLA.length) S2.push({items:head("Plan d'actions prioritaires",PLA.length+" action(s) retenue(s) par l'entreprise"+(PLA.length>8?" · les 8 premières":"")).concat([{k:"table",x:0.6,y:1.9,colW:[0.5,6.0,1.4,1.1,1.6,1.5],sz:11,head:["N°","Action","Axe","Priorité","Échéance","Responsable"],
+    rows:PLA.slice(0,8).map(function(a,i){ return [String(i+1), cut(a.t,150), AXES3[a.ax]?AXES3[a.ax].court:"", a.prio, a.delai.replace(/ \(.*\)/,""), a.resp||"—"]; })}])});
   if(pd.length) S2.push({items:head(d.saved?"Plan de Développement Individuel":"PDI proposé (à valider)",(e.objectif&&d.saved?"Objectif à 12 mois : "+cut(e.objectif,120):"Actions retenues")+(pd.length>7?" · 7 premières sur "+pd.length:"")).concat([{k:"table",x:0.6,y:1.9,colW:[0.6,5.2,3.3,1.5,1.5],sz:11,head:["N°","Action","Formation recommandée","Dimension","Échéance"],
     rows:pd.slice(0,7).map(function(p,i){ return [String(i+1), cut(p.action,150), cut(MOD[p.module]||p.modalite,70), DIMS[p.dim].court, fd(p.echeance)]; })}])});
   S2.push({items:head("Préparation aux financements","Lecture indicative ; critères officiels à vérifier auprès de chaque guichet").concat([{k:"table",x:0.6,y:1.9,colW:[3.4,1.8,1.2,5.7],sz:11,head:["Guichet","Statut","Prérequis","À lever"],
@@ -1752,15 +1730,83 @@ function dosPPT(e, d){
   S2.forEach(function(s,i){ if(i) s.items.push({k:"text",x:0.6,y:7.0,w:10.5,h:0.35,paras:[{t:pied,sz:9,color:MU}]},{k:"text",x:11.2,y:7.0,w:1.55,h:0.35,paras:[{t:String(i+1)+" / "+S2.length,sz:9,color:MU,al:"r"}]}); });
   YKE.pptx(S2, {title:"Rapport de diagnostic · "+e.nom, file:dosFichier(e,d)+".pptx"});
 }
-function saveDiag3(){
-  var d=S.diag, e=byId(d.id), forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), P8=pct8From3(d.crit,forme), sug=segmentV3(P);
-  if(scoreGlobal(P)===null || AXES3.some(function(_,i){ return !axeScore3(d.crit,i,forme).complet; })){ toast("Notez toutes les questions (ou marquez-les « Sans objet ») avant d'enregistrer."); return; }
-  if(d.override && d.override!==sug && !String(d.overj||"").trim()){ toast("Indiquez le motif du segment retenu par le conseiller."); return; }
+
+/* ================= v1.18 : plan d'actions de l'entreprise, rapport au format Précision DIAG, entreprises fictives ================= */
+function planOfD(e, d){ var p=d.saved?(e.plan=e.plan||{actions:{},custom:[]}):(d.plan=d.plan||{actions:{},custom:[]}); p.actions=p.actions||{}; p.custom=p.custom||[]; return p; }
+function appuiCADE(a, pd, X){ if(!a.auto) return ""; for(var i=0;i<pd.length;i++){ var c=pd[i].crits||critsOf({id:pd[i].lib},X); if(c.indexOf(a.key)>=0) return "PDI n° "+(i+1); } return ""; }
+function planHTML(e, d, ro){
+  var forme=d.forme||e.forme, L=planActions3({crit:d.crit, forme:forme, plan:d.plan}, false), pd=dosPdi(e,d), X=dosX(e,d), dis=ro?" disabled":"";
+  var opt=function(v, list){ return list.map(function(o){ return '<option'+(o===v?" selected":"")+'>'+o+'</option>'; }).join(""); };
+  var h='<section class="card"><div class="row between" style="align-items:flex-start"><div><h3>Plan d\'actions prioritaires</h3><p class="small muted">Ce que l\'entreprise met en œuvre elle-même. Chaque question notée 0, 1 ou 2 propose une action ; les 12 actions de niveau 0 ou 1 au plus fort enjeu (poids × écart) sont retenues d\'office ; cochez ou décochez pour ajuster. Tout est modifiable. « Appui CADE » indique l\'action du PDI qui accompagne la mise en œuvre.</p></div>'+
+    (ro?'':'<button class="btn sm" data-act="addplan">+ Ajouter une action</button>')+'</div>';
+  if(!L.length) return h+'<p class="small muted">Les actions apparaissent quand des questions sont notées 0, 1 ou 2.</p></section>';
+  var n=L.filter(function(a){ return a.inc; }).length, hi=L.filter(function(a){ return a.inc && a.prio==="Haute"; }).length;
+  h+='<p class="small"><b>'+n+'</b> action(s) retenue(s), dont <b>'+hi+'</b> de priorité haute.</p><div class="tablewrap"><table class="plan3"><thead><tr><th>Retenue</th><th>Axe</th><th style="min-width:280px">Action</th><th>Priorité</th><th>Échéance</th><th>Responsable</th><th>Statut</th><th>Appui CADE</th><th></th></tr></thead><tbody>'+
+    L.map(function(a){ return '<tr data-key="'+esc(a.key)+'" data-auto="'+(a.auto?1:0)+'"'+(a.inc?'':' class="off"')+'><td><input type="checkbox" data-pa="inc"'+(a.inc?" checked":"")+dis+' aria-label="Retenir l\'action"></td>'+
+      '<td>'+(a.auto?'<span class="q3-id">'+a.key+'</span><br><span class="small muted">'+(AXES3[a.ax]?AXES3[a.ax].court:"")+'</span>':'<select data-pa="ax" aria-label="Axe"'+dis+'>'+AXES3.map(function(A,i){ return '<option value="'+i+'"'+(i===a.ax?" selected":"")+'>'+A.court+'</option>'; }).join("")+'</select>')+'</td>'+
+      '<td>'+(a.auto?'<div class="small muted">'+esc(a.q.s)+' · niveau '+a.v+'</div>':'')+'<textarea data-pa="t" rows="2" aria-label="Libellé de l\'action"'+dis+'>'+esc(a.t)+'</textarea></td>'+
+      '<td><select data-pa="prio" aria-label="Priorité"'+dis+'>'+opt(a.prio,PRIO3)+'</select></td>'+
+      '<td><select data-pa="delai" aria-label="Échéance"'+dis+'>'+opt(a.delai,Object.keys(DELAIS3).map(function(k){ return DELAIS3[k]; }))+'</select></td>'+
+      '<td><input type="text" data-pa="resp" value="'+esc(a.resp)+'" placeholder="Qui ?" aria-label="Responsable"'+dis+'></td>'+
+      '<td><select data-pa="statut" aria-label="Statut"'+dis+'>'+opt(a.statut,STATUTS3)+'</select></td>'+
+      '<td class="small">'+appuiCADE(a,pd,X)+'</td>'+
+      '<td>'+(a.auto||ro?'':'<button class="btn sm ghost danger" data-act="delplan" data-key="'+esc(a.key)+'" aria-label="Supprimer l\'action">✕</button>')+'</td></tr>'; }).join("")+'</tbody></table></div></section>';
+  return h;
+}
+
+/* ---------- Rapport au format Précision DIAG : page de garde, puis une page par partie ---------- */
+function rapDiagHTML(e, d, exp){
+  var forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), G=glob3(P), mt=maturite(G), sg=dosSeg(e,d,P), X=dosX(e,d), st=forces3(d,forme), pd=dosPdi(e,d), I=d.ident, qs=q3List(forme), date=d.date||TODAY;
+  var et=d.etats||etatsVide(), y=Number(et.annee)||Number(TODAY.slice(0,4))-1, Rr=ratios3(et.n,et.n1), Rp=ratios3(et.n1,null), hasFin=Rr.concat(Rp).some(function(r){ return r.v!=null; });
+  var auteur=d.saved?(((e.diags||[]).slice(-1)[0]||{}).auteur||e.conseiller):ME.email, synth=String(d.synthese||"").trim()||autoSynth3(e,d), TY=TYPES3[type3(forme)].label;
+  var PL=planActions3({crit:d.crit, forme:forme, plan:d.plan}, true);
+  var foot='<div class="rp-foot noexport"><span>'+esc(CFG.nomStructure)+' · Diagnostic de '+esc(e.nom)+'</span><span>'+fd(date)+'</span></div>';
+  var kv=function(rows){ return '<table class="kv"><tbody>'+rows.filter(function(r){ return r[1]!==""&&r[1]!=null; }).map(function(r){ return '<tr><td><b>'+r[0]+'</b></td><td>'+esc(r[1])+'</td></tr>'; }).join("")+'</tbody></table>'; };
+  var h='<article class="rp">';
+  h+='<section class="rp-page rp-cover"><p class="org"><b>'+esc(CFG.nomStructure)+'</b></p><p class="org-s">Programme Yokkute PME · Centre d\'Assistance au Développement des Entreprises (CADE)</p>'+
+    '<div class="title"><p class="k">Rapport de diagnostic</p><h1>'+esc(e.nom)+'</h1><p>'+TY+(forme&&forme!==TY?' ('+esc(forme)+')':'')+(e.activite?' · '+esc(e.activite):'')+'</p><p>'+esc([e.commune,e.dept].filter(Boolean).join(", "))+'</p>'+
+    '<p class="sc">Score global : <b>'+(G===null?"—":Math.round(G)+"/100")+'</b>'+(mt?' · '+mt.nom:'')+(sg?' · segment '+sg+' ('+SEGLAB[sg]+')':'')+'</p></div>'+
+    '<div class="foot"><div><p>Diagnostic du '+fd(date)+'</p><p>Conseiller : '+esc(membreNom(auteur))+'</p></div><p>'+(d.saved?'Matricule '+esc(e.id):'Version provisoire, diagnostic non enregistré')+'</p></div></section>';
+  h+='<section class="rp-page"><h2>1. Présentation de l\'entité</h2>'+kv([["Dénomination",e.nom],["Matricule CCIAK",e.id],["Type d'entité",TY],["Forme juridique",forme||""],["Activité",e.activite||""],["Filière",e.secteur||""],
+    ["Localisation",[e.adresse,e.commune,e.dept].filter(Boolean).join(", ")],["Promoteur ou responsable",e.prom||""],["Téléphone",e.tel||""],["Année de création",I.annee||""],["NINEA · RCCM",(e.ninea||"—")+" · "+(e.rccm||"—")],
+    ["Effectif (femmes · hommes)",(I.effF===""||I.effF==null?"—":I.effF)+" · "+(I.effH===""||I.effH==null?"—":I.effH)],["Chiffre d'affaires annuel estimé",I.caAn!==""&&I.caAn!=null?money(Number(I.caAn)):""],["Personnes rencontrées",d.rencontres||""]]);
+  var IB=INFOS_B.filter(function(x){ return (d.infos||{})[x[0]]; }); if(IB.length) h+='<h3>Informations générales sur l\'activité</h3>'+kv(IB.map(function(x){ return [x[1], d.infos[x[0]]]; }));
+  h+='<h3>Méthode</h3><p>Le diagnostic a été réalisé par entretien et observation sur '+AXES3.length+' axes : '+AXES3.map(function(A){ return A.nom.toLowerCase(); }).join(", ")+'. Chacune des '+qs.length+' questions applicables est notée de 0 (absent) à 3 (maîtrisé) et pondérée de 1 à 3 selon son importance. Le score de chaque axe est ramené sur 100 ; le score global est la moyenne des axes.</p>'+
+    '<h2 style="margin-top:22px">2. Synthèse</h2>'+synth.split(/\n+/).map(function(p){ return '<p>'+esc(p)+'</p>'; }).join("")+foot+'</section>';
+  h+='<section class="rp-page"><h2>3. Résultats par axe</h2><div class="rp-score"><div>';
+  if(exp){ var im=radarPNG(P); h+='<img data-chart="1" src="'+im.png+'" data-jpg="'+im.jpg+'" alt="Profil par axe" style="width:100%">'; } else h+=radar3(P);
+  h+='</div><table><thead><tr><th>Axe</th><th>Score /100</th><th>Niveau</th></tr></thead><tbody>'+AXES3.map(function(A,i){ var m=maturite(P[i]); return '<tr><td>'+A.nom+'</td><td>'+(P[i]==null?"—":Math.round(P[i]))+'</td><td>'+(m?m.nom:"—")+'</td></tr>'; }).join("")+
+    '<tr><td><b>Score global</b></td><td><b>'+(G===null?"—":Math.round(G))+'</b></td><td><b>'+(mt?mt.nom:"—")+'</b></td></tr></tbody></table></div>';
+  h+='<div class="rp-2"><div><h3>Points forts</h3>'+(st.forces.length?'<ul>'+st.forces.slice(0,7).map(function(x){ return '<li><b>'+esc(x.q.s)+'</b> : '+esc(x.q.lv[3])+'</li>'; }).join("")+'</ul>':'<p>—</p>')+'</div>'+
+    '<div><h3>Points faibles prioritaires</h3>'+(st.faibles.length?'<ul>'+st.faibles.slice(0,7).map(function(x){ return '<li><b>'+esc(x.q.s)+'</b> : '+esc(x.q.lv[x.v])+'</li>'; }).join("")+'</ul>':'<p>—</p>')+'</div></div>';
+  if(hasFin) h+='<h3>Indicateurs financiers</h3><table><thead><tr><th>Ratio</th><th>'+(y-1)+'</th><th>'+y+'</th><th>Appréciation</th></tr></thead><tbody>'+Rr.map(function(r,i){ if(r.v==null && Rp[i].v==null) return ""; return '<tr><td>'+r.label+'</td><td>'+fmtR3(Rp[i].v,r.fmt)+'</td><td>'+fmtR3(r.v,r.fmt)+'</td><td>'+({good:"Bon",warn:"À surveiller",crit:"Critique"}[r.lvl]||"")+'</td></tr>'; }).join("")+'</tbody></table>';
+  h+=foot+'</section>';
+  h+='<section class="rp-page"><h2>4. Constats détaillés</h2>';
+  AXES3.forEach(function(A,i){ h+='<h3>'+A.nom+' · '+(P[i]==null?"—":Math.round(P[i])+"/100")+'</h3><table><thead><tr><th style="width:32%">Critère</th><th style="width:8%">Niveau</th><th>Situation observée</th><th style="width:28%">Constat</th></tr></thead><tbody>'+
+    axe3Qs(i,forme).map(function(q){ var v=v3(d.crit,q.id); return '<tr><td>'+q.id+' · '+esc(q.s)+'</td><td>'+(v===null?"—":v)+'</td><td>'+(v===null?"Non noté":v==="NA"?"Sans objet":esc(q.lv[v]))+'</td><td>'+esc((d.preuve||{})[q.id]||"")+'</td></tr>'; }).join("")+'</tbody></table>'+
+    ((d.obs||{})[i]?'<p class="small">Observations : '+esc(d.obs[i])+'</p>':''); });
+  h+=foot+'</section>';
+  h+='<section class="rp-page"><h2>5. Plan d\'actions et Plan de Développement Individuel</h2>';
+  h+='<h3>Plan d\'actions prioritaires de l\'entreprise</h3>'+(PL.length?'<table><thead><tr><th>N°</th><th>Action</th><th>Axe</th><th>Priorité</th><th>Échéance</th><th>Responsable</th><th>Appui CADE</th></tr></thead><tbody>'+
+    PL.map(function(a,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(a.t)+'</td><td>'+(AXES3[a.ax]?AXES3[a.ax].court:"")+'</td><td>'+a.prio+'</td><td>'+a.delai.replace(/ \(.*\)/,"")+'</td><td>'+esc(a.resp||"—")+'</td><td>'+appuiCADE(a,pd,X)+'</td></tr>'; }).join("")+'</tbody></table>':'<p>Aucune action retenue.</p>');
+  h+='<h3>'+(d.saved?'Plan de Développement Individuel (accompagnement CADE)'+(e.pdiValide?' · validé le '+fd(e.pdiValide):' · à valider'):'Plan de Développement Individuel proposé (à valider)')+'</h3>'+(d.saved&&e.objectif?'<p><b>Objectif général à 12 mois :</b> '+esc(e.objectif)+'</p>':'');
+  h+=pd.length?'<table><thead><tr><th>N°</th><th>Action</th><th>Formation recommandée</th><th>Dimension</th><th>Échéance</th><th>Statut</th></tr></thead><tbody>'+pd.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(p.action)+'</td><td>'+esc(MOD[p.module]||p.modalite)+'</td><td>'+DIMS[p.dim].court+'</td><td>'+fd(p.echeance)+'</td><td>'+esc(p.statut||"À faire")+'</td></tr>'; }).join("")+'</tbody></table>'
+    :'<p>Le PDI sera établi à l\'enregistrement du diagnostic complet.</p>';
+  h+='<h2 style="margin-top:24px">6. Préparation aux financements</h2><p class="small muted">Lecture indicative fondée sur les réponses au diagnostic ; les critères officiels sont à vérifier auprès de chaque guichet.</p>'+
+    '<table><thead><tr><th>Guichet</th><th>Statut</th><th>Prérequis réunis</th><th>À lever</th></tr></thead><tbody>'+eligibilite3(X).map(function(r){ return '<tr><td>'+r.g.nom+'</td><td>'+r.st.t+'</td><td>'+r.ok+'/'+r.n+'</td><td>'+esc(r.miss.join(" ; ")||"—")+'</td></tr>'; }).join("")+'</tbody></table>';
+  h+='<p style="margin-top:24px">Fait à Kaolack, le '+fd(date)+'.</p><table class="sig"><thead><tr><th>Le conseiller</th><th>Le promoteur ou responsable</th></tr></thead><tbody><tr><td>'+esc(membreNom(auteur))+'</td><td>'+esc(e.prom||"")+'</td></tr><tr><td class="sg">Signature :</td><td class="sg">Signature :</td></tr></tbody></table>'+foot+'</section></article>';
+  return h;
+}
+
+/* ---------- Enregistrement d'un diagnostic (écran ou entreprises fictives) ---------- */
+function commitDiag3(e, d, silent){
+  var forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), P8=pct8From3(d.crit,forme), sug=segmentV3(P);
   var I=d.ident||{}, num=function(x){ return (x===""||x==null)?null:Number(x); }, corr=!!d.corr && e.grille===3, date=d.date||TODAY;
   e.forme=forme; e.grille=3; e.crit=JSON.parse(JSON.stringify(d.crit)); e.preuve=Object.assign({},d.preuve); e.infos=Object.assign({},d.infos);
   e.anneeCreation=I.annee?String(I.annee):""; e.effF=num(I.effF); e.effH=num(I.effH); e.caAnnuel=num(I.caAn);
   e.pct=P.slice(); e.pct8=P8.slice(); e.notes=P8.map(noteEquiv); e.projet=!!d.projet; e.fin=Object.assign({},d.fin); e.rep={};
   e.etats=JSON.parse(JSON.stringify(d.etats||etatsVide())); e.rencontres=d.rencontres||""; e.synthese=d.synthese||"";
+  e.plan=JSON.parse(JSON.stringify(d.plan||{actions:{},custom:[]}));
   e.volets=d.volets.slice(); e.freins=d.freins.slice(); e.att=Object.assign({},d.att);
   e.override=(d.override&&d.override!==sug)?d.override:null; e.overj=e.override?String(d.overj).trim():""; e.diagDate=date;
   e.obs=d.obs; e.checks={};
@@ -1768,9 +1814,61 @@ function saveDiag3(){
   if(corr && e.diags && e.diags.length){ entry.corrige=TODAY; e.diags=e.diags.slice(0,-1).concat([entry]); } else e.diags=(e.diags||[]).concat([entry]);
   var garde=corr && e.pdiValide && e.pdi && e.pdi.length;
   if(!garde){ e.pdi=genPDI(e, segOf(e)); e.pdiValide=null; e.objectif=""; }
-  saveEnt(e); dropDraft(d.id);
-  journal("diagnostic", e, (corr?"Diagnostic d'entreprise corrigé":"Diagnostic d'entreprise réalisé")+" · score global "+Math.round(scoreGlobal(P))+"/100 · segment "+segOf(e)+(garde?" · PDI validé conservé":" · PDI de "+e.pdi.length+" action(s) généré"));
-  S.diag=null; S.dos={id:e.id, tab:"pdi", axe:0}; toast(corr?"Correction enregistrée.":"Diagnostic enregistré, PDI généré."); go("diag");
+  saveEnt(e);
+  if(!silent) journal("diagnostic", e, (corr?"Diagnostic d'entreprise corrigé":"Diagnostic d'entreprise réalisé")+" · score global "+Math.round(scoreGlobal(P))+"/100 · segment "+segOf(e)+(garde?" · PDI validé conservé":" · PDI de "+e.pdi.length+" action(s) généré"));
+  return {corr:corr, garde:garde};
+}
+function saveDiag3(){
+  var d=S.diag, e=byId(d.id), forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), sug=segmentV3(P);
+  if(scoreGlobal(P)===null || AXES3.some(function(_,i){ return !axeScore3(d.crit,i,forme).complet; })){ toast("Notez toutes les questions (ou marquez-les « Sans objet ») avant d'enregistrer."); return; }
+  if(d.override && d.override!==sug && !String(d.overj||"").trim()){ toast("Indiquez le motif du segment retenu par le conseiller."); return; }
+  var r=commitDiag3(e, d); dropDraft(d.id);
+  S.diag=null; S.dos={id:e.id, tab:"pdi", axe:0}; toast(r.corr?"Correction enregistrée.":"Diagnostic enregistré, PDI généré."); go("diag");
+}
+
+/* ---------- Entreprises fictives de démonstration (propriétaire) : à créer pour vérifier, puis à supprimer ---------- */
+var DEMO3 = [
+  {id:"DEMO-001", nom:"GIE Ñaari Loxo (fictif)", prenom:"Awa", nomP:"Ndiaye", genre:"F", age:"35-50", tel:"770000001", adresse:"Quartier Médina Baye", commune:"Kaolack", dept:"Kaolack", activite:"Transformation de céréales locales (araw, thiakry, sankal)", secteur:"Transformation agroalimentaire", forme:"GIE", rccm:"Oui", ninea:"", effP:3, effT:15,
+   base:{J:1,O:1,S:0,C:1,P:1,F:0,A:1,N:1}, o:{J1:2,J2:2,J5:0,J6:"NA",O3:1,O6:2,O8:3,C3:0,C2:2,P1:1,P3:2,P5:1,F1:1,F3:0,F4:1,A1:2,A6:2,N1:2,N2:1,N3:2,S1:0,S5:1},
+   ident:{annee:"2016", effF:18, effH:0, caAn:6000000}, fin:{caMois:500000, charges:380000, tranche:"", source:"Déclaration orale"},
+   infos:{produits:"Araw, thiakry et sankal en sachets de 500 g et 1 kg ; couscous de mil sur commande.", clientele:"Boutiques de quartier, marché central de Kaolack, quelques commandes pour cérémonies.", fournisseurs:"Mil et maïs achetés au marché hebdomadaire et à deux producteurs de Ndoffane."},
+   preuve:{J1:"Récépissé GIE vu ; NINEA en cours.", J3:"Dernière assemblée il y a plus d'un an, pas de procès-verbal.", F1:"Cahier de recettes tenu par la présidente, dépenses non notées.", F3:"La caisse du GIE et l'argent du ménage sont mélangés.", C3:"Prix alignés sur ceux du marché, coût de revient inconnu.", P5:"Local propre mais pas de date sur les sachets.", N3:"Paiements Wave reçus sur le téléphone de la présidente.", S1:"Pas de plan écrit ; projet de moulin évoqué."},
+   rencontres:"Awa Ndiaye (présidente), Fatou Sarr (trésorière), deux membres", resp:{J:"Présidente",O:"Présidente",S:"Bureau du GIE",C:"Chargée des ventes",P:"Responsable production",F:"Trésorière",A:"Présidente",N:"Chargée des ventes"}},
+  {id:"DEMO-002", nom:"Saloum Agro Services SARL (fictive)", prenom:"Moussa", nomP:"Diop", genre:"H", age:"35-50", tel:"770000002", adresse:"Zone industrielle, route de Fatick", commune:"Kaolack", dept:"Kaolack", activite:"Transformation d'arachide (pâte, huile artisanale, tourteau)", secteur:"Transformation agroalimentaire", forme:"SARL", rccm:"Oui", ninea:"0000000 2A2 (fictif)", effP:9, effT:6,
+   base:{J:3,O:2,S:2,C:2,P:3,F:3,A:2,N:2}, o:{J3:2,J6:2,O5:1,S4:1,S5:3,C4:3,C8:1,P7:1,P8:2,F5:2,F6:2,A2:3,A4:1,N4:1,N5:3},
+   ident:{annee:"2012", effF:4, effH:11, caAn:48000000}, fin:{caMois:4000000, charges:3500000, tranche:"", source:"États financiers"},
+   etats:{annee:String(Number(TODAY.slice(0,4))-1), n1:{ca:41500000, charges:38800000, rn:1900000, dap:900000, cp:15200000, dfin:6000000, tb:29800000, stocks:5100000, creances:3800000, treso:1700000, fourn:2600000, dct:6100000},
+     n:{ca:47800000, charges:44100000, rn:2700000, dap:1000000, cp:17900000, dfin:5000000, tb:32600000, stocks:5600000, creances:4200000, treso:2300000, fourn:2900000, dct:6400000}},
+   infos:{produits:"Pâte d'arachide en pots, huile artisanale en bidons de 1 et 5 litres, tourteau pour l'élevage.", clientele:"Grossistes de Kaolack et Dakar, deux supermarchés, éleveurs pour le tourteau.", fournisseurs:"Coopératives arachidières du Saloum (contrats de campagne)."},
+   preuve:{J5:"Attestation de régularité fiscale vue.", J6:"Contrats écrits pour les permanents ; saisonniers non déclarés.", P5:"Procédures d'hygiène affichées, demande de certification FRA en cours.", F2:"États financiers SYSCOHADA déposés pour les deux derniers exercices.", A4:"Pas de garantie mobilisable au-delà du matériel.", S5:"Projet de presse et d'unité de raffinage chiffré à 35 millions FCFA.", C8:"Pas de suivi de la satisfaction des clients.", N4:"Documents sur l'ordinateur du gérant, sans sauvegarde."},
+   rencontres:"Moussa Diop (gérant), Aïda Fall (comptable)", resp:{J:"Gérant",O:"Gérant",S:"Gérant",C:"Responsable commercial",P:"Chef de production",F:"Comptable",A:"Gérant",N:"Comptable"}},
+  {id:"DEMO-003", nom:"Coopérative maraîchère de Ndoffane (fictive)", prenom:"Ibrahima", nomP:"Sarr", genre:"H", age:"50+", tel:"770000003", adresse:"Ndoffane, périmètre maraîcher", commune:"Ndoffane", dept:"Kaolack", activite:"Maraîchage (oignon, tomate, chou) et vente groupée", secteur:"Agriculture et maraîchage", forme:"SCOOPS / Coopérative", rccm:"Oui", ninea:"", effP:2, effT:40,
+   base:{J:2,O:2,S:1,C:1,P:2,F:2,A:1,N:1}, o:{J3:2,J5:1,J6:"NA",O6:2,O7:2,O5:1,S1:2,C1:2,C3:1,C5:1,P1:1,P3:1,P8:1,F1:2,F2:1,F3:2,F4:2,F5:1,A1:2,A3:1,A5:0,A6:2,N2:0,N3:1},
+   ident:{annee:"2019", effF:24, effH:18, caAn:18000000}, fin:{caMois:1500000, charges:1150000, tranche:"", source:"Déclaration orale"},
+   infos:{produits:"Oignon (principale culture), tomate et chou en contre-saison.", clientele:"Bana-bana venant de Kaolack et Dakar, marché de Ndoffane.", fournisseurs:"Semences et engrais achetés à Kaolack ; eau du forage communautaire."},
+   preuve:{J1:"Immatriculée au registre des sociétés coopératives.", J3:"Assemblée générale annuelle tenue, procès-verbal signé.", O6:"Cotisations versées par environ deux membres sur trois.", F1:"Registre des recettes et dépenses tenu par le trésorier.", A5:"Aucun dossier de financement préparé.", P1:"Motopompe en panne une semaine sur quatre.", C3:"Prix fixés par les acheteurs à la récolte.", N2:"Aucune présence en ligne."},
+   rencontres:"Ibrahima Sarr (président), Mariama Diouf (trésorière), le secrétaire général", resp:{J:"Président",O:"Conseil d'administration",S:"Conseil d'administration",C:"Commission commerciale",P:"Chef de périmètre",F:"Trésorière",A:"Président",N:"Secrétaire général"}}
+];
+function demoVal(base, id){ var h=0; for(var i=0;i<id.length;i++) h=(h*31+id.charCodeAt(i))%97; var dv=[0,0,-1,1,0][h%5]; return Math.max(0, Math.min(3, base+dv)); }
+function demoCreate(){
+  if(!isOwner()){ toast("Réservé au propriétaire de l'application."); return; }
+  var n=0;
+  DEMO3.forEach(function(p){ if(byId(p.id)) return;
+    var e=nouvelleEnt({id:p.id}); ["nom","prenom","nomP","genre","age","tel","adresse","commune","dept","activite","secteur","forme","rccm","ninea","effP","effT"].forEach(function(k){ e[k]=p[k]; });
+    e.prom=p.prenom+" "+p.nomP; e.dateIns=TODAY; e.demo=true; e.cohorte="Démonstration"; e.hist=[{date:TODAY, auteur:ME.email, champs:["Entreprise fictive de démonstration"]}];
+    var d=newDraft3(e); d.ident=Object.assign({},p.ident); d.fin=Object.assign({},p.fin); d.infos=Object.assign({},p.infos); d.preuve=Object.assign({},p.preuve); d.rencontres=p.rencontres;
+    if(p.etats) d.etats=JSON.parse(JSON.stringify(p.etats));
+    q3List(e.forme).forEach(function(q){ var a=axeOf3(q); d.crit[q.id]=(p.o[q.id]!==undefined)?p.o[q.id]:demoVal(p.base[a], q.id); });
+    d.volets=VOLETS.map(function(_,k){ return p.base.J>=3?"Obtenu":(k===0&&p.rccm==="Oui"?"Obtenu":"Non engagé"); });
+    d.plan={actions:{}, custom:[]}; planActions3({crit:d.crit, forme:e.forme, plan:{}}, true).forEach(function(a){ d.plan.actions[a.key]={resp:p.resp[AXES3[a.ax].id]||""}; });
+    ENT.push(e); ENT_ALL.push(e); commitDiag3(e, d, true); n++; });
+  toast(n?n+" entreprise(s) fictive(s) créée(s), avec diagnostic, PDI et plan d'actions.":"Les entreprises fictives existent déjà."); render();
+}
+function demoDelete(){
+  var L=ENT_ALL.filter(function(e){ return e.demo; });
+  L.forEach(function(e){ DB.del("entreprises", e.id); dropDraft(e.id); });
+  ENT=ENT.filter(function(e){ return !e.demo; }); ENT_ALL=ENT_ALL.filter(function(e){ return !e.demo; }); S.confirmDemo=false;
+  toast(L.length+" entreprise(s) fictive(s) supprimée(s)."); go("entreprises");
 }
 
 if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(function(e){ console.warn(e); });

@@ -460,7 +460,7 @@ function besoinsMatrice(x, seg){
   var out=[]; if(!x || !x.crit) return out;
   if(x.grille===3){ q3List(x.forme).forEach(function(q){ var v=v3(x.crit,q.id); if(v===null||v==="NA"||Number(v)>1) return;
       var key=q.id, inPdi=(x.pdi||[]).filter(function(p){ return (p.crits||critsOf({id:p.lib},x)).indexOf(key)>=0; })[0], a=inPdi||actionFor(key,x,seg);
-      out.push({dim:q.dim, axe:AXES3.map(function(A){return A.id;}).indexOf(q.id.charAt(0)), k:q.id, key:key, c:q.s, v:Number(v), w:q.w, difficulte:((x.preuve||{})[key]||""), priorite:(q.w*(3-Number(v))>=6)?"Très élevée":"Élevée", action:a?a.action:q.r, accomp:a?accompOf(a):"Coaching sur site", dansPdi:!!inPdi}); });
+      out.push({dim:q.dim, axe:axeIdx3(q), k:q.id, key:key, c:q.s, v:Number(v), w:q.w, difficulte:((x.preuve||{})[key]||""), priorite:(q.w*(3-Number(v))>=6)?"Très élevée":"Élevée", action:a?a.action:q.r, accomp:a?accompOf(a):"Coaching sur site", dansPdi:!!inPdi}); });
     return out.sort(function(a,b){ return a.v-b.v || b.w-a.w || a.axe-b.axe; }); }
   if(x.grille!==2) return out;
   GRILLE.forEach(function(G,i){ G.cr.forEach(function(c,k){ var v=critVal(x.crit,i,k); if(v===null||v==="NA"||v>1) return;
@@ -481,19 +481,24 @@ function passageMatrice(x){
 
 
 /* ================= Grille de diagnostic · version 3 (v1.16) : structure Précision DIAG =================
-   Six axes, 46 questions notées de 0 à 3 (ou « NA »), chaque niveau décrit, chaque question pondérée de 1 à 3.
-   Score d'un axe = somme (poids × note) / somme (poids × 3), hors NA, en %. Score global = moyenne des six axes.
+   Huit axes depuis la v1.18 (les six de Précision DIAG, plus « Stratégie et planification » et « Numérique » de la grille 360°),
+   55 questions notées de 0 à 3 (ou « NA »), chaque niveau décrit, chaque question pondérée de 1 à 3.
+   Score d'un axe = somme (poids × note) / somme (poids × 3), hors NA, en %. Score global = moyenne des axes.
    Chaque question est aussi rattachée à une des huit dimensions d'accompagnement (DIMS) : cela alimente le PDI,
    la bibliothèque d'actions, les masterclasses et les rapports, qui gardent leurs règles. */
 var AXES3 = [
   {id:"J", nom:"Juridique et gouvernance", court:"Juridique", obj:"Vérifier que l'entité existe légalement, fonctionne selon ses statuts et respecte ses obligations."},
-  {id:"O", nom:"Organisation et ressources humaines", court:"Organisation", obj:"Apprécier le pilotage, la répartition des rôles, les compétences et, pour les groupements, l'engagement des membres."},
+  {id:"O", nom:"Organisation et ressources humaines", court:"Organisation", obj:"Apprécier la répartition des rôles, les compétences, le personnel et, pour les groupements, l'engagement des membres."},
+  {id:"S", nom:"Stratégie et planification", court:"Stratégie", obj:"Vérifier que l'entité sait où elle va : vision et objectifs, plan d'action, programmation, suivi des résultats, anticipation des risques et projet de développement."},
   {id:"C", nom:"Commercial et marché", court:"Commercial", obj:"Évaluer la connaissance du marché, la politique de prix, les circuits de vente et le suivi des clients."},
   {id:"P", nom:"Production et opérations", court:"Production", obj:"Apprécier l'outil de production, l'approvisionnement, les stocks, la qualité et les conditions d'exploitation."},
   {id:"F", nom:"Gestion financière et comptable", court:"Finances", obj:"Évaluer la tenue des comptes, la trésorerie, la connaissance des coûts et le contrôle interne."},
-  {id:"A", nom:"Accès au financement et partenariats", court:"Financement", obj:"Mesurer la capacité de l'entité à mobiliser un financement et à s'appuyer sur des partenaires."}
+  {id:"A", nom:"Accès au financement et partenariats", court:"Financement", obj:"Mesurer la capacité de l'entité à mobiliser un financement et à s'appuyer sur des partenaires."},
+  {id:"N", nom:"Digitalisation et outils numériques", court:"Numérique", obj:"Apprécier l'équipement, les outils numériques de gestion, la présence en ligne, la vente et le paiement numériques, la sauvegarde des documents et la maîtrise des outils."}
 ];
-var IDX3_JUR = 0, IDX3_FIN = 4;
+var IDX3_JUR = 0, IDX3_FIN = 5;
+/* Délais du plan d'actions (repris de Précision DIAG) et ordre des priorités */
+var DELAIS3 = {C:"Court terme (0–3 mois)", M:"Moyen terme (3–6 mois)", L:"Long terme (6–12 mois)"}, PRIO3 = ["Haute","Moyenne","Basse"], STATUTS3 = ["À faire","En cours","Réalisée"];
 var BAREME3 = [["Absent","Aucun dispositif ni pratique"],["Embryonnaire","Pratiques informelles, ponctuelles ou incomplètes"],["Partiel","Pratiques en place mais insuffisantes ou irrégulières"],["Maîtrisé","Pratiques structurées, appliquées et vérifiables"]];
 /* q : identifiant, s : libellé court, t : question (tx : variante GIE ou COOP), h : aide, lv : 4 niveaux décrits (0 à 3), w : poids,
    r : recommandation, dim : dimension d'accompagnement (index DIMS), only : formes concernées (« collectif » = GIE, coopérative, association) */
@@ -506,7 +511,7 @@ var Q3 = [
  {id:"J6", dim:6, w:2, s:"Conformité sociale", t:"Les travailleurs ont-ils des contrats écrits et sont-ils déclarés (IPRES, CSS) ?", h:"« NA » si l'entité n'emploie aucun salarié.", lv:["Personnel non déclaré, aucun contrat","Quelques contrats, pas de déclaration sociale","Déclarations partielles ou irrégulières","Tous les salariés sous contrat et déclarés, cotisations à jour"], r:"Établir des contrats écrits, déclarer les travailleurs (Inspection du travail, IPRES, CSS) et payer régulièrement les cotisations."},
  {id:"J7", dim:6, w:2, s:"Autorisations et agréments", t:"L'entité dispose-t-elle des autorisations propres à son activité ?", h:"Exemples : autorisation FRA pour les produits alimentaires, agrément sanitaire, licence de transport.", lv:["Activité exercée sans les autorisations requises","Demandes en cours","Autorisations obtenues, certaines expirées","Toutes les autorisations valides"], r:"Recenser les autorisations exigées pour l'activité, déposer les demandes manquantes et suivre les dates de renouvellement."},
 
- {id:"O1", dim:0, w:2, s:"Vision et planification", t:"L'entité a-t-elle des objectifs écrits et un plan d'affaires ou de développement ?", lv:["Aucun objectif, survie au jour le jour","Objectifs oraux, non partagés","Plan écrit mais ancien ou non suivi","Plan à jour, partagé et suivi"], r:"Élaborer ou actualiser un plan d'affaires sur 3 à 5 ans avec des objectifs chiffrés, et le présenter aux membres ou associés."},
+ {id:"O1", ax:"S", dim:0, w:2, s:"Vision et objectifs", t:"L'entité a-t-elle des objectifs écrits et un plan d'affaires ou de développement ?", lv:["Aucun objectif, survie au jour le jour","Objectifs oraux, non partagés","Plan écrit mais ancien ou non suivi","Plan à jour, partagé et suivi"], r:"Élaborer ou actualiser un plan d'affaires sur 3 à 5 ans avec des objectifs chiffrés, et le présenter aux membres ou associés."},
  {id:"O2", dim:5, w:2, s:"Organigramme et rôles", t:"Les rôles et responsabilités sont-ils définis (organigramme, fiches de poste) ?", lv:["Tout repose sur une personne","Rôles connus oralement","Organigramme existant, fiches de poste partielles","Organigramme et fiches de poste à jour, délégations claires"], r:"Formaliser un organigramme simple et des fiches de poste ; définir les délégations de signature et de décision."},
  {id:"O3", dim:5, w:3, s:"Compétences des dirigeants", t:"Les dirigeants maîtrisent-ils la gestion et la technique du métier ?", lv:["Compétences très insuffisantes","Bonne technique, faibles en gestion","Bonnes compétences, quelques lacunes","Compétences solides en gestion et en technique"], r:"Former les dirigeants à la gestion (caisse, trésorerie, marketing) et organiser un coaching de suivi."},
  {id:"O4", dim:5, w:2, s:"Personnel et motivation", t:"L'effectif est-il suffisant, qualifié, stable et motivé ?", lv:["Insuffisant ou non qualifié, forte rotation","Effectif juste, qualifications faibles","Effectif adapté, quelques postes fragiles","Effectif adapté, qualifié, stable et motivé"], r:"Évaluer les besoins par poste, recruter ou former sur les postes clés, et fidéliser par des règles de motivation claires."},
@@ -520,7 +525,7 @@ var Q3 = [
  {id:"C3", dim:1, w:3, s:"Fixation des prix", t:"Les prix sont-ils fixés à partir du coût de revient et des prix du marché ?", lv:["Prix fixés sans calcul","Prix alignés sur les concurrents, coût inconnu","Coût de revient estimé, mal actualisé","Coût de revient calculé et marges suivies"], r:"Calculer le coût de revient de chaque produit (matières, main-d'œuvre, charges) et fixer les prix avec une marge cible."},
  {id:"C4", dim:1, w:1, s:"Concurrence et positionnement", t:"L'entité connaît-elle ses concurrents et ce qui la distingue d'eux ?", lv:["Concurrence ignorée","Concurrents connus de nom","Analyse sommaire des forces et faiblesses","Positionnement clair et avantage reconnu"], r:"Dresser une fiche des principaux concurrents (prix, qualité, réseau) et formuler en une phrase l'avantage distinctif de l'entité."},
  {id:"C5", dim:1, w:2, s:"Circuits de vente et accès aux marchés", t:"Les circuits de vente sont-ils organisés et l'entité va-t-elle chercher de nouveaux marchés (foires, B2B, marchés publics) ?", lv:["Ventes occasionnelles sans circuit","Vente directe limitée","Plusieurs circuits, peu de contrats","Circuits diversifiés, contrats avec les acheteurs, foires ou B2B"], r:"Structurer les circuits de vente (points de vente, revendeurs, acheteurs institutionnels), formaliser des accords écrits et préparer une foire ou une rencontre B2B."},
- {id:"C6", dim:1, w:1, s:"Promotion et numérique", t:"L'entité fait-elle connaître ses produits (marque, emballage, WhatsApp Business, réseaux sociaux, paiement mobile) ?", lv:["Aucune action","Bouche-à-oreille uniquement","Quelques actions ponctuelles","Plan de communication actif, présence numérique entretenue"], r:"Créer une identité visuelle simple, animer un catalogue WhatsApp Business ou une page Facebook et accepter le paiement mobile."},
+ {id:"C6", dim:1, w:1, s:"Promotion et image", t:"L'entité fait-elle connaître ses produits (nom, marque, emballage, enseigne, dépliants, foires, dégustations) ?", h:"La présence en ligne et la vente par téléphone sont notées dans l'axe Numérique.", lv:["Aucune action","Bouche-à-oreille uniquement","Quelques actions ponctuelles","Plan de communication actif, supports à jour"], r:"Créer une identité visuelle simple (nom, logo, étiquette) et prévoir chaque trimestre une action de promotion (foire, dégustation, dépliant)."},
  {id:"C7", dim:3, w:2, s:"Suivi des ventes", t:"Les ventes sont-elles enregistrées et analysées (factures, cahier des ventes, créances) ?", lv:["Aucun enregistrement","Enregistrement partiel, crédits non notés","Enregistrement complet, peu analysé","Ventes suivies par produit et par client chaque mois"], r:"Tenir un cahier ou un fichier des ventes et des créances, émettre des factures et analyser chaque mois les ventes par produit et par client."},
  {id:"C8", dim:1, w:1, s:"Satisfaction et fidélisation", t:"L'entité recueille-t-elle l'avis des clients et organise-t-elle leur fidélisation ?", lv:["Jamais","Réclamations traitées au cas par cas","Avis recueillis de façon informelle","Satisfaction mesurée, actions de fidélisation suivies"], r:"Tenir un fichier clients, recueillir leurs avis et organiser une action de fidélisation (relance, remise, service après-vente)."},
 
@@ -540,7 +545,7 @@ var Q3 = [
  {id:"F5", dim:4, w:2, s:"Coûts et rentabilité", t:"La rentabilité de chaque produit ou activité est-elle connue ?", lv:["Inconnue","Estimation globale","Calcul par activité, irrégulier","Compte d'exploitation par activité suivi"], r:"Établir un compte d'exploitation par activité pour repérer ce qui gagne et ce qui perd de l'argent."},
  {id:"F6", dim:0, w:2, s:"Budget et suivi des résultats", t:"Un budget annuel est-il établi et les résultats sont-ils suivis (tableau de bord) ?", lv:["Pas de budget ni de suivi","Budget établi, non suivi","Résultats suivis en fin d'année","Tableau de bord mensuel, écarts analysés"], r:"Établir un budget annuel et tenir un tableau de bord mensuel de 3 à 5 indicateurs (ventes, marge, trésorerie, clients)."},
  {id:"F7", dim:3, w:2, s:"Contrôle interne", t:"Existe-t-il des règles de contrôle (pièces justificatives, autorisation des dépenses, double signature, contrôle de caisse) ?", lv:["Aucune règle","Règles orales","Règles écrites, appliquées en partie","Règles appliquées, contrôles réguliers"], r:"Fixer par écrit qui autorise les dépenses, exiger une pièce pour chaque dépense et faire contrôler la caisse par une autre personne que le caissier."},
- {id:"F8", dim:7, w:1, s:"Outils de gestion et numérique", t:"Quels outils de gestion sont utilisés (cahiers, tableur, application, sauvegarde des documents) ?", lv:["Aucun outil","Cahiers tenus irrégulièrement","Tableur, application ou cahiers bien tenus","Outil numérique utilisé chaque jour, documents sauvegardés"], r:"Passer des cahiers à un tableur ou une application de gestion sur smartphone, et sauvegarder les documents clés en ligne."},
+ {id:"F8", ax:"N", dim:7, w:3, s:"Outils numériques de gestion", t:"L'entité utilise-t-elle un tableur, un logiciel ou une application pour sa gestion (ventes, stocks, caisse) ?", lv:["Aucun outil, tout sur papier ou de mémoire","Cahiers seulement, aucun outil numérique","Tableur ou application utilisés de temps en temps","Outil numérique utilisé chaque jour pour les ventes, la caisse ou les stocks"], r:"Choisir un outil simple (tableur ou application de gestion sur smartphone) et l'utiliser chaque jour pour les ventes et la caisse."},
 
  {id:"A1", dim:4, w:2, s:"Relation bancaire ou IMF", t:"L'entité a-t-elle un compte en banque ou en IMF à son nom, utilisé régulièrement ?", lv:["Aucun compte","Compte ouvert, peu utilisé","Compte utilisé pour une partie des opérations","Compte actif, recettes et dépenses domiciliées"], r:"Ouvrir un compte au nom de l'entité et y domicilier les recettes pour bâtir un historique utile à une demande de crédit."},
  {id:"A2", dim:4, w:2, s:"Historique de crédit", t:"L'entité a-t-elle un historique de crédit sain ?", lv:["Impayés en cours","Retards de remboursement passés","Aucun crédit à ce jour","Crédits remboursés sans incident"], r:"Régulariser les impayés éventuels et commencer par un petit crédit IMF remboursé sans incident pour constituer un historique."},
@@ -548,19 +553,36 @@ var Q3 = [
  {id:"A4", dim:4, w:2, s:"Garanties", t:"L'entité peut-elle mobiliser des garanties (nantissement, caution, fonds de garantie) ?", lv:["Aucune garantie","Caution personnelle uniquement","Garanties partielles","Garanties suffisantes ou fonds de garantie envisageable"], r:"Recenser les garanties possibles (matériel, stocks, caution solidaire, dépôt) et étudier le recours à un fonds de garantie comme le FONGIP."},
  {id:"A5", dim:4, w:2, s:"Dossier de financement", t:"L'entité a-t-elle un dossier de financement prêt (plan d'affaires, pièces administratives) ?", lv:["Aucun document","Idée de projet sans document","Plan d'affaires sommaire, pièces incomplètes","Plan d'affaires chiffré et pièces complètes"], r:"Constituer un dossier complet : plan d'affaires chiffré, pièces administratives, états financiers, factures pro forma."},
  {id:"A6", dim:1, w:1, s:"Réseaux et partenaires", t:"L'entité est-elle membre d'organisations ou en lien avec des structures d'appui ?", h:"Faîtières, interprofessions, CCIAK, ADEPME, DER/FJ, ANPEJ, ONG, projets.", lv:["Isolée","Contacts ponctuels","Membre d'au moins une organisation","Réseau actif, partenariats en cours"], r:"Adhérer à la faîtière ou à l'interprofession de la filière et se faire connaître des structures d'appui."},
+ {id:"S1", dim:0, w:3, s:"Plan d'action annuel", t:"Existe-t-il un plan d'action ou un programme d'activités pour l'année, avec des responsables et des moyens ?", lv:["Aucun plan","Intentions orales, rien d'écrit","Plan écrit mais partiel (sans responsables, moyens ou dates)","Plan annuel écrit, avec responsables, moyens et calendrier"], r:"Écrire le plan d'action de l'année : trois à cinq objectifs, les activités, le responsable, les moyens et la date de chaque activité.", d:"C"},
+ {id:"S2", dim:0, w:2, s:"Programmation des activités", t:"Les activités sont-elles programmées dans le temps, avec des priorités et un calendrier ?", h:"Campagnes, saisons, commandes, échéances fiscales et sociales.", lv:["Activités au jour le jour","Quelques échéances connues, rien de programmé","Calendrier partiel ou peu respecté","Calendrier tenu, priorités claires, revu chaque mois"], r:"Tenir un calendrier mensuel des activités (production, ventes, échéances) et le revoir en début de mois.", d:"C"},
+ {id:"S3", dim:0, w:2, s:"Suivi des objectifs", t:"Les résultats sont-ils comparés régulièrement aux objectifs fixés, et des décisions sont-elles prises ?", lv:["Aucun suivi","Suivi de mémoire, occasionnel","Comparaison écrite mais irrégulière","Revue régulière (mensuelle ou trimestrielle) des résultats par rapport aux objectifs, décisions notées"], r:"Faire chaque trimestre un point écrit : objectifs, réalisations, écarts et décisions.", d:"M"},
+ {id:"S4", dim:0, w:1, s:"Anticipation des risques et opportunités", t:"L'entité identifie-t-elle ses risques (prix, climat, concurrence, santé du promoteur) et ses perspectives de développement ?", lv:["Aucune réflexion","Risques connus mais rien de prévu","Risques et opportunités listés","Analyse écrite (forces, faiblesses, risques, opportunités) actualisée, mesures prévues"], r:"Lister avec le promoteur les principaux risques et opportunités, et prévoir une mesure pour chacun des trois principaux risques.", d:"M"},
+ {id:"S5", dim:0, w:2, s:"Projet de développement", t:"L'entité a-t-elle un projet de développement chiffré (investissement, nouveau produit, nouveau marché) ?", lv:["Aucun projet","Idée de projet, non chiffrée","Projet décrit, chiffrage partiel","Projet chiffré, financement envisagé, étapes définies"], r:"Décrire et chiffrer le projet de développement (besoins, coûts, recettes attendues, financement), base du futur dossier de financement.", d:"L"},
+ {id:"N1", dim:7, w:1, s:"Équipement numérique", t:"L'entité dispose-t-elle d'équipements numériques adaptés (smartphone, ordinateur, connexion) ?", lv:["Aucun équipement","Téléphone simple uniquement","Smartphone ou ordinateur, peu utilisé pour l'activité","Équipements adaptés et connexion, utilisés pour l'activité"], r:"Réserver un smartphone (ou un ordinateur) à l'activité, avec une connexion suffisante.", d:"M"},
+ {id:"N2", dim:7, w:2, s:"Présence en ligne", t:"L'entité est-elle présente en ligne (WhatsApp Business, Facebook, page ou annuaire) et cette présence est-elle entretenue ?", lv:["Aucune présence","Numéro WhatsApp personnel seulement","Compte professionnel créé, peu animé","Présence entretenue : catalogue, publications régulières, réponses rapides"], r:"Créer un compte WhatsApp Business avec catalogue et horaires, et publier au moins une fois par semaine.", d:"C"},
+ {id:"N3", dim:7, w:2, s:"Vente et paiement numériques", t:"L'entité utilise-t-elle le téléphone ou Internet pour vendre et se faire payer (commandes WhatsApp, Wave, Orange Money) ?", lv:["Aucun usage","Paiement mobile accepté à l'occasion","Commandes ou paiements mobiles réguliers","Commandes et paiements numériques courants et enregistrés dans la gestion"], r:"Ouvrir un compte marchand de paiement mobile au nom de l'entité et enregistrer chaque paiement reçu dans le journal de caisse.", d:"C"},
+ {id:"N4", dim:7, w:1, s:"Sauvegarde et archivage numériques", t:"Les documents importants sont-ils sauvegardés et classés sous forme numérique (photos, fichiers, sauvegarde en ligne) ?", lv:["Aucune sauvegarde","Quelques photos sur le téléphone, non classées","Documents principaux numérisés mais sans sauvegarde","Documents numérisés, classés et sauvegardés (en ligne ou sur un second support)"], r:"Photographier les pièces clés (statuts, RCCM, NINEA, factures) et les sauvegarder dans un dossier en ligne.", d:"C"},
+ {id:"N5", dim:7, w:2, s:"Maîtrise des outils numériques", t:"Le responsable ou les collaborateurs maîtrisent-ils les outils numériques utilisés ?", lv:["Aucune maîtrise","Usage de base (appels, messages)","Maîtrise partielle, dépend d'une seule personne","Bonne maîtrise, plusieurs personnes capables d'utiliser les outils"], r:"Former le promoteur et une deuxième personne aux outils retenus (tableur ou application, WhatsApp Business, paiement mobile).", d:"M"},
  {id:"A7", dim:4, w:1, s:"Connaissance des dispositifs", t:"Les dirigeants connaissent-ils les dispositifs de financement et de subvention adaptés ?", lv:["Aucune connaissance","Connaissance vague","Connaissance de quelques dispositifs","Veille active, candidatures déjà déposées"], r:"Participer à une séance d'information sur les dispositifs adaptés au profil de l'entité et suivre les appels à projets."}
 ];
 var QBY3 = {}; Q3.forEach(function(q){ QBY3[q.id]=q; });
+/* Délai proposé dans le plan d'actions, repris de Précision DIAG */
+(function(){ var D={J1:"C",J2:"M",J3:"C",J4:"C",J5:"C",J6:"M",J7:"M",O1:"M",O2:"C",O3:"L",O4:"M",O5:"L",O6:"M",O7:"C",O8:"L",C1:"M",C2:"M",C3:"C",C4:"M",C5:"M",C6:"L",C7:"C",C8:"M",
+  P1:"L",P2:"M",P3:"M",P4:"C",P5:"M",P6:"M",P7:"L",P8:"L",F1:"C",F2:"M",F3:"C",F4:"C",F5:"M",F6:"M",F7:"M",F8:"M",A1:"C",A2:"M",A3:"M",A4:"M",A5:"M",A6:"L",A7:"C"};
+  Q3.forEach(function(q){ if(!q.d) q.d=D[q.id]||"M"; }); })();
+/* Axe d'une question : la lettre de son identifiant, sauf déplacement (O1 en Stratégie, F8 en Numérique depuis la v1.18) */
+function axeOf3(q){ return q.ax || q.id.charAt(0); }
+function axeIdx3(q){ var a=axeOf3(q); for(var i=0;i<AXES3.length;i++) if(AXES3[i].id===a) return i; return -1; }
 /* Correspondance entre les 47 critères de la grille 360° (v1.14) et les questions de la grille 3 :
    sert à relier la bibliothèque d'actions et à reprendre les repères en wolof (sens proche, à valider). */
-var MAP23 = {"0-0":["O1"],"0-1":["O1"],"0-2":["O1"],"0-3":["F6"],"0-4":["O1"],
- "1-0":["C1","C4"],"1-1":["C5"],"1-2":["C3"],"1-3":["C8"],"1-4":["C6"],"1-5":["C5","A6"],
+var MAP23 = {"0-0":["O1"],"0-1":["S1"],"0-2":["S2"],"0-3":["S3","F6"],"0-4":["S4","S5"],
+ "1-0":["C1","C4"],"1-1":["C5"],"1-2":["C3"],"1-3":["C8"],"1-4":["C6","N2"],"1-5":["C5","A6"],
  "2-0":["P6"],"2-1":["P1"],"2-2":["P3"],"2-3":["P4"],"2-4":["P5"],"2-5":["P6","P1"],
  "3-0":["J4"],"3-1":["C7","F1"],"3-2":["F1","F7"],"3-3":["C3","F5"],"3-4":["J4"],"3-5":["F7"],
  "4-0":["F1"],"4-1":["F4"],"4-2":["F5"],"4-3":["F3"],"4-4":["A1"],"4-5":["A5"],
  "5-0":["O3"],"5-1":["O2"],"5-2":["O5"],"5-3":["O4"],"5-4":["J3","O6","O7"],"5-5":["O7"],
  "6-0":["J2"],"6-1":["J1"],"6-2":["J5"],"6-3":["J6"],"6-4":["J7"],"6-5":["P5","J7"],
- "7-0":["F8"],"7-1":["F8"],"7-2":["C6"],"7-3":["C6"],"7-4":["F8"],"7-5":["F8"]};
+ "7-0":["N1"],"7-1":["F8"],"7-2":["N2"],"7-3":["N3"],"7-4":["N4"],"7-5":["N5"]};
 Object.keys(MAP23).forEach(function(k){ MAP23[k].forEach(function(id){ var q=QBY3[id], a=k.split("-"); if(q && !q.w2 && GRILLE[+a[0]] && GRILLE[+a[0]].cr[+a[1]]) q.w2=GRILLE[+a[0]].cr[+a[1]].w; }); });
 var CRITLINK3 = {}; Object.keys(CRITLINK).forEach(function(id){ var o=[]; CRITLINK[id].forEach(function(k){ (MAP23[k]||[]).forEach(function(q){ if(o.indexOf(q)<0) o.push(q); }); }); CRITLINK3[id]=o; });
 function crits3Of(l){ if(!l) return []; if(l.crit3) return l.crit3; if(CRITLINK3[l.id]) return CRITLINK3[l.id];
@@ -571,7 +593,7 @@ function type3(forme){ var f=String(forme||""); if(/\bGIE\b|GROUPEMENT/i.test(f)
 function q3Applicable(q, forme){ return !q.only || (q.only==="collectif" && estCollectif(forme)); }
 function q3Text(q, forme){ return (q.tx && q.tx[type3(forme)]) || q.t; }
 function q3List(forme){ return Q3.filter(function(q){ return q3Applicable(q, forme); }); }
-function axe3Qs(ai, forme){ var id=AXES3[ai].id; return q3List(forme).filter(function(q){ return q.id.charAt(0)===id; }); }
+function axe3Qs(ai, forme){ var id=AXES3[ai].id; return q3List(forme).filter(function(q){ return axeOf3(q)===id; }); }
 function v3(crit, id){ var v=crit?crit[id]:undefined; return (v===undefined||v===null||v==="")?null:v; }
 /* {pts, max, pct, faits, total, complet} d'un axe : points pondérés */
 function axeScore3(crit, ai, forme){
@@ -585,10 +607,11 @@ function pct8From3(crit, forme){
   return DIMS.map(function(_,di){ var pts=0, max=0; q3List(forme).forEach(function(q){ if(q.dim!==di) return; var v=v3(crit,q.id); if(v===null||v==="NA") return; pts+=q.w*Number(v); max+=q.w*3; });
     return max? Math.round(pts/max*1000)/10 : null; });
 }
+function norm3(p){ if(!p || p.length!==6) return p; return [p[0],p[1],null,p[2],p[3],p[4],p[5],null]; }
 /* Segment suggéré : garde-fous (axes juridique ou finances sous 50 %), puis seuils de 50 et 75 % */
-function segmentV3(p){ var s=scoreGlobal(p); if(s===null) return null;
+function segmentV3(p){ var s=scoreGlobal(p); if(s===null) return null; p=norm3(p);
   if(p[IDX3_JUR]<50 || p[IDX3_FIN]<50) return "A"; if(s<50) return "A"; if(s<=75) return "B"; return "C"; }
-function segReasonV3(p){ var s=scoreGlobal(p); if(s===null) return "";
+function segReasonV3(p){ var s=scoreGlobal(p); if(s===null) return ""; p=norm3(p);
   var j=p[IDX3_JUR]<50, f=p[IDX3_FIN]<50;
   if(j||f) return "Segment A : "+(j?"l'axe juridique et gouvernance ("+pc(p[IDX3_JUR])+")":"")+(j&&f?" et ":"")+(f?"l'axe gestion financière et comptable ("+pc(p[IDX3_FIN])+")":"")+(j&&f?" sont":" est")+" sous 50 % (garde-fou), quel que soit le score global ("+pc(s)+").";
   if(s<50) return "Segment A : le score global ("+pc(s)+") est inférieur à 50 %.";
@@ -640,4 +663,20 @@ function eligibilite3(x){
     var n=g.req.length, ok=n-miss.length, r=ok/n;
     return {g:g, miss:miss, ok:ok, n:n, st: r===1?{k:"ok",t:"Prérequis réunis"}: r>=0.6?{k:"warn",t:"Presque prêt"}:{k:"ko",t:"Non prêt"}};
   });
+}
+
+/* ================= Plan d'actions de l'entreprise (v1.18, modèle Précision DIAG) =================
+   x : {crit, forme, plan:{actions:{id:{t,prio,delai,resp,statut,inc}}, custom:[{id,t,ax,prio,delai,resp,statut,inc}]}}.
+   Chaque question notée 0, 1 ou 2 propose sa recommandation ; les 12 actions de niveau 0 ou 1 au plus fort enjeu sont retenues d'office. Priorité : poids × écart (6 et plus : haute, 3 et plus : moyenne). */
+var PLAN3_MAX = 12;
+function planActions3(x, onlyInc){
+  var P=x.plan||{}, A=P.actions||{}, out=[];
+  q3List(x.forme).forEach(function(q){ var v=v3(x.crit,q.id); if(v===null||v==="NA"||Number(v)>=3) return; v=Number(v);
+    var raw=q.w*(3-v), o=A[q.id]||{};
+    out.push({key:q.id, q:q, v:v, auto:true, ax:axeIdx3(q), t:o.t!=null&&o.t!==""?o.t:q.r, prio:o.prio||(raw>=6?"Haute":raw>=3?"Moyenne":"Basse"), delai:o.delai||DELAIS3[q.d||"M"], resp:o.resp||"", statut:o.statut||"À faire", inc:o.inc!=null?!!o.inc:null, raw:raw}); });
+  /* Retenues d'office : les PLAN3_MAX actions de niveau 0 ou 1 au plus fort enjeu (poids × écart) ; les autres restent proposées */
+  out.filter(function(a){ return a.v<=1; }).sort(function(a,b){ return b.raw-a.raw || b.q.w-a.q.w; }).forEach(function(a,i){ a.rang=i; });
+  out.forEach(function(a){ if(a.inc===null) a.inc = a.rang!=null && a.rang<PLAN3_MAX; });
+  (P.custom||[]).forEach(function(c){ out.push({key:c.id, auto:false, ax:c.ax==null?0:c.ax, t:c.t||"", prio:c.prio||"Moyenne", delai:c.delai||DELAIS3.M, resp:c.resp||"", statut:c.statut||"À faire", inc:c.inc!=null?!!c.inc:true, raw:0}); });
+  return out.filter(function(a){ return !onlyInc || a.inc; }).sort(function(a,b){ return PRIO3.indexOf(a.prio)-PRIO3.indexOf(b.prio) || b.raw-a.raw; });
 }

@@ -262,3 +262,21 @@ Le diagnostic s'ouvre désormais dans un **dossier** organisé comme Précision 
 - Le menu **Diagnostic** et le bouton de la fiche de l'entreprise ouvrent ce dossier. Les diagnostics des anciennes grilles restent consultables comme avant.
 
 Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js` (et ce `LISEZMOI.md`). Ce dossier contient aussi les fichiers de la version 1.16 : il suffit à passer directement de la version 1.15 à la version 1.17.
+
+## Huit axes, plan d'actions et rapport au format Précision DIAG (version 1.18)
+
+- **Huit axes au lieu de six** : les deux dimensions de la grille 360° qui manquaient sont rétablies.
+  - **Stratégie et planification** (axe 3) : vision et objectifs (O1, déplacée ici), plan d'action annuel (S1), programmation des activités (S2), suivi des objectifs (S3), anticipation des risques et opportunités (S4), projet de développement (S5).
+  - **Digitalisation et outils numériques** (axe 8) : équipement numérique (N1), outils numériques de gestion (F8, déplacée ici), présence en ligne (N2), vente et paiement numériques (N3), sauvegarde et archivage numériques (N4), maîtrise des outils (N5).
+  - La question C6 devient « Promotion et image » (le numérique est noté dans l'axe 8).
+  - Ordre des axes : Juridique, Organisation, Stratégie, Commercial, Production, Finances, Financement, Numérique. **56 questions** (55 hors question réservée aux structures collectives). Le score global est la moyenne des huit axes ; le garde-fou du segment (juridique ou finances sous 50 %) ne change pas.
+- **Plan d'actions prioritaires** (modèle Précision DIAG), dans l'onglet « PDI et plan d'actions », au-dessus du PDI :
+  - chaque question notée 0, 1 ou 2 propose une action (sa recommandation), avec une **priorité** (haute, moyenne, basse : poids × écart au niveau 3), une **échéance** (court, moyen ou long terme), un **responsable** et un **statut** ;
+  - les **12 actions de niveau 0 ou 1 au plus fort enjeu** sont retenues d'office ; on coche ou décoche les autres ; tout est modifiable ; « + Ajouter une action » ajoute une action libre ;
+  - la colonne **Appui CADE** indique l'action du PDI qui accompagne la mise en œuvre ;
+  - le plan est repris dans le rapport, le PowerPoint et l'export Excel (nouvelle feuille « Plan d'actions »). Un diagnostic de suivi reprend le plan précédent (statuts et responsables).
+- **Rapport au format Précision DIAG** : page de garde, puis une page par partie : 1. Présentation de l'entité et méthode, 2. Synthèse, 3. Résultats par axe (radar, points forts et faibles, ratios), 4. Constats détaillés, 5. Plan d'actions et PDI, 6. Préparation aux financements, signatures. Même mise en page à l'impression, en PDF (page de garde en couleur) et en Word (sauts de page). Le PowerPoint remplace la diapositive « Besoins prioritaires » par « Plan d'actions prioritaires ».
+- **Entreprises fictives** (propriétaire seulement) : dans Entreprises, « Charger 3 entreprises fictives » crée DEMO-001 (GIE de transformation de céréales, segment A), DEMO-002 (SARL de transformation d'arachide avec états financiers, segment C) et DEMO-003 (coopérative maraîchère, segment A), avec diagnostic complet, PDI et plan d'actions. « Supprimer les entreprises fictives » les retire de la base (et seulement elles).
+- **Diagnostics déjà enregistrés sur six axes** (v1.16-1.17) : ils restent lisibles ; les axes Stratégie et Numérique apparaissent vides jusqu'au prochain diagnostic de suivi, qui pose les nouvelles questions.
+
+Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js` (et ce `LISEZMOI.md`). Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou 1.16, 1.17) à la version 1.18.
