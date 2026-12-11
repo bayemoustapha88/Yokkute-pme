@@ -299,3 +299,13 @@ Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `expo
 - Voir `Audit_coherence_v1.19.md` pour le détail de la vérification.
 
 Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js` (et ce `LISEZMOI.md`). Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.19.
+
+## Conseiller signataire des rapports (version 1.20)
+
+- **Équipe** (propriétaire) : chaque personne a désormais un **nom** et une **fonction**, modifiables directement dans la liste, y compris le propriétaire (première ligne). La fonction s'affiche dans les rapports. Le formulaire « Ajouter un membre » demande aussi la fonction.
+- **Dossier de diagnostic, onglet Identification** : « Conseiller signataire du rapport » se choisit dans une liste (propriétaire, conseillers, responsable portefeuille). Par défaut, c'est la personne connectée. Il est enregistré avec le diagnostic.
+- **Rapports** (aperçu, impression, PDF, Word, PowerPoint) : la page de garde indique « Conseiller : nom, fonction », et le bloc des signatures donne le nom et la fonction du conseiller, puis le promoteur ou le responsable de l'entité.
+- Le rapport et le PowerPoint citent la masterclass de chaque action du PDI entre parenthèses.
+- **À faire une fois** : Équipe › ligne du propriétaire (ou ligne du membre concerné) : nom « Elhadji Mamadou Moustapha », fonction « Conseiller en gestion d'entreprise (CADE) ».
+
+Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js` (et ce `LISEZMOI.md`). Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.20.

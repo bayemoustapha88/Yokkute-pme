@@ -21,8 +21,10 @@ window.ykToast = toast;
 /* Version 1.7 : ENT = entreprises suivies ; ENT_ALL inclut celles retirées du suivi (gardées avec leur historique). */
 function byId(id){ for(var i=0;i<ENT_ALL.length;i++) if(ENT_ALL[i].id===id) return ENT_ALL[i]; return null; }
 function libById(id){ for(var i=0;i<LIB.length;i++) if(LIB[i].id===id) return LIB[i]; return null; }
-function membreNom(email){ if(!email) return "—"; if(email===OWNER) return "Propriétaire ("+email+")"; var m=MEMBRES.filter(function(x){return x.email===email;})[0]; return m&&m.nom ? m.nom : email; }
-function court(email){ if(!email) return "—"; if(email===ME.email) return "moi"; if(email===OWNER) return "Propriétaire"; var m=MEMBRES.filter(function(x){return x.email===email;})[0]; return m&&m.nom ? m.nom : email.split("@")[0]; }
+var PROFIL_OWNER = {};
+function membreNom(email){ if(!email) return "—"; if(email===OWNER) return PROFIL_OWNER.nom || "Propriétaire ("+email+")"; var m=MEMBRES.filter(function(x){return x.email===email;})[0]; return m&&m.nom ? m.nom : email; }
+function membreFonction(email){ if(!email) return ""; if(email===OWNER) return PROFIL_OWNER.fonction||""; var m=MEMBRES.filter(function(x){return x.email===email;})[0]; return m&&m.fonction ? m.fonction : ""; }
+function court(email){ if(!email) return "—"; if(email===ME.email) return "moi"; if(email===OWNER) return PROFIL_OWNER.nom || "Propriétaire"; var m=MEMBRES.filter(function(x){return x.email===email;})[0]; return m&&m.nom ? m.nom : email.split("@")[0]; }
 window.segOf = function(e){ return e.notes ? (e.override || (e.grille===3 && e.pct ? segmentV3(e.pct) : e.grille===2 && e.pct ? segmentV2(e.pct) : segment(e.notes, e.projet))) : null; };
 function lastVisit(e){ var v=e.visites||[]; return v.length ? v[v.length-1].date : null; }
 
@@ -1095,13 +1097,13 @@ function vEquipe(){
   var h='<div><p class="eyebrow">'+(isOwner()?"Droits d'accès":"Votre accès")+'</p><h1>'+(isOwner()?"Équipe et partage":"Équipe et exports")+'</h1></div>';
   h+='<section class="card"><h2>Membres</h2><p class="muted">Chaque membre se connecte avec son compte Google. Un <b>conseiller</b> peut réaliser les diagnostics, suivre les PDI et faire les visites des entreprises qui lui sont attribuées, et recevoir des tâches. Le <b>Responsable gestion portefeuille des entreprises (programme Yokkute)</b> est aussi conseiller (diagnostics, PDI, visites, tâches pour lui-même) ; en plus, il voit toute l\'équipe, attribue les tâches, réattribue les entreprises, fixe le plan annuel et corrige les saisies. Un agent d\'<b>accueil / caisse</b> enregistre les visiteurs et les ventes de cartes d\'adhésion dans « Activités CADE ». Un <b>agent Plateforme électronique (PE)</b> enregistre les recettes des prestations numériques (étiquettes, logos, factures, supports de communication…) dans l\'onglet « Recettes PE ». Un <b>lecteur</b> consulte tout sans rien modifier (hiérarchie, partenaires internes).</p>';
   h+='<div class="tablewrap"><table><thead><tr><th>Membre</th><th>Rôle</th><th class="hide-sm">Entreprises</th><th>Accès</th>'+(isOwner()?'<th></th>':'')+'</tr></thead><tbody>';
-  h+='<tr><td><b>'+esc(OWNER)+'</b></td><td>Propriétaire</td><td class="hide-sm num">'+ENT.filter(function(e){return e.conseiller===OWNER;}).length+'</td><td><span class="ok">Actif</span></td>'+(isOwner()?'<td></td>':'')+'</tr>';
+  h+='<tr><td>'+(isOwner()?'<input type="text" data-onom="1" value="'+esc(PROFIL_OWNER.nom||"")+'" placeholder="Prénom et nom" aria-label="Nom du propriétaire"><input type="text" data-ofonc="1" value="'+esc(PROFIL_OWNER.fonction||"")+'" placeholder="Fonction (signature des rapports)" aria-label="Fonction du propriétaire" style="margin-top:4px">':'<b>'+esc(PROFIL_OWNER.nom||OWNER)+'</b>'+(PROFIL_OWNER.fonction?'<div class="small">'+esc(PROFIL_OWNER.fonction)+'</div>':''))+'<div class="small muted">'+esc(OWNER)+'</div></td><td>Propriétaire</td><td class="hide-sm num">'+ENT.filter(function(e){return e.conseiller===OWNER;}).length+'</td><td><span class="ok">Actif</span></td>'+(isOwner()?'<td></td>':'')+'</tr>';
   MEMBRES.slice().sort(function(a,b){return a.email<b.email?-1:1;}).forEach(function(m){
-    h+='<tr><td><b>'+esc(m.nom||m.email)+'</b><div class="small muted">'+esc(m.email)+'</div></td><td>'+(isOwner()?'<select data-mrole="'+esc(m.email)+'" style="width:100%;max-width:240px" title="'+esc(ROLES[m.role]||m.role)+'">'+["chef","conseiller","accueil","pe","lecteur"].map(function(r){ return '<option value="'+r+'"'+(m.role===r?" selected":"")+'>'+ROLES[r]+'</option>'; }).join("")+'</select>':(ROLES[m.role]||m.role))+'</td>'+
+    h+='<tr><td>'+(isOwner()?'<input type="text" data-mnom="'+esc(m.email)+'" value="'+esc(m.nom||"")+'" placeholder="Prénom et nom" aria-label="Nom du membre"><input type="text" data-mfonc="'+esc(m.email)+'" value="'+esc(m.fonction||"")+'" placeholder="Fonction (signature des rapports)" aria-label="Fonction du membre" style="margin-top:4px">':'<b>'+esc(m.nom||m.email)+'</b>'+(m.fonction?'<div class="small">'+esc(m.fonction)+'</div>':''))+'<div class="small muted">'+esc(m.email)+'</div></td><td>'+(isOwner()?'<select data-mrole="'+esc(m.email)+'" style="width:100%;max-width:240px" title="'+esc(ROLES[m.role]||m.role)+'">'+["chef","conseiller","accueil","pe","lecteur"].map(function(r){ return '<option value="'+r+'"'+(m.role===r?" selected":"")+'>'+ROLES[r]+'</option>'; }).join("")+'</select>':(ROLES[m.role]||m.role))+'</td>'+
       '<td class="hide-sm num">'+ENT.filter(function(e){return e.conseiller===m.email;}).length+'</td><td>'+(m.actif?'<span class="ok">Actif</span>':'<span class="ko">Suspendu</span>')+'</td>'+
       (isOwner()?'<td><div class="row"><button class="btn sm ghost" data-act="mtog" data-id="'+esc(m.email)+'">'+(m.actif?"Suspendre":"Réactiver")+'</button><button class="btn sm ghost danger" data-act="mdel" data-id="'+esc(m.email)+'">Retirer</button></div></td>':'')+'</tr>'; });
   h+='</tbody></table></div>';
-  if(isOwner()) h+='<div class="grid g4" style="align-items:end"><label class="f">Nom<input type="text" id="m_nom" placeholder="Prénom et nom"></label><label class="f">Adresse Gmail<input type="email" id="m_mail" placeholder="nom@gmail.com"></label><label class="f">Rôle<select id="m_role"><option value="chef">Responsable gestion portefeuille des entreprises (programme Yokkute)</option><option value="conseiller" selected>Conseiller</option><option value="accueil">Accueil / caisse</option><option value="pe">Agent Plateforme électronique (PE)</option><option value="lecteur">Lecteur</option></select></label><div><button class="btn primary" data-act="madd">Ajouter le membre</button></div></div>'+
+  if(isOwner()) h+='<div class="grid g4" style="align-items:end"><label class="f">Nom<input type="text" id="m_nom" placeholder="Prénom et nom"></label><label class="f">Fonction<input type="text" id="m_fonc" placeholder="Ex. Conseiller en gestion d\'entreprise (CADE)"></label><label class="f">Adresse Gmail<input type="email" id="m_mail" placeholder="nom@gmail.com"></label><label class="f">Rôle<select id="m_role"><option value="chef">Responsable gestion portefeuille des entreprises (programme Yokkute)</option><option value="conseiller" selected>Conseiller</option><option value="accueil">Accueil / caisse</option><option value="pe">Agent Plateforme électronique (PE)</option><option value="lecteur">Lecteur</option></select></label><div><button class="btn primary" data-act="madd">Ajouter le membre</button></div></div>'+
     '<p class="small muted">Retirer un membre ne supprime pas son travail : ses entreprises restent dans la base et peuvent être réattribuées.</p>';
   h+='</section>';
   h+='<section class="card"><h2>Exports</h2><div class="grid g3">'+
@@ -1151,7 +1153,7 @@ function go(v,id){ S.addFor=null; S.confirmDel=null; S.view=v; if(id) S.id=id; r
 /* ================= Données : écoute ================= */
 function refresh(){ if(EDIT_VIEWS.indexOf(S.view)>=0 || (S.view==="cade" && window.YK_CADE.editing()) || (S.view==="biblio"&&S.edit) || (S.view==="taches"&&S.newTask) || (S.view==="entreprises"&&S.imp) || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){ S.stale=true; status(); return; } render(); }
 DB.listen("entreprises", function(docs){ ENT_ALL=docs.map(function(d){ d.id=d.id||d._id; return d; }); ENT=ENT_ALL.filter(function(e){ return !e.horsSuivi; }); LOADED.entreprises=true; refresh(); });
-DB.listen("membres", function(docs){ MEMBRES=docs.map(function(d){ d.email=d.email||d._id; return d; }); LOADED.membres=true; if(ME && ME.role!=="proprietaire"){ var m=MEMBRES.filter(function(x){return x.email===ME.email;})[0]; if(m){ ME.role=m.actif?m.role:"aucun"; ME.nom=m.nom||ME.nom; } } refresh(); });
+DB.listen("membres", function(docs){ docs.forEach(function(d){ d.email=String(d.email||d._id).toLowerCase(); }); PROFIL_OWNER=docs.filter(function(d){ return d.email===OWNER; })[0]||{}; MEMBRES=docs.filter(function(d){ return d.email!==OWNER; }); LOADED.membres=true; if(ME && ME.role!=="proprietaire"){ var m=MEMBRES.filter(function(x){return x.email===ME.email;})[0]; if(m){ ME.role=m.actif?m.role:"aucun"; ME.nom=m.nom||ME.nom; } } refresh(); });
 DB.listen("taches", function(docs){ TACHES=docs.map(function(d){ d.id=d.id||d._id; return d; }); refresh(); });
 DB.listen("journal", function(docs){ JOURNAL=docs; refresh(); });
 DB.listen("bibliotheque", function(docs){
@@ -1281,10 +1283,10 @@ document.addEventListener("click", function(ev){
     if(x.t.n==null && x.t.v==null && !x.t.att && !x.t.frein){ toast("Indiquez au moins une condition de déclenchement."); return; }
     x.mois=Number(x.mois)||1; if(x.id==="new"){ x.id="L"+Date.now().toString(36); x.ordre=Date.now()/1e13+100; }
     DB.save("bibliotheque", x.id, x); S.edit=null; toast("Bibliothèque mise à jour."); render(); }
-  else if(a==="madd"){ var ml=String(document.getElementById("m_mail").value||"").trim().toLowerCase(), nm=String(document.getElementById("m_nom").value||"").trim(), rl=document.getElementById("m_role").value;
+  else if(a==="madd"){ var ml=String(document.getElementById("m_mail").value||"").trim().toLowerCase(), nm=String(document.getElementById("m_nom").value||"").trim(), fc=String((document.getElementById("m_fonc")||{}).value||"").trim(), rl=document.getElementById("m_role").value;
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ml)){ toast("Saisissez une adresse e-mail valide."); return; }
     if(ml===OWNER){ toast("Cette adresse est celle du propriétaire."); return; }
-    DB.save("membres", ml, {email:ml, nom:nm, role:rl, actif:true, ajoutePar:ME.email, date:TODAY}); journal("membre", null, "Membre ajouté : "+(nm||ml)+" ("+rl+")"); toast("Membre ajouté : il peut se connecter avec ce compte Google."); }
+    DB.save("membres", ml, {email:ml, nom:nm, fonction:fc, role:rl, actif:true, ajoutePar:ME.email, date:TODAY}); journal("membre", null, "Membre ajouté : "+(nm||ml)+" ("+rl+")"); toast("Membre ajouté : il peut se connecter avec ce compte Google."); }
   else if(a==="mtog"){ var mm=MEMBRES.filter(function(x){return x.email===t.getAttribute("data-id");})[0]; mm.actif=!mm.actif; DB.save("membres", mm.email, strip(mm)); journal("membre", null, "Membre "+(mm.actif?"réactivé":"suspendu")+" : "+(mm.nom||mm.email)); }
   else if(a==="mdel"){ var md=t.getAttribute("data-id"); if(S.confirmM!==md){ S.confirmM=md; toast("Cliquez une seconde fois sur « Retirer » pour confirmer."); return; } S.confirmM=null; DB.del("membres", md); journal("membre", null, "Membre retiré : "+md); toast("Membre retiré."); }
 });
@@ -1304,6 +1306,7 @@ document.addEventListener("change", function(ev){
     if(o){ o[f]=val; if(f==="statut") o.fait=val==="Réalisée"?TODAY:null; if(dp.saved) saveEnt(ep); else saveDraft(); } if(f!=="t" && f!=="resp") render(); return; }
   if(d && t.hasAttribute("data-dtype")){ var T3=TYPES3[t.value]; if(T3.formes.indexOf(d.forme)<0) d.forme=T3.formes[0]; saveDraft(); render(); return; }
   if(d && t.hasAttribute("data-dforme")){ d.forme=t.value; saveDraft(); render(); return; }
+  if(d && t.hasAttribute("data-dsign")){ d.signataire=t.value; saveDraft(); render(); return; }
   if(d && t.hasAttribute("data-ddate")){ d.date=t.value||TODAY; saveDraft(); render(); return; }
   if(t.hasAttribute("data-dsynth")){ var es2=S.dos&&byId(S.dos.id); if(es2 && !(d && d.id===es2.id)){ es2.synthese=t.value; saveEnt(es2); toast("Synthèse enregistrée."); } return; }
   if(d && t.name && t.name.indexOf("cr_")===0){ d.crit[t.name.slice(3)]=t.value==="NA"?"NA":Number(t.value); saveDraft(); render(); return; }
@@ -1357,6 +1360,8 @@ document.addEventListener("change", function(ev){
     else if(t.tagName==="SELECT") x[f2]=t.value;
     if(f2==="module"||f2==="dim"){ render(); showEditor(); } return; }
   if(t.hasAttribute("data-leseg")){ var sg=t.getAttribute("data-leseg"); if(t.checked){ if(S.edit.segs.indexOf(sg)<0) S.edit.segs.push(sg); } else S.edit.segs=S.edit.segs.filter(function(z){return z!==sg;}); S.edit.segs.sort(); return; }
+  if(t.hasAttribute("data-onom")||t.hasAttribute("data-ofonc")){ if(!isOwner()) return; var po=Object.assign({}, PROFIL_OWNER, {email:OWNER, role:"proprietaire", actif:true}); po[t.hasAttribute("data-onom")?"nom":"fonction"]=String(t.value||"").trim(); PROFIL_OWNER=po; DB.save("membres", OWNER, strip(po)); toast("Profil du propriétaire enregistré."); return; }
+  if(t.hasAttribute("data-mnom")||t.hasAttribute("data-mfonc")){ if(!isOwner()) return; var mk=t.getAttribute("data-mnom")||t.getAttribute("data-mfonc"), mo=MEMBRES.filter(function(x){return x.email===mk;})[0]; if(!mo) return; mo[t.hasAttribute("data-mnom")?"nom":"fonction"]=String(t.value||"").trim(); DB.save("membres", mo.email, strip(mo)); toast("Membre mis à jour."); return; }
   if(t.hasAttribute("data-mrole")){ var mr=MEMBRES.filter(function(x){return x.email===t.getAttribute("data-mrole");})[0]; mr.role=t.value; DB.save("membres", mr.email, strip(mr)); journal("membre", null, "Rôle de "+(mr.nom||mr.email)+" : "+t.value); toast("Rôle mis à jour."); return; }
 });
 document.addEventListener("input", function(ev){
@@ -1586,7 +1591,8 @@ function dtIdent(e, d, forme, ro){
     '<label class="f">Chiffre d\'affaires annuel estimé (FCFA)<input type="number" min="0" step="10000" data-idf="caAn" value="'+esc(I.caAn)+'"></label></div></section>'+
     '<section class="card"><h3>Déroulement du diagnostic</h3><div class="grid g2">'+
     '<label class="f">Date du diagnostic<input type="date" data-ddate="1" value="'+esc(d.date||TODAY)+'"></label>'+
-    '<div class="f"><span>Conseiller</span><b>'+esc(membreNom(d.saved?((e.diags||[]).slice(-1)[0]||{}).auteur||e.conseiller:ME.email))+'</b></div>'+
+    (d.saved||!canEdit(e)?'<div class="f"><span>Conseiller signataire</span><b>'+esc(signLigne(dosSignataire(e,d)))+'</b></div>'
+      :'<label class="f">Conseiller signataire du rapport<select data-dsign="1">'+signataires().map(function(m){ return '<option value="'+esc(m)+'"'+(m===dosSignataire(e,d)?" selected":"")+'>'+esc(signLigne(m))+'</option>'; }).join("")+'</select></label>')+
     '<label class="f full">Personnes rencontrées<textarea data-drenc="1" rows="2" placeholder="Noms et fonctions">'+esc(d.rencontres||"")+'</textarea></label></div></section>'+
     '<section class="card"><h3>Informations générales sur l\'activité</h3><div class="grid g2">'+
     INFOS_B.map(function(x){ return '<label class="f">'+x[1]+'<textarea data-inf="'+x[0]+'" rows="2">'+esc(d.infos[x[0]]||"")+'</textarea></label>'; }).join("")+'</div></section>'+voletsHTML(d));
@@ -1697,7 +1703,7 @@ function dosFichier(e, d){ return "Diagnostic_"+String(e.nom||e.id).normalize("N
 function dosPPT(e, d){
   var forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), G=glob3(P), mt=maturite(G), sg=dosSeg(e,d,P), X=dosX(e,d), st=forces3(d,forme), pd=dosPdi(e,d);
   var et=d.etats||etatsVide(), y=Number(et.annee)||Number(TODAY.slice(0,4))-1, Rr=ratios3(et.n,et.n1), Rp=ratios3(et.n1,null);
-  var auteur=d.saved?(((e.diags||[]).slice(-1)[0]||{}).auteur||e.conseiller):ME.email, cut=function(s,n){ s=String(s||""); return s.length>n?s.slice(0,n-1).replace(/\s+\S*$/,"")+"…":s; };
+  var auteur=dosSignataire(e,d), cut=function(s,n){ s=String(s||""); return s.length>n?s.slice(0,n-1).replace(/\s+\S*$/,"")+"…":s; };
   var niv=function(p){ var m=maturite(p); return m?m.nom.replace(/^Maturité /,"").replace(/^./,function(c){ return c.toUpperCase(); }):"—"; }, BR="17342C", AC="B8741F", INK="1D2A25", MU="5C6B65", IV="F3F5F1", pied=CFG.nomStructure+" · Programme Yokkute PME · Diagnostic de "+e.nom;
   var head=function(t, sub){ var a=[{k:"text",x:0.6,y:0.35,w:12.1,h:0.75,paras:[{t:t,sz:28,b:true,color:BR}]},{k:"rect",x:0.6,y:1.12,w:1.2,h:0.06,fill:AC}];
     if(sub) a.push({k:"text",x:0.6,y:1.25,w:12.1,h:0.45,paras:[{t:sub,sz:13,color:MU}]}); return a; };
@@ -1707,7 +1713,7 @@ function dosPPT(e, d){
     {k:"text",x:0.8,y:1.7,w:11.7,h:1.5,paras:[{t:e.nom,sz:40,b:true,color:"FFFFFF"}]},
     {k:"text",x:0.8,y:3.2,w:11.7,h:0.9,paras:[{t:[TYPES3[type3(forme)].label+(forme&&forme!==TYPES3[type3(forme)].label?" ("+forme+")":""), e.activite, e.commune].filter(Boolean).join(" · "),sz:18,color:"E7EDE9"}]},
     {k:"text",x:0.8,y:4.2,w:11.7,h:0.7,paras:[{t:"Score global : "+(G===null?"—":Math.round(G)+"/100")+(mt?" · "+mt.nom:"")+(sg?" · Segment "+sg+" ("+SEGLAB[sg]+")":""),sz:20,b:true,color:"FFFFFF"}]},
-    {k:"text",x:0.8,y:5.7,w:11.7,h:1.0,paras:[{t:"Diagnostic du "+fd(d.date||TODAY)+" · Conseiller : "+membreNom(auteur)+(d.saved?"":" · version provisoire"),sz:14,color:"E7EDE9"},{t:CFG.nomStructure+" · Centre d'Assistance au Développement des Entreprises (CADE)",sz:14,color:"E7EDE9"}]}]});
+    {k:"text",x:0.8,y:5.7,w:11.7,h:1.0,paras:[{t:"Diagnostic du "+fd(d.date||TODAY)+" · Conseiller : "+signLigne(auteur)+(d.saved?"":" · version provisoire"),sz:14,color:"E7EDE9"},{t:CFG.nomStructure+" · Centre d'Assistance au Développement des Entreprises (CADE)",sz:14,color:"E7EDE9"}]}]});
   var synth=(String(d.synthese||"").trim()||autoSynth3(e,d)).split(/\n+/).map(function(p){ return {t:cut(p,520),sz:15,color:INK,after:10}; });
   S2.push({items:head("Synthèse").concat([
     {k:"text",x:0.6,y:1.6,w:3.6,h:1.7,fill:IV,anchor:"ctr",paras:[{t:"Score global",sz:13,color:MU,al:"ctr"},{t:(G===null?"—":String(Math.round(G)))+" / 100",sz:40,b:true,color:BR,al:"ctr"}]},
@@ -1761,7 +1767,7 @@ function planHTML(e, d, ro){
 function rapDiagHTML(e, d, exp){
   var forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), G=glob3(P), mt=maturite(G), sg=dosSeg(e,d,P), X=dosX(e,d), st=forces3(d,forme), pd=dosPdi(e,d), I=d.ident, qs=q3List(forme), date=d.date||TODAY;
   var et=d.etats||etatsVide(), y=Number(et.annee)||Number(TODAY.slice(0,4))-1, Rr=ratios3(et.n,et.n1), Rp=ratios3(et.n1,null), hasFin=Rr.concat(Rp).some(function(r){ return r.v!=null; });
-  var auteur=d.saved?(((e.diags||[]).slice(-1)[0]||{}).auteur||e.conseiller):ME.email, synth=String(d.synthese||"").trim()||autoSynth3(e,d), TY=TYPES3[type3(forme)].label;
+  var auteur=dosSignataire(e,d), synth=String(d.synthese||"").trim()||autoSynth3(e,d), TY=TYPES3[type3(forme)].label;
   var PL=planActions3({crit:d.crit, forme:forme, plan:d.plan, pdi:pd}, true);
   var foot='<div class="rp-foot noexport"><span>'+esc(CFG.nomStructure)+' · Diagnostic de '+esc(e.nom)+'</span><span>'+fd(date)+'</span></div>';
   var kv=function(rows){ return '<table class="kv"><tbody>'+rows.filter(function(r){ return r[1]!==""&&r[1]!=null; }).map(function(r){ return '<tr><td><b>'+r[0]+'</b></td><td>'+esc(r[1])+'</td></tr>'; }).join("")+'</tbody></table>'; };
@@ -1769,7 +1775,7 @@ function rapDiagHTML(e, d, exp){
   h+='<section class="rp-page rp-cover"><p class="org"><b>'+esc(CFG.nomStructure)+'</b></p><p class="org-s">Programme Yokkute PME · Centre d\'Assistance au Développement des Entreprises (CADE)</p>'+
     '<div class="title"><p class="k">Rapport de diagnostic</p><h1>'+esc(e.nom)+'</h1><p>'+TY+(forme&&forme!==TY?' ('+esc(forme)+')':'')+(e.activite?' · '+esc(e.activite):'')+'</p><p>'+esc([e.commune,e.dept].filter(Boolean).join(", "))+'</p>'+
     '<p class="sc">Score global : <b>'+(G===null?"—":Math.round(G)+"/100")+'</b>'+(mt?' · '+mt.nom:'')+(sg?' · segment '+sg+' ('+SEGLAB[sg]+')':'')+'</p></div>'+
-    '<div class="foot"><div><p>Diagnostic du '+fd(date)+'</p><p>Conseiller : '+esc(membreNom(auteur))+'</p></div><p>'+(d.saved?'Matricule '+esc(e.id):'Version provisoire, diagnostic non enregistré')+'</p></div></section>';
+    '<div class="foot"><div><p>Diagnostic du '+fd(date)+'</p><p>Conseiller : '+esc(signLigne(auteur))+'</p></div><p>'+(d.saved?'Matricule '+esc(e.id):'Version provisoire, diagnostic non enregistré')+'</p></div></section>';
   h+='<section class="rp-page"><h2>1. Présentation de l\'entité</h2>'+kv([["Dénomination",e.nom],["Matricule CCIAK",e.id],["Type d'entité",TY],["Forme juridique",forme||""],["Activité",e.activite||""],["Filière",e.secteur||""],
     ["Localisation",[e.adresse,e.commune,e.dept].filter(Boolean).join(", ")],["Promoteur ou responsable",e.prom||""],["Téléphone",e.tel||""],["Année de création",I.annee||""],["NINEA · RCCM",(e.ninea||"—")+" · "+(e.rccm||"—")],
     ["Effectif (femmes · hommes)",(I.effF===""||I.effF==null?"—":I.effF)+" · "+(I.effH===""||I.effH==null?"—":I.effH)],["Chiffre d'affaires annuel estimé",I.caAn!==""&&I.caAn!=null?money(Number(I.caAn)):""],["Personnes rencontrées",d.rencontres||""]]);
@@ -1793,11 +1799,11 @@ function rapDiagHTML(e, d, exp){
   h+='<h3>Plan d\'actions prioritaires de l\'entreprise</h3>'+(PL.length?'<table><thead><tr><th>N°</th><th>Action</th><th>Axe</th><th>Priorité</th><th>Échéance</th><th>Responsable</th><th>Statut</th><th>Appui CADE</th></tr></thead><tbody>'+
     PL.map(function(a,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(a.t)+'</td><td>'+(AXES3[a.ax]?AXES3[a.ax].court:"")+'</td><td>'+a.prio+'</td><td>'+a.delai.replace(/ \(.*\)/,"")+'</td><td>'+esc(a.resp||"—")+'</td><td>'+esc(a.statut)+'</td><td>'+appuiCADE(a,pd,X)+'</td></tr>'; }).join("")+'</tbody></table>':'<p>Aucune action retenue.</p>');
   h+='<h3>'+(d.saved?'Plan de Développement Individuel (accompagnement CADE)'+(e.pdiValide?' · validé le '+fd(e.pdiValide):' · à valider'):'Plan de Développement Individuel proposé (à valider)')+'</h3>'+(d.saved&&e.objectif?'<p><b>Objectif général à 12 mois :</b> '+esc(e.objectif)+'</p>':'');
-  h+=pd.length?'<table><thead><tr><th>N°</th><th>Action</th><th>Formation recommandée</th><th>Dimension</th><th>Échéance</th><th>Statut</th></tr></thead><tbody>'+pd.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(p.action)+'</td><td>'+esc(MOD[p.module]||p.modalite)+(mcOf(p)&&MC[mcOf(p)]?'<br><span class="small"> Masterclass '+mcOf(p)+' : '+esc(MC[mcOf(p)].t)+'</span>':'')+'</td><td>'+DIMS[p.dim].court+'</td><td>'+fd(p.echeance)+'</td><td>'+esc(p.statut||"À faire")+'</td></tr>'; }).join("")+'</tbody></table>'
+  h+=pd.length?'<table><thead><tr><th>N°</th><th>Action</th><th>Formation recommandée</th><th>Dimension</th><th>Échéance</th><th>Statut</th></tr></thead><tbody>'+pd.map(function(p,i){ return '<tr><td>'+(i+1)+'</td><td>'+esc(p.action)+'</td><td>'+esc(MOD[p.module]||p.modalite)+(mcOf(p)&&MC[mcOf(p)]?'<br><span class="small"> (Masterclass '+mcOf(p)+' : '+esc(MC[mcOf(p)].t)+')</span>':'')+'</td><td>'+DIMS[p.dim].court+'</td><td>'+fd(p.echeance)+'</td><td>'+esc(p.statut||"À faire")+'</td></tr>'; }).join("")+'</tbody></table>'
     :'<p>Le PDI sera établi à l\'enregistrement du diagnostic complet.</p>';
   h+='<h2 style="margin-top:24px">6. Préparation aux financements</h2><p class="small muted">Lecture indicative fondée sur les réponses au diagnostic ; les critères officiels sont à vérifier auprès de chaque guichet.</p>'+
     '<table><thead><tr><th>Guichet</th><th>Statut</th><th>Prérequis réunis</th><th>À lever</th></tr></thead><tbody>'+eligibilite3(X).map(function(r){ return '<tr><td>'+r.g.nom+'</td><td>'+r.st.t+'</td><td>'+r.ok+'/'+r.n+'</td><td>'+esc(r.miss.join(" ; ")||"—")+'</td></tr>'; }).join("")+'</tbody></table>';
-  h+='<p style="margin-top:24px">Fait à Kaolack, le '+fd(date)+'.</p><table class="sig"><thead><tr><th>Le conseiller</th><th>Le promoteur ou responsable</th></tr></thead><tbody><tr><td>'+esc(membreNom(auteur))+'</td><td>'+esc(e.prom||"")+'</td></tr><tr><td class="sg">Signature :</td><td class="sg">Signature :</td></tr></tbody></table>'+foot+'</section></article>';
+  h+='<p style="margin-top:24px">Fait à Kaolack, le '+fd(date)+'.</p><table class="sig"><thead><tr><th>Le conseiller</th><th>Le promoteur ou responsable</th></tr></thead><tbody><tr><td><b>'+esc(membreNom(auteur))+'</b></td><td><b>'+esc(e.prom||"")+'</b></td></tr><tr><td>'+esc(membreFonction(auteur)||"Conseiller du CADE")+'</td><td>'+esc(TYPES3[type3(d.forme||e.forme)].label==="PME / Entreprise"?"Promoteur":"Responsable de l\'entité")+'</td></tr><tr><td class="sg">Signature :</td><td class="sg">Signature :</td></tr></tbody></table>'+foot+'</section></article>';
   return h;
 }
 
@@ -1813,7 +1819,7 @@ function commitDiag3(e, d, silent){
   e.volets=d.volets.slice(); e.freins=d.freins.slice(); e.att=Object.assign({},d.att);
   e.override=(d.override&&d.override!==sug)?d.override:null; e.overj=e.override?String(d.overj).trim():""; e.diagDate=date;
   e.obs=d.obs; e.checks={};
-  var entry={date:date, auteur:ME.email, grille:3, pct:P.slice(), pct8:P8.slice(), crit:JSON.parse(JSON.stringify(d.crit)), notes:e.notes.slice(), segment:segOf(e), volets:e.volets.slice(), ca:e.fin&&e.fin.caMois!=null?e.fin.caMois:null};
+  var entry={date:date, auteur:ME.email, signataire:d.signataire||ME.email, grille:3, pct:P.slice(), pct8:P8.slice(), crit:JSON.parse(JSON.stringify(d.crit)), notes:e.notes.slice(), segment:segOf(e), volets:e.volets.slice(), ca:e.fin&&e.fin.caMois!=null?e.fin.caMois:null};
   if(corr && e.diags && e.diags.length){ entry.corrige=TODAY; e.diags=e.diags.slice(0,-1).concat([entry]); } else e.diags=(e.diags||[]).concat([entry]);
   var garde=corr && e.pdiValide && e.pdi && e.pdi.length;
   if(!garde){ e.pdi=genPDI(e, segOf(e)); e.pdiValide=null; e.objectif=""; }
@@ -1900,6 +1906,12 @@ function majPlanVisite(e, v){
     if(nv===was) return; if(nv==="Réalisée"){ o.fait=v.date; n++; } else o.fait=null; o.statut=nv; });
   return n;
 }
+
+/* ================= v1.20 : conseiller signataire des rapports ================= */
+function signLigne(email){ var f=membreFonction(email); return membreNom(email)+(f?", "+f:""); }
+function signataires(){ var L=[OWNER].concat(MEMBRES.filter(function(m){ return m.actif && (m.role==="conseiller"||m.role==="chef"); }).map(function(m){ return m.email; }));
+  if(ME && L.indexOf(ME.email)<0) L.push(ME.email); return L; }
+function dosSignataire(e, d){ if(d.saved){ var l=(e.diags||[]).slice(-1)[0]||{}; return l.signataire||l.auteur||e.conseiller; } return d.signataire||(d.corr&&(((e.diags||[]).slice(-1)[0]||{}).signataire))||ME.email; }
 if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(function(e){ console.warn(e); });
 render();
 })();
