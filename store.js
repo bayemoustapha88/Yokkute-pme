@@ -63,6 +63,21 @@
       });
     };
     DB.signOut = function(){ return auth.signOut(); };
+    /* v1.21 : connexion par lien envoyé par e-mail, pour toute adresse (Hotmail, Outlook, Yahoo, domaine professionnel…).
+       Le lien prouve que la personne reçoit bien les courriers de cette adresse : l'adresse est donc vérifiée, comme avec Google. */
+    var LINK_KEY = "yk_lien_mail";
+    DB.sendLink = function(mail){
+      var s = {url: location.origin + location.pathname, handleCodeInApp: true};
+      return auth.sendSignInLinkToEmail(mail, s).then(function(){ try{ localStorage.setItem(LINK_KEY, mail); }catch(e){} });
+    };
+    if(auth.isSignInWithEmailLink(location.href)){
+      var linkMail = null; try{ linkMail = localStorage.getItem(LINK_KEY); }catch(e){}
+      if(!linkMail) linkMail = window.prompt("Pour terminer la connexion, saisissez l'adresse e-mail à laquelle vous avez reçu le lien :") || "";
+      auth.signInWithEmailLink(String(linkMail).trim().toLowerCase(), location.href)
+        .then(function(){ try{ localStorage.removeItem(LINK_KEY); }catch(e){} })
+        .catch(function(e){ console.warn(e); setTimeout(function(){ toastGlobal("Lien de connexion invalide, expiré ou déjà utilisé ("+(e && e.code || e)+"). Demandez un nouveau lien."); }, 1500); })
+        .then(function(){ try{ history.replaceState(null, "", location.pathname); }catch(e){} });
+    }
     DB.save = function(col, id, data){ return fs.collection(col).doc(String(id)).set(clean(data)); };
     DB.add = function(col, data){ var ref = fs.collection(col).doc(); data.id = ref.id; ref.set(clean(data)); return ref.id; };
     DB.del = function(col, id){ return fs.collection(col).doc(String(id)).delete(); };
@@ -94,6 +109,7 @@
     window.addEventListener("storage", function(ev){ if(ev.key && ev.key.indexOf(KEY)===0) fire(ev.key.slice(KEY.length)); });
     DB.signIn = function(){ return Promise.resolve(); };
     DB.signOut = function(){ toastGlobal("En mode local, il n'y a pas de compte à déconnecter."); return Promise.resolve(); };
+    DB.sendLink = function(){ toastGlobal("En mode local, la connexion par lien e-mail n'est pas utilisée."); return Promise.resolve(); };
     DB.save = function(col, id, data){ var o=read(col); o[String(id)]=clean(data); write(col,o); setTimeout(function(){ fire(col); },0); return Promise.resolve(); };
     DB.add = function(col, data){ var id = col.slice(0,2)+Date.now().toString(36)+Math.random().toString(36).slice(2,6); data.id=id; DB.save(col,id,data); return id; };
     DB.del = function(col, id){ var o=read(col); delete o[String(id)]; write(col,o); setTimeout(function(){ fire(col); },0); return Promise.resolve(); };

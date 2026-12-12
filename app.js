@@ -103,7 +103,10 @@ function radar(n, isPct, n2){
 function vLogin(){
   return '<div class="login"><div class="card"><span class="brand">'+esc(CFG.nomApplication)+'</span><p class="muted">Diagnostic et accompagnement des entreprises · '+esc(CFG.nomStructure)+'</p>'+
     '<button class="btn primary" data-act="signin" style="justify-content:center">Se connecter avec Google</button>'+
-    '<p class="small muted">Utilisez le compte Google que le propriétaire a autorisé. Après une première connexion avec internet, l\'application fonctionne aussi sans connexion.</p></div></div>';
+    '<p class="small muted" style="text-align:center;margin:12px 0 6px">ou, avec une autre adresse (Hotmail, Outlook, Yahoo, adresse professionnelle…)</p>'+
+    '<label class="f">Adresse e-mail<input type="email" id="login_mail" autocomplete="email" inputmode="email" placeholder="prenom.nom@exemple.com"></label>'+
+    '<button class="btn" data-act="sendlink" style="justify-content:center">Recevoir un lien de connexion par e-mail</button>'+
+    '<p class="small muted">Utilisez l\'adresse que le propriétaire a autorisée. Le lien arrive en quelques minutes : regardez aussi dans les courriers indésirables, puis ouvrez-le sur cet appareil, dans ce navigateur. Après une première connexion avec internet, l\'application fonctionne aussi sans connexion.</p></div></div>';
 }
 function vRefus(m){
   return '<div class="login"><div class="card"><span class="brand">'+esc(CFG.nomApplication)+'</span>'+
@@ -700,12 +703,12 @@ function adder(key, dim){
 }
 function critsTag(e,p){ if((e.grille!==2 && e.grille!==3) || !e.crit) return ''; var c=(p.crits||critsOf({id:p.lib},e)); if(!c.length) return '';
   return '<span class="small muted">Critère(s) : '+c.map(function(k){ return esc(critLabel(k))+(e.crit[k]!==undefined&&e.crit[k]!==null?' ('+e.crit[k]+')':''); }).join(" ; ")+'</span>'; }
-function vPDI(inD){
+function vPDI(inD, noValid){
   var e=byId(S.id); if(!e||!e.pdi) return '<p>PDI introuvable.</p>';
   var s=segOf(e), rd=!canEdit(e), dis=rd?" disabled":"";
   var h=inD?'':'<button class="linkbtn" data-act="fiche" data-id="'+esc(e.id)+'">‹ Retour à la fiche</button>';
   h+='<div class="row between"><div>'+(inD?'<h3>Plan de Développement Individuel</h3>':'<p class="eyebrow">Plan de Développement Individuel · '+esc(e.id)+'</p><h1>'+esc(e.nom)+'</h1>')+'<div class="row" style="margin-top:6px">'+segChip(s)+'<span class="small muted">'+(e.pdiValide?"Validé le "+fd(e.pdiValide):"Brouillon généré à partir du diagnostic du "+fd(e.diagDate))+'</span></div></div>'+
-    '<div class="row"><button class="btn" data-act="printpdi">Imprimer / PDF</button>'+(e.pdiValide||rd?'':'<button class="btn primary" data-act="validpdi">Valider le PDI</button>')+'</div></div>';
+    '<div class="row"><button class="btn" data-act="printpdi">Imprimer / PDF</button>'+(e.pdiValide||rd||noValid?'':'<button class="btn primary" data-act="validpdi">Valider le PDI</button>')+'</div></div>';
   h+='<section class="card"><label class="f">Objectif général à 12 mois<input type="text" id="obj" value="'+esc(e.objectif)+'" placeholder="Une phrase, dans les mots du promoteur"'+dis+'></label>'+
     '<p class="small muted">Les actions viennent de la bibliothèque : critères bloquants d\'abord, puis dimensions les plus faibles, avec au moins une action à effet rapide. Les dates et durées sont libres.</p></section>';
   e.pdi.forEach(function(p,i){
@@ -1103,7 +1106,7 @@ function vEquipe(){
       '<td class="hide-sm num">'+ENT.filter(function(e){return e.conseiller===m.email;}).length+'</td><td>'+(m.actif?'<span class="ok">Actif</span>':'<span class="ko">Suspendu</span>')+'</td>'+
       (isOwner()?'<td><div class="row"><button class="btn sm ghost" data-act="mtog" data-id="'+esc(m.email)+'">'+(m.actif?"Suspendre":"Réactiver")+'</button><button class="btn sm ghost danger" data-act="mdel" data-id="'+esc(m.email)+'">Retirer</button></div></td>':'')+'</tr>'; });
   h+='</tbody></table></div>';
-  if(isOwner()) h+='<div class="grid g4" style="align-items:end"><label class="f">Nom<input type="text" id="m_nom" placeholder="Prénom et nom"></label><label class="f">Fonction<input type="text" id="m_fonc" placeholder="Ex. Conseiller en gestion d\'entreprise (CADE)"></label><label class="f">Adresse Gmail<input type="email" id="m_mail" placeholder="nom@gmail.com"></label><label class="f">Rôle<select id="m_role"><option value="chef">Responsable gestion portefeuille des entreprises (programme Yokkute)</option><option value="conseiller" selected>Conseiller</option><option value="accueil">Accueil / caisse</option><option value="pe">Agent Plateforme électronique (PE)</option><option value="lecteur">Lecteur</option></select></label><div><button class="btn primary" data-act="madd">Ajouter le membre</button></div></div>'+
+  if(isOwner()) h+='<div class="grid g4" style="align-items:end"><label class="f">Nom<input type="text" id="m_nom" placeholder="Prénom et nom"></label><label class="f">Fonction<input type="text" id="m_fonc" placeholder="Ex. Conseiller en gestion d\'entreprise (CADE)"></label><label class="f">Adresse Gmail<input type="email" id="m_mail" placeholder="nom@gmail.com"></label><label class="f">Rôle<select id="m_role"><option value="chef">Responsable gestion portefeuille des entreprises (programme Yokkute)</option><option value="conseiller" selected>Conseiller</option><option value="accueil">Accueil / caisse</option><option value="pe">Agent Plateforme électronique (PE)</option><option value="lecteur">Lecteur</option></select></label><div><button class="btn primary" data-act="madd">Ajouter le membre</button></div><p class="small muted">Toute adresse e-mail convient (Gmail, Hotmail, Outlook, Yahoo, adresse professionnelle…). Avec un compte Google, la personne choisit « Se connecter avec Google » ; sinon, « Recevoir un lien de connexion par e-mail ».</p></div>'+
     '<p class="small muted">Retirer un membre ne supprime pas son travail : ses entreprises restent dans la base et peuvent être réattribuées.</p>';
   h+='</section>';
   h+='<section class="card"><h2>Exports</h2><div class="grid g3">'+
@@ -1163,7 +1166,7 @@ DB.listen("bibliotheque", function(docs){
     var have={}; LIB.forEach(function(l){ have[l.id]=1; });
     var manq=LIB_DEFAUT.filter(function(l){ return !have[l.id]; });
     if(manq.length){ manq.forEach(function(l){ LIB.push(JSON.parse(JSON.stringify(l))); }); if(isOwner() && !LOADED.migr){ LOADED.migr=true; manq.forEach(function(l){ DB.save("bibliotheque", l.id, l); }); } }
-    var maj=LIB.filter(majLib19); if(maj.length && isOwner() && !LOADED.maj19){ LOADED.maj19=true; maj.forEach(function(l){ DB.save("bibliotheque", l.id, l); }); }
+    var maj=LIB.filter(function(l){ var a=majLib19(l), b=majLib21(l); return a||b; }); if(maj.length && isOwner() && !LOADED.maj19){ LOADED.maj19=true; maj.forEach(function(l){ DB.save("bibliotheque", l.id, l); }); }
     LIB.sort(function(a,b){ return (a.ordre||0)-(b.ordre||0) || (Number(String(a.id).slice(1))||1e9)-(Number(String(b.id).slice(1))||1e9) || (a.id<b.id?-1:1); }); }
   refresh(); });
 DB.onStatus(status);
@@ -1184,6 +1187,11 @@ document.addEventListener("click", function(ev){
   if(a==="taille"){ choisirApp("yk_taille", t.getAttribute("data-t")); return; }
   if(a==="densite"){ choisirApp("yk_densite", t.getAttribute("data-t")); return; }
   if(a==="themereset"){ try{ ["yk_theme","yk_taille","yk_densite"].forEach(function(k){ localStorage.removeItem(k); }); }catch(e){} appliquerApparence(); render(); toast("Réglages d'origine rétablis."); return; }
+  if(a==="sendlink"){ var lm=String((document.getElementById("login_mail")||{}).value||"").trim().toLowerCase();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(lm)){ toast("Saisissez une adresse e-mail valide."); return; }
+    t.disabled=true; DB.sendLink(lm).then(function(){ toast("Lien envoyé à "+lm+". Ouvrez le courrier reçu sur cet appareil pour vous connecter."); })
+      .catch(function(e){ var c=e&&e.code||""; toast(c==="auth/operation-not-allowed"?"La connexion par lien e-mail n'est pas encore activée dans Firebase (voir le LISEZMOI, version 1.21).":c==="auth/invalid-email"?"Adresse e-mail invalide.":c==="auth/quota-exceeded"?"Trop de liens envoyés aujourd'hui : réessayez demain ou utilisez Google.":"Envoi impossible : "+(e&&e.message||e)); })
+      .then(function(){ t.disabled=false; }); return; }
   if(a==="signin"){ DB.signIn().catch(function(e){ toast("Connexion impossible : "+(e&&e.message||e)); }); return; }
   if(a==="signout"){ DB.signOut(); return; }
   if(a==="go"){ if(t.getAttribute("data-v")==="diag"){ S.diag=null; S.dos=null; } S.edit=null; S.newTask=null; go(t.getAttribute("data-v")); }
@@ -1667,7 +1675,7 @@ function dtPdi(e, d, forme, ro){
     h+='<section class="card"><h3>Plan de Développement Individuel proposé (accompagnement CADE)</h3>'+(pd.length?'<p class="small muted">Aperçu : le PDI sera généré avec ces actions à l\'enregistrement du diagnostic (onglet Résultats). Il restera modifiable ensuite.</p><div class="tablewrap"><table><thead><tr><th>N°</th><th>Action</th><th>Dimension</th><th>Modalité</th><th>Durée</th></tr></thead><tbody>'+
       pd.map(function(p,i){ return '<tr><td class="num">'+(i+1)+'</td><td><b>'+esc(p.reco)+'</b><br>'+esc(p.action)+'</td><td>'+DIMS[p.dim].court+'</td><td>'+esc(p.modalite)+'</td><td>'+p.duree+' '+esc(p.unite)+'</td></tr>'; }).join("")+'</tbody></table></div>'
       :'<p class="small muted">Les actions apparaissent quand le questionnaire est complet. Le PDI est généré à l\'enregistrement du diagnostic (onglet Résultats).</p>')+'</section>';
-    if(e.pdi && e.pdi.length) h+='<p class="dnote">PDI actuel de l\'entreprise (diagnostic du '+fd(e.diagDate)+')'+(d.corr&&e.pdiValide?' : validé, il sera conservé.':' : il sera remplacé à l\'enregistrement du nouveau diagnostic.')+'</p>'+vPDI(true);
+    if(e.pdi && e.pdi.length) h+='<p class="dnote">PDI actuel de l\'entreprise (diagnostic du '+fd(e.diagDate)+')'+(d.corr&&e.pdiValide?' : validé, il sera conservé.':' : il sera remplacé à l\'enregistrement du nouveau diagnostic.')+'</p>'+vPDI(true, !d.corr);
   } else h+=(e.pdi?vPDI(true):'<section class="card dempty"><b>Pas de PDI</b></section>');
   var ce=canEdit(e);
   h=planHTML(e, d, !ce)+h;
@@ -1809,6 +1817,7 @@ function rapDiagHTML(e, d, exp){
 
 /* ---------- Enregistrement d'un diagnostic (écran ou entreprises fictives) ---------- */
 function commitDiag3(e, d, silent){
+  Object.keys(d.crit||{}).forEach(function(k){ if(!QBY3[k]) delete d.crit[k]; });
   var forme=d.forme||e.forme, P=pctAxes3(d.crit,forme), P8=pct8From3(d.crit,forme), sug=segmentV3(P);
   var I=d.ident||{}, num=function(x){ return (x===""||x==null)?null:Number(x); }, corr=!!d.corr && e.grille===3, date=d.date||TODAY;
   e.forme=forme; e.grille=3; e.crit=JSON.parse(JSON.stringify(d.crit)); e.preuve=Object.assign({},d.preuve); e.infos=Object.assign({},d.infos);

@@ -309,3 +309,55 @@ Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `expo
 - **À faire une fois** : Équipe › ligne du propriétaire (ou ligne du membre concerné) : nom « Elhadji Mamadou Moustapha », fonction « Conseiller en gestion d'entreprise (CADE) ».
 
 Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js` (et ce `LISEZMOI.md`). Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.20.
+
+## Grille validée par le CADE, connexion avec toute adresse e-mail (version 1.21)
+
+### Décisions de la fiche de validation appliquées
+
+- **Questions** : les 13 questions nouvelles ou modifiées sont validées. Pour éviter les répétitions :
+  - **S2 « Programmation des activités » est fusionnée dans S1**, qui devient « Plan d'action annuel et calendrier ». La grille compte désormais **55 questions** (54 pour une entreprise, la question O6 étant réservée aux GIE et coopératives).
+  - **O1** porte seulement sur la vision et les objectifs ; le plan d'affaires relève de S5 (projet de développement) et de A5 (dossier de financement).
+  - **S3** devient « Suivi des objectifs et tableau de bord », et **F6** « Budget prévisionnel ». Les deux questions ne se recoupent plus.
+  - **S4** porte seulement sur les risques et les opportunités ; le projet relève de S5.
+  - **O7** ne parle plus de l'approbation des comptes, déjà notée en J3.
+- **Ordre des questions** :
+  - Stratégie : vision (O1), risques et opportunités (S4), projet (S5), plan annuel (S1), suivi (S3).
+  - Numérique : équipement (N1), maîtrise (N5), outils de gestion (F8), présence en ligne (N2), vente et paiement (N3), sauvegarde (N4).
+  - Les codes ne changent pas : les diagnostics déjà enregistrés restent lisibles.
+- **Wolof** :
+  - chaque question a maintenant son propre repère ;
+  - les doublons rejetés sont réécrits : C6 et N2, et aussi S4 et S5, S3 et F6, C1 et C4, C7 et F1, J3, O6 et O7 ;
+  - les 10 questions qui n'en avaient pas ont reçu un repère : O8, C2, P2, P7, P8, F2, A2, A3, A4, A7.
+  - Une relecture par un locuteur reste conseillée.
+- **Bibliothèque** : 6 actions sont reclassées dans la dimension des questions qu'elles corrigent :
+  - L110 (autorisations), L123 (IPRES et CSS) et L124 (déclaration d'établissement) passent en Formalisation ;
+  - L113 (séparer les caisses) et L114 (prix de revient) passent en Finance ;
+  - L137 (caisse présentée et double signature) passe en Gestion.
+  
+  Une bibliothèque déjà enregistrée est mise à jour à la première ouverture par le propriétaire, sauf si sa dimension a été modifiée entre-temps.
+- **Diagnostics existants** : l'ancienne réponse à S2 n'est plus comptée. Le score de l'axe Stratégie d'une entreprise déjà diagnostiquée peut donc varier un peu à l'affichage. Les rapports déjà imprimés ne changent pas.
+- **Correctif** : pendant un nouveau diagnostic, le PDI actuel, qui sera remplacé, n'affiche plus le bouton « Valider le PDI ».
+
+### Se connecter avec Hotmail, Outlook, Yahoo ou une adresse professionnelle
+
+L'écran de connexion propose maintenant deux façons de se connecter :
+- **Se connecter avec Google**, comme avant ;
+- **Recevoir un lien de connexion par e-mail**, pour toute autre adresse. La personne saisit son adresse et reçoit un courrier. En ouvrant le lien sur le même appareil, elle est connectée, sans mot de passe.
+
+Ce lien prouve que la personne reçoit bien les courriers de cette adresse. Les règles Firestore, qui exigent déjà une adresse vérifiée, n'ont donc pas à changer.
+
+**À faire une fois dans la console Firebase**, avec le compte du projet :
+1. Allez dans **Authentication › Méthode de connexion (Sign-in method) › Ajouter un fournisseur › E-mail/Mot de passe**.
+2. Activez le fournisseur, puis l'option **Lien envoyé par e-mail (connexion sans mot de passe)**, et enregistrez.
+3. Dans **Authentication › Paramètres › Domaines autorisés**, vérifiez que le domaine du site (…github.io) y figure. C'est déjà le cas si la connexion Google fonctionne.
+4. *(Facultatif)* Dans **Authentication › Modèles › Validation de l'adresse e-mail / Lien de connexion**, mettez « Yokkute PME · CADE » comme nom d'expéditeur.
+
+Ensuite, ajoutez la personne dans **Équipe** avec son adresse exacte (par exemple prenom.nom@hotmail.com ou prenom.nom@cciak.sn).
+
+**Bon à savoir :**
+- Le courrier arrive parfois dans les **courriers indésirables**.
+- Le lien n'est valable qu'une fois et pour une durée limitée.
+- Sur iPhone, si l'application est installée sur l'écran d'accueil, demandez le lien depuis Safari et ouvrez-le dans Safari.
+- Sans cette étape dans Firebase, l'application affiche « La connexion par lien e-mail n'est pas encore activée dans Firebase ».
+
+Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js`, **`store.js` (nouveau dans cette livraison)** et ce `LISEZMOI.md`. Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.21.
