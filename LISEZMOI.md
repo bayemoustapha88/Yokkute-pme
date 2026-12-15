@@ -361,3 +361,17 @@ Ensuite, ajoutez la personne dans **Équipe** avec son adresse exacte (par exemp
 - Sans cette étape dans Firebase, l'application affiche « La connexion par lien e-mail n'est pas encore activée dans Firebase ».
 
 Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js`, **`store.js` (nouveau dans cette livraison)** et ce `LISEZMOI.md`. Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.21.
+
+## Rapports d'activités du CADE limités à la période choisie (version 1.22)
+
+Dans **Activités CADE › Tableau de bord** et dans les rapports **PDF, Word et Excel**, un rapport mensuel, trimestriel ou semestriel ne montre plus que sa période.
+
+- **Tableau « Recettes propres par mois »** : seulement les mois de la période (3 pour un trimestre), avec une ligne « Total de la période ». Le rapport annuel montre toujours toute l'année.
+- **Graphique des recettes par mois** : seulement les mois de la période.
+- **Courbe cumulée** : le cumul part du début de la période et se compare à la cible de la période.
+- **Rappel du cumul de l'année**, séparé et annoncé comme tel. Par exemple : « recettes propres encaissées du 1er mars au 30 septembre : … FCFA, soit … % de la cible annuelle ». Ce chiffre n'entre pas dans les résultats de la période. Il n'apparaît ni dans le rapport annuel, ni pour une période antérieure au début de la gestion par le CADE.
+- **Cibles des recettes** (cartes, Plateforme électronique, prestations, total) : la cible annuelle est répartie sur les mois gérés par le CADE (à partir du 1er mars en 2026). Le 1er trimestre 2026, qui ne compte que mars, vise donc 1/10 de la cible annuelle ; les trimestres suivants visent chacun 3/10. Le tableau de bord, la courbe et le rapport appliquent désormais la même règle.
+- Les financements obtenus et les indicateurs de la fiche de poste restent répartis sur les 12 mois de l'année.
+- **Sommes à recevoir** : le titre précise « à ce jour, toutes périodes ». Ce bloc montre toutes les créances en cours, pas seulement celles de la période.
+
+Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js`, `store.js`, **`cade.js` (nouveau dans cette livraison)** et ce `LISEZMOI.md`. Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.22.
