@@ -375,3 +375,23 @@ Dans **Activités CADE › Tableau de bord** et dans les rapports **PDF, Word et
 - **Sommes à recevoir** : le titre précise « à ce jour, toutes périodes ». Ce bloc montre toutes les créances en cours, pas seulement celles de la période.
 
 Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js`, `store.js`, **`cade.js` (nouveau dans cette livraison)** et ce `LISEZMOI.md`. Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.22.
+
+## Nombre d'adhésions de la période (version 1.23)
+
+Dans **Activités CADE**, le nombre d'adhésions suit la période choisie : mois, trimestre, semestre ou année.
+
+- **Tableau de bord** : une carte « Adhésions de la période » donne le total, les nouvelles adhésions, les renouvellements et les adhésions gratuites, avec le taux par rapport aux cartes visées et le détail par catégorie et par mois.
+- **Rapport de synthèse (sans annexes)** : une section « Adhésions de la période » donne seulement les nombres :
+  - nouvelles adhésions, renouvellements, total, dont gratuites ;
+  - cartes visées et taux de réalisation ;
+  - répartition par catégorie, et par mois pour un trimestre, un semestre ou une année ;
+  - pour mémoire, le nombre de cartes encaissées par la caisse du CADE.
+- **Rapport complet (avec annexes)** : la même section, plus l'annexe « Liste des adhésions de la période (n) ». La liste est numérotée et triée par date. Les adhésions annulées sont listées à part et ne sont pas comptées.
+- **Excel** : une feuille « Adhesions » (récapitulatif) dans les deux cas, et une feuille « Liste adhesions » dans le rapport complet.
+
+**Comment c'est compté** :
+- Les adhésions viennent de la **base des adhérents** : liste CCIAK importée, cartes vendues dans l'application, journal des recettes. Les adhésions annulées sont exclues.
+- La cible est le nombre de cartes du plan annuel, ramené aux mois de la période.
+- Les cartes encaissées par la caisse du CADE relèvent des recettes. Leur nombre peut différer : cartes gratuites, cartes payées à la CCIAK avant le début de la gestion par le CADE, montants à recevoir.
+
+Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js`, `store.js`, `cade.js` et ce `LISEZMOI.md`. Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.23. Depuis la v1.22, seuls `cade.js` et `sw.js` ont changé.
