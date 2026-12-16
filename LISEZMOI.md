@@ -425,3 +425,38 @@ Le nom du programme et les coachs se règlent dans le plan annuel. Les noms des 
 La liste des adhésions de la période a les colonnes suivantes : N°, date, raison sociale, **promoteur**, matricule, catégorie, nature, gratuité (NSS) et montant. Pour un renouvellement repris du journal, le nom du client du journal est placé dans la colonne Promoteur. Dans le PDF, les tableaux larges sont mis en page plus serrés.
 
 Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js`, `store.js`, `cade.js` et ce `LISEZMOI.md`. Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.24. Depuis la v1.23, seuls `cade.js`, `export.js` et `sw.js` ont changé.
+
+## Prévision financière répartie et import des activités non saisies (version 1.25)
+
+### Plan annuel : prévision financière et répartition
+
+Le plan annuel commence par une section « Prévision financière et répartition entre les sources de recettes ».
+
+- **Ce que vous saisissez** : la prévision financière du CADE (par exemple 5 000 000 FCFA) et la part de chaque source : Plateforme électronique, cartes d'adhésion, prestations du CADE. Les parts doivent faire 100 %, sinon le plan ne s'enregistre pas.
+- **Ce que le tableau affiche** pour chaque source : l'enveloppe, le montant visé par le détail, l'écart et le réalisé de l'année précédente.
+- **Bouton « Répartir les nombres visés selon les réalisations »** : pour chaque source, l'enveloppe est partagée entre ses prestations au prorata de ce que chacune a rapporté l'année précédente (2026 pour le plan 2027), puis divisée par le tarif. Le résultat est le nombre visé : commandes PE, cartes, dossiers.
+  - Une prestation qui n'a rien rapporté l'année précédente (FRA, dossier de crédit…) garde le nombre saisi. Le reste de l'enveloppe va aux autres prestations.
+  - Tous les nombres restent modifiables avant d'enregistrer.
+- **Prestations du CADE** : elles ont maintenant leur propre liste, comme la PE, avec un tarif et un nombre visé pour chaque prestation : business plan, dossier de crédit, agrément local, dossier d'agrément FRA, appui à la formalisation, conseil au forfait, formation payante. Les tarifs proposés sont des exemples, à remplacer par les vôtres.
+- **Tableau de bord** : le bloc « Prestations de service du CADE » donne, pour la période choisie, le nombre et le montant visés de chaque prestation, ainsi que le taux.
+- **Plans déjà enregistrés** (2026) : ils sont conservés tels quels. L'ancien montant global des prestations apparaît comme une ligne unique.
+- **Cartes visées** : il s'agit des cartes payantes. Les adhésions gratuites du programme partenaire s'y ajoutent, sans recette.
+
+### Journal des activités : import des actions menées mais non saisies
+
+Dans Activités CADE › Journal des activités, deux boutons sont ajoutés : **« Télécharger le modèle Excel »** et **« Importer des activités »**.
+
+- **Le modèle** (`Modele_Journal_des_activites_CADE.xlsx`, aussi joint à cette livraison) contient trois feuilles :
+  - « Mode d'emploi » ;
+  - « Activités » : une ligne par action. Colonnes : date, axe, type d'action, entreprise, matricule, participants (dont femmes, personnes handicapées, migrants de retour), institution et montants, observation ;
+  - « Types d'actions » : tous les types, avec l'indicateur du plan qu'ils alimentent.
+- **Avant d'enregistrer**, un aperçu affiche :
+  - le nombre d'activités par type et l'indicateur concerné ;
+  - la répartition par mois ;
+  - les lignes refusées, avec leur numéro et la raison : date illisible ou dans le futur, type inconnu, entreprise manquante pour les axes A2, A3, A6 et A7, plus de femmes que de participants ;
+  - les doublons : une ligne déjà enregistrée n'est pas reprise.
+- **Les activités importées** comptent dans les indicateurs et les rapports de leur mois. Elles sont marquées « importé » dans le journal.
+- **Les recettes** restent suivies par le journal des recettes : le modèle n'a pas de colonne « Montant encaissé ». Un business plan déjà inscrit au journal des recettes est déjà compté dans l'indicateur I05 : ne le reprenez pas dans le modèle.
+- **Annuler un import** : le bloc « Imports Excel d'activités » permet de supprimer en une fois toutes les activités d'un fichier. La personne qui a fait l'import peut le faire pendant 7 jours ; le propriétaire et le responsable portefeuille, sans limite.
+
+Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js`, `store.js`, `cade.js` et ce `LISEZMOI.md`. Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.25. Depuis la v1.24, seuls `cade.js` et `sw.js` ont changé. Le fichier `Modele_Journal_des_activites_CADE.xlsx` n'est pas à déployer : il est fourni pour l'équipe.

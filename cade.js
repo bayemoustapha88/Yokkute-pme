@@ -85,6 +85,13 @@ function peCodeDe(lib){ var k=cle(lib);
   if(/ATTESTATION|FACTURE|PAPETERIE|DEVIS/.test(k)) return "FACT"; if(/RESEAU|VISUEL/.test(k)) return "RS"; return "AUTRE"; }
 var PE_AUTRE = {code:"AUTRE", lib:"Autre prestation numérique", tarif:0, cible:0};
 var PRESTA_DEF = 10100000, FINANC_DEF = 300000000;
+/* v1.25 : prévision financière globale du CADE, répartie entre les trois sources de recettes (parts en %), et catalogue des prestations du CADE
+   (tarif × nombre visé, comme la PE). Tarifs d'exemple, à remplacer dans le plan annuel. */
+var PREV_DEF = 5000000, PARTS_DEF = {pe:50, cartes:30, presta:20};
+var PRESTA_TYPES = ["Business plan","Dossier de crédit","Agrément local","Dossier d'agrément FRA","Appui à la formalisation","Conseil approfondi (forfait)","Formation payante"];
+var PRESTA_CAT_DEF = [{ty:"Business plan", tarif:55000, cible:14},{ty:"Dossier de crédit", tarif:25000, cible:2},{ty:"Agrément local", tarif:5000, cible:10},
+  {ty:"Dossier d'agrément FRA", tarif:25000, cible:4},{ty:"Appui à la formalisation", tarif:10000, cible:1},{ty:"Conseil approfondi (forfait)", tarif:15000, cible:1},{ty:"Formation payante", tarif:10000, cible:0}];
+function ciblePresta(P){ return (P.presta||[]).reduce(function(s,c){ return s+num(c.tarif)*num(c.cible); },0); }
 
 /* ================= Données ================= */
 var REAL = [], ADH = [], ADHDOCS = [], LOTS = [], PE = [], PEDOCS = [], RIMP = [], PARAM = {}, ERR = null, PROG = [], SUIVI = {};
@@ -197,9 +204,15 @@ function typeOf(code, t){ if(/^Masterclass \(MC1 à MC1\d\)$/.test(t||"")) t="Ma
 function plan(annee){
   var p=PARAM["annee_"+annee], cib={};
   INDIC.forEach(function(i){ cib[i.id]=(p && p.cibles && p.cibles[i.id]!=null) ? Number(p.cibles[i.id]) : i.def; });
-  return {annee:annee, existe:!!p, cibles:cib, cartes:(p && p.cartes && p.cartes.map(function(c){ return c.code+":"+c.tarif; }).join("|")!==CARTES_ANCIENNES) ? p.cartes : JSON.parse(JSON.stringify(CARTES_DEF)), places:(p && p.places!=null) ? num(p.places) : PLACES_DEF, gratuites:(p && p.gratuites) || JSON.parse(JSON.stringify(GRATUITES_DEF)), pe:(p && p.pe && p.pe.map(function(c){ return c.code+":"+c.tarif; }).join("|")!==PE_ANCIEN) ? p.pe : JSON.parse(JSON.stringify(PE_DEF)),
-    prestations:(p && p.prestations!=null) ? Number(p.prestations) : PRESTA_DEF, financements:(p && p.financements!=null) ? Number(p.financements) : FINANC_DEF,
+  var o={annee:annee, existe:!!p, cibles:cib, cartes:(p && p.cartes && p.cartes.map(function(c){ return c.code+":"+c.tarif; }).join("|")!==CARTES_ANCIENNES) ? p.cartes : JSON.parse(JSON.stringify(CARTES_DEF)), places:(p && p.places!=null) ? num(p.places) : PLACES_DEF, gratuites:(p && p.gratuites) || JSON.parse(JSON.stringify(GRATUITES_DEF)), pe:(p && p.pe && p.pe.map(function(c){ return c.code+":"+c.tarif; }).join("|")!==PE_ANCIEN) ? p.pe : JSON.parse(JSON.stringify(PE_DEF)),
+    presta:prestaDe(p), financements:(p && p.financements!=null) ? Number(p.financements) : FINANC_DEF,
     debutFin:(p && p.debutFin) || debutFinDef(annee), majLe:p && p.majLe, majPar:p && p.majPar};
+  o.prestations=ciblePresta(o);
+  var tt=cibleCartes(o)+ciblePE(o)+o.prestations;
+  o.prevision=(p && p.prevision!=null) ? num(p.prevision) : (p ? tt : PREV_DEF);
+  o.parts=(p && p.parts) ? {pe:num(p.parts.pe), cartes:num(p.parts.cartes), presta:num(p.parts.presta)}
+    : (p && tt) ? {pe:Math.round(ciblePE(o)/tt*100), cartes:Math.round(cibleCartes(o)/tt*100), presta:Math.round(o.prestations/tt*100)} : JSON.parse(JSON.stringify(PARTS_DEF));
+  return o;
 }
 /* Version 1.10 : les recettes (objectif financier) ne comptent qu'à partir du début de la gestion financière par le CADE (1er mars en 2026). */
 function debutFinDef(annee){ return Number(annee)===2026 ? "2026-03-01" : annee+"-01-01"; }
@@ -461,7 +474,10 @@ function saveForm(){
 function vJournal(){
   var h=rulesWarn();
   if(canSaisir()) h+='<div class="row between"><p class="small muted">Chaque action menée est rattachée à un axe de la fiche de poste : le tableau de bord se remplit tout seul.</p>'+(C.form?'':'<button class="btn primary" data-act="c_fnew">+ Nouvelle activité</button>')+'</div>';
+  if(canImporter()) h+='<div class="row between" style="margin-top:6px"><p class="small muted">Actions menées mais pas encore saisies : remplissez le modèle Excel (une ligne par action), puis importez-le. Elles comptent dans les indicateurs de leur mois.</p><div class="row"><button class="btn sm ghost" data-act="c_amodele">Télécharger le modèle Excel</button><label class="btn sm file-btn">Importer des activités<input type="file" id="c_afile" accept=".xls,.xlsx"></label></div></div>';
+  if(C.aimp) h+=vActImport();
   if(C.form) h+=vForm();
+  if(canImporter()) h+=vActImports();
   var jf=C.jf, L=REAL.slice();
   if(jf.axe) L=L.filter(function(r){ return r.axe===jf.axe; });
   if(jf.qui) L=L.filter(function(r){ return r.auteur===jf.qui; });
@@ -479,7 +495,7 @@ function vJournal(){
     if(r.institution) det.push(r.institution+(r.montantDemande?" · demandé "+money(r.montantDemande):"")+(r.montantObtenu?" · obtenu "+money(r.montantObtenu):""));
     var ed=canEditDoc(r);
     h+='<div class="task"><div class="row between" style="align-items:flex-start"><div style="min-width:0"><b><span class="tag">'+esc(r.axe)+'</span> '+esc(r.type)+'</b><div class="small muted">'+fd(r.date)+
-      (r.entrepriseId?' · <a href="#" data-act="fiche" data-id="'+esc(r.entrepriseId)+'">'+esc(r.entrepriseNom)+'</a>':(r.entrepriseNom?' · '+esc(r.entrepriseNom)+' (non inscrite)':''))+' · saisi par '+esc(APP().court(r.auteur))+'</div>'+
+      (r.entrepriseId?' · <a href="#" data-act="fiche" data-id="'+esc(r.entrepriseId)+'">'+esc(r.entrepriseNom)+'</a>':(r.entrepriseNom?' · '+esc(r.entrepriseNom)+' (non inscrite)':''))+' · '+(r.importe?'importé':'saisi')+' par '+esc(APP().court(r.auteur))+'</div>'+
       (det.length?'<p class="small">'+esc(det.join(" · "))+'</p>':'')+(r.obs?'<p class="small">'+esc(r.obs)+'</p>':'')+'</div>'+
       (ed?'<div class="row"><button class="btn sm ghost" data-act="c_fedit" data-id="'+esc(r.id)+'">Modifier</button><button class="btn sm ghost danger" data-act="c_fdel" data-id="'+esc(r.id)+'">'+(C.delR===r.id?"Confirmer la suppression":"Supprimer")+'</button></div>':'')+'</div></div>'; });
   if(L.length>200) h+='<p class="small muted">Seules les 200 plus récentes sont affichées : utilisez les filtres ou l\'export Excel.</p>';
@@ -556,14 +572,18 @@ function vCartes(){
 
 /* ================= Version 1.8 : recettes propres par mois et import du journal de caisse ================= */
 function vPrestaTypes(K, P){
-  var L=K.prestaParType||[]; if(!L.length && !isConsLike()) return "";
+  var Pl=plan(Number(P.debut.slice(0,4))), cat=(Pl.presta||[]).filter(function(c){ return PRESTA_TYPES.indexOf(c.ty)>=0; }), L=(K.prestaParType||[]).slice();
+  cat.forEach(function(c){ if(!L.some(function(o){ return o.type===c.ty; })) L.push({type:c.ty, n:0, mt:0}); });
+  if(!L.length && !isConsLike()) return "";
+  var vis=function(ty){ var c=cat.filter(function(x){ return x.ty===ty; })[0]; return c ? {n:num(c.cible)*P.partR, mt:num(c.tarif)*num(c.cible)*P.partR} : null; };
   var h='<section class="card"><div class="row between"><h2>Prestations de service du CADE · '+esc(P.label)+'</h2>'+(isConsLike()?'<button class="btn sm primary" data-act="c_qpresta" data-r="tableau">+ Saisir une prestation</button>':'')+'</div>';
   if(!L.length) h+='<p class="empty">Aucune prestation encaissée sur la période. Saisissez un business plan, un agrément local ou un dossier FRA avec son montant.</p>';
-  else h+='<div class="tablewrap"><table><thead><tr><th>Prestation</th><th class="num">Nombre</th><th class="num">Montant encaissé (FCFA)</th><th class="num">Part</th></tr></thead><tbody>'+
-    L.map(function(o){ return '<tr><td>'+esc(o.type)+'</td><td class="num">'+ent(o.n)+'</td><td class="num">'+ent(o.mt)+'</td><td class="num">'+(K.presta?Math.round(o.mt/K.presta*100):0)+' %</td></tr>'; }).join("")+
-    '<tr><td><b>Total</b></td><td class="num"><b>'+ent(L.reduce(function(s,o){ return s+o.n; },0))+'</b></td><td class="num"><b>'+ent(K.presta)+'</b></td><td></td></tr></tbody></table></div>'+
+  else { var tv=L.reduce(function(s2,o){ var v=vis(o.type); return s2+(v?v.mt:0); },0);
+    h+='<div class="tablewrap"><table><thead><tr><th>Prestation</th><th class="num">Nombre</th><th class="num">Visé</th><th class="num">Montant encaissé (FCFA)</th><th class="num">Montant visé</th><th class="num">Taux</th></tr></thead><tbody>'+
+    L.map(function(o){ var v=vis(o.type), t=v?pct(o.mt, v.mt):null; return '<tr><td>'+esc(o.type)+'</td><td class="num">'+ent(o.n)+'</td><td class="num">'+(v?nf(Math.round(v.n*10)/10):"—")+'</td><td class="num">'+ent(o.mt)+'</td><td class="num">'+(v?ent(Math.round(v.mt)):"—")+'</td><td class="num">'+(t==null?"—":t+" %")+'</td></tr>'; }).join("")+
+    '<tr><td><b>Total</b></td><td class="num"><b>'+ent(L.reduce(function(s2,o){ return s2+o.n; },0))+'</b></td><td></td><td class="num"><b>'+ent(K.presta)+'</b></td><td class="num"><b>'+ent(Math.round(tv))+'</b></td><td class="num"><b>'+(pct(K.presta,tv)==null?"—":pct(K.presta,tv)+" %")+'</b></td></tr></tbody></table></div>'+
     (K.aRecevoir.length?'<p class="small" style="margin-top:8px"><b>À recevoir (non encaissé, non compté) :</b> '+K.aRecevoir.map(function(l){ return esc(l.client)+' · '+esc(l.pres||l.cat)+' · '+ent(l.montant)+' FCFA ('+fd(l.date)+')'; }).join(" ; ")+'. Passez la ligne à « Encaissé » dans le journal des recettes une fois l\'argent reçu, puis réimportez.</p>':'')+
-    '<p class="small muted">Business plans, agréments (local, FRA), dossiers de crédit, formations payantes et conseil au forfait : saisies du journal des activités avec un montant, et lignes reprises du journal de caisse.</p>';
+    '<p class="small muted">Business plans, agréments (local, FRA), dossiers de crédit, formations payantes et conseil au forfait : saisies du journal des activités avec un montant, et lignes reprises du journal de caisse. Visé : catalogue du plan annuel, au prorata des mois de la période gérés par le CADE.</p>'; }
   return h+'</section>';
 }
 /* v1.22 : somme d'une colonne des recettes mensuelles sur les mois de la période */
@@ -882,31 +902,33 @@ function vPlan(){
   var h=rulesWarn()+'<section class="card"><div class="row between"><div><h2>Plan annuel '+y+'</h2><p class="small muted">'+(Pl.existe?"Enregistré le "+fd(Pl.majLe)+" par "+esc(APP().court(Pl.majPar)):"Pas encore enregistré : les valeurs ci-dessous sont des exemples.")+'</p></div>'+
     '<div class="row"><select id="c_plyear" style="width:auto">'+yearOpts(y)+'</select>'+
     (ed && !E?'<button class="btn primary" data-act="c_pledit">Modifier les cibles</button>':'')+'</div></div>';
-  var dis=E?"":" disabled";
+  var dis=E?"":" disabled", ref=refRealise(y);
+  h+=vPrevision(src, E, dis, ref);
   h+='<h3>Cibles opérationnelles par axe</h3><div class="tablewrap"><table><thead><tr><th>Axe</th><th>Indicateur</th><th class="num">Cible annuelle</th><th class="num hide-sm">Par mois</th></tr></thead><tbody>';
   INDIC.forEach(function(i){ var v=src.cibles[i.id];
     h+='<tr><td><span class="tag">'+i.axe+'</span></td><td>'+esc(i.lib)+'</td><td class="num" style="width:150px"><input type="number" min="0" data-cpi="'+i.id+'" value="'+esc(v)+'"'+dis+' style="text-align:right"></td><td class="num hide-sm">'+nf(Math.round(num(v)/12*10)/10)+'</td></tr>'; });
   h+='</tbody></table></div>';
-  h+='<h3>Cartes d\'adhésion : tarifs et cibles</h3><div class="tablewrap"><table><thead><tr><th>Catégorie</th><th class="num">Tarif (FCFA)</th><th class="num">Cartes visées</th><th class="num">Montant visé</th>'+(E?'<th></th>':'')+'</tr></thead><tbody>';
+  h+='<h3>Cartes d\'adhésion : tarifs et cibles</h3><div class="tablewrap"><table><thead><tr><th>Catégorie</th><th class="num">Tarif (FCFA)</th><th class="num">Cartes visées</th><th class="num">Montant visé</th><th class="num hide-sm">Réalisé '+ref.y+' (nombre · FCFA)</th>'+(E?'<th></th>':'')+'</tr></thead><tbody>';
   src.cartes.forEach(function(c,k){
     h+='<tr><td><input type="text" data-cpc="'+k+'" data-f="lib" value="'+esc(c.lib)+'"'+dis+'></td><td class="num" style="width:140px"><input type="number" min="0" step="500" data-cpc="'+k+'" data-f="tarif" value="'+esc(c.tarif)+'"'+dis+' style="text-align:right"></td>'+
-      '<td class="num" style="width:120px"><input type="number" min="0" data-cpc="'+k+'" data-f="cible" value="'+esc(c.cible)+'"'+dis+' style="text-align:right"></td><td class="num">'+ent(num(c.tarif)*num(c.cible))+'</td>'+
+      '<td class="num" style="width:120px"><input type="number" min="0" data-cpc="'+k+'" data-f="cible" value="'+esc(c.cible)+'"'+dis+' style="text-align:right"></td><td class="num">'+ent(num(c.tarif)*num(c.cible))+'</td>'+rCell(ref.R.cartes[c.code])+
       (E?'<td>'+(src.cartes.length>1?'<button class="btn sm ghost danger" data-act="c_pcdel" data-i="'+k+'">Retirer</button>':'')+'</td>':'')+'</tr>'; });
-  h+='<tr><td colspan="2"><b>Total cartes d\'adhésion</b></td><td class="num"><b>'+ent(src.cartes.reduce(function(a,c){ return a+num(c.cible); },0))+' cartes</b></td><td class="num"><b>'+ent(cibleCartes(src))+'</b></td>'+(E?'<td><button class="btn sm ghost" data-act="c_pcadd">+ Catégorie</button></td>':'')+'</tr></tbody></table></div>';
-  h+='<h3>Plateforme électronique (PE) : prestations numériques, tarifs et cibles</h3><div class="tablewrap"><table><thead><tr><th>Prestation</th><th class="num">Tarif moyen (FCFA)</th><th class="num">Commandes visées</th><th class="num">Montant visé</th>'+(E?'<th></th>':'')+'</tr></thead><tbody>';
+  h+='<tr><td colspan="2"><b>Total cartes d\'adhésion</b></td><td class="num"><b>'+ent(src.cartes.reduce(function(a,c){ return a+num(c.cible); },0))+' cartes</b></td><td class="num"><b>'+ent(cibleCartes(src))+'</b></td><td class="hide-sm"></td>'+(E?'<td><button class="btn sm ghost" data-act="c_pcadd">+ Catégorie</button></td>':'')+'</tr></tbody></table></div>';
+  h+='<h3>Plateforme électronique (PE) : prestations numériques, tarifs et cibles</h3><div class="tablewrap"><table><thead><tr><th>Prestation</th><th class="num">Tarif moyen (FCFA)</th><th class="num">Commandes visées</th><th class="num">Montant visé</th><th class="num hide-sm">Réalisé '+ref.y+' (nombre · FCFA)</th>'+(E?'<th></th>':'')+'</tr></thead><tbody>';
   (src.pe||[]).forEach(function(c,k){
     h+='<tr><td><input type="text" data-cpe="'+k+'" data-f="lib" value="'+esc(c.lib)+'"'+dis+'></td><td class="num" style="width:140px"><input type="number" min="0" step="500" data-cpe="'+k+'" data-f="tarif" value="'+esc(c.tarif)+'"'+dis+' style="text-align:right"></td>'+
-      '<td class="num" style="width:120px"><input type="number" min="0" data-cpe="'+k+'" data-f="cible" value="'+esc(c.cible)+'"'+dis+' style="text-align:right"></td><td class="num">'+ent(num(c.tarif)*num(c.cible))+'</td>'+
+      '<td class="num" style="width:120px"><input type="number" min="0" data-cpe="'+k+'" data-f="cible" value="'+esc(c.cible)+'"'+dis+' style="text-align:right"></td><td class="num">'+ent(num(c.tarif)*num(c.cible))+'</td>'+rCell(ref.R.pe[c.code])+
       (E?'<td>'+(src.pe.length>1?'<button class="btn sm ghost danger" data-act="c_ppdel" data-i="'+k+'">Retirer</button>':'')+'</td>':'')+'</tr>'; });
-  h+='<tr><td colspan="3"><b>Total Plateforme électronique</b></td><td class="num"><b>'+ent(ciblePE(src))+'</b></td>'+(E?'<td><button class="btn sm ghost" data-act="c_ppadd">+ Prestation</button></td>':'')+'</tr></tbody></table></div>';
+  h+='<tr><td colspan="3"><b>Total Plateforme électronique</b></td><td class="num"><b>'+ent(ciblePE(src))+'</b></td><td class="hide-sm"></td>'+(E?'<td><button class="btn sm ghost" data-act="c_ppadd">+ Prestation</button></td>':'')+'</tr></tbody></table></div>';
+  h+='<p class="small muted">Cartes visées : cartes payantes encaissées par le CADE. Les adhésions gratuites du programme partenaire s\'y ajoutent sans recette.</p>';
+  h+=vPrestaCat(src, E, dis, ref);
   h+='<h3>Autres objectifs financiers</h3><div class="grid g2">'+
-    '<label class="f">Recettes des prestations du CADE (FCFA)<input type="number" min="0" step="10000" id="c_ppres" value="'+esc(src.prestations)+'"'+dis+'></label>'+
     '<label class="f">Début de la gestion financière par le CADE (les recettes comptent à partir de cette date)<input type="date" id="c_pdeb" value="'+esc(src.debutFin||debutFinDef(y))+'"'+dis+'></label>'+
     '<label class="f">Financements à obtenir pour les entreprises (FCFA)<input type="number" min="0" step="100000" id="c_pfin" value="'+esc(src.financements)+'"'+dis+'></label>'+
     '<label class="f">Entreprises à suivre dans le programme (places de la cohorte)<input type="number" min="0" step="1" id="c_pplaces" value="'+esc(src.places)+'"'+dis+'></label>'+
     '<label class="f">Programme partenaire dont les adhésions sont gratuites<input type="text" id="c_pgprog" value="'+esc((src.gratuites||{}).programme||"")+'"'+dis+'></label>'+
     '<label class="f">Coachs de ce programme (un par ligne, comme dans la liste CCIAK)<textarea id="c_pgcoach" rows="3"'+dis+'>'+esc(((src.gratuites||{}).coachs||[]).join("\n"))+'</textarea></label></div>'+
-    '<p class="small">Recettes propres visées (cartes + PE + prestations) : <b>'+ent(cibleCartes(src)+ciblePE(src)+num(src.prestations))+' FCFA</b>.</p>';
+    '<p class="small">Recettes propres visées (cartes + PE + prestations) : <b>'+ent(cibleCartes(src)+ciblePE(src)+ciblePresta(src))+' FCFA</b> pour une prévision de <b>'+ent(num(src.prevision))+' FCFA</b>.</p>';
   if(E) h+='<div class="row between"><button class="btn ghost" data-act="c_plcancel">Annuler</button><button class="btn primary" data-act="c_plsave">Enregistrer le plan '+y+'</button></div>';
   h+='<p class="small muted">Les cibles de la période (mois, trimestre, semestre) sont calculées au prorata de la cible annuelle.</p></section>';
 
@@ -927,14 +949,215 @@ function savePlan(){
   var E=C.planEdit, bad=E.cartes.filter(function(c){ return !String(c.lib).trim() || num(c.tarif)<=0; });
   if(bad.length){ toast("Chaque catégorie de carte doit avoir un nom et un tarif."); return; }
   if(E.pe.some(function(c){ return !String(c.lib).trim() || num(c.tarif)<=0; })){ toast("Chaque prestation PE doit avoir un nom et un tarif."); return; }
+  if(E.presta.some(function(c){ return !String(c.ty||"").trim() || num(c.tarif)<=0; })){ toast("Chaque prestation du CADE doit avoir un type et un tarif."); return; }
+  var sp=num(E.parts.pe)+num(E.parts.cartes)+num(E.parts.presta);
+  if(Math.abs(sp-100)>0.01){ toast("Les parts de la prévision font "+sp+" % : elles doivent faire 100 %."); return; }
+  if(num(E.prevision)<=0){ toast("Indiquez la prévision financière du CADE."); return; }
   E.pe.forEach(function(c,i){ if(!c.code) c.code="P"+Date.now().toString(36)+i; });
   var codes={}; E.cartes.forEach(function(c,i){ if(!c.code){ c.code="C"+Date.now().toString(36)+i; } codes[c.code]=1; });
   var doc={annee:E.annee, cibles:{}, cartes:E.cartes.map(function(c){ return {code:c.code, lib:String(c.lib).trim(), tarif:num(c.tarif), cible:num(c.cible)}; }),
     pe:E.pe.map(function(c){ return {code:c.code, lib:String(c.lib).trim(), tarif:num(c.tarif), cible:num(c.cible)}; }),
-    prestations:num(E.prestations), financements:num(E.financements), debutFin:(/^\d{4}-\d{2}-\d{2}$/.test(E.debutFin||"") && String(E.debutFin).slice(0,4)===String(E.annee)) ? E.debutFin : debutFinDef(E.annee), places:Math.max(0,Math.round(num(E.places))), gratuites:{programme:String((E.gratuites||{}).programme||"").trim(), coachs:((E.gratuites||{}).coachs||[]).map(function(c){ return String(c).trim(); }).filter(Boolean)}, majLe:TODAY, majPar:ME().email};
+    presta:E.presta.map(function(c){ return {ty:String(c.ty).trim(), tarif:num(c.tarif), cible:num(c.cible)}; }), prevision:num(E.prevision), parts:{pe:num(E.parts.pe), cartes:num(E.parts.cartes), presta:num(E.parts.presta)},
+    prestations:ciblePresta(E), financements:num(E.financements), debutFin:(/^\d{4}-\d{2}-\d{2}$/.test(E.debutFin||"") && String(E.debutFin).slice(0,4)===String(E.annee)) ? E.debutFin : debutFinDef(E.annee), places:Math.max(0,Math.round(num(E.places))), gratuites:{programme:String((E.gratuites||{}).programme||"").trim(), coachs:((E.gratuites||{}).coachs||[]).map(function(c){ return String(c).trim(); }).filter(Boolean)}, majLe:TODAY, majPar:ME().email};
   INDIC.forEach(function(i){ doc.cibles[i.id]=num(E.cibles[i.id]); });
   DB.save("cade_param", "annee_"+E.annee, doc); APP().journal("realisation", null, "Plan annuel "+E.annee+" enregistré");
   C.planEdit=null; toast("Plan "+doc.annee+" enregistré."); APP().render();
+}
+
+/* ================= v1.25 : prévision financière, répartition entre sources, catalogue des prestations ================= */
+var SRC25=[{k:"pe", lib:"Plateforme électronique (PE)", cib:function(P){ return ciblePE(P); }},
+  {k:"cartes", lib:"Cartes d'adhésion", cib:function(P){ return cibleCartes(P); }},
+  {k:"presta", lib:"Prestations de service du CADE", cib:function(P){ return ciblePresta(P); }}];
+function prestaDe(p){
+  if(p && p.presta && p.presta.length) return p.presta;
+  if(p && p.prestations!=null) return [{ty:"Prestations du CADE (montant global)", tarif:Number(p.prestations), cible:1}];
+  return JSON.parse(JSON.stringify(PRESTA_CAT_DEF));
+}
+/* Réalisé d'une année, par ligne de chaque source : nombre et montant encaissés. */
+function realiseSources(Y){
+  var R={pe:{}, cartes:{}, presta:{}, tot:{pe:0, cartes:0, presta:0}}, an=String(Y);
+  var add=function(s,k,n,mt){ var o=R[s][k]||(R[s][k]={n:0, mt:0}); o.n+=n; o.mt+=mt; R.tot[s]+=mt; };
+  valides(PE).forEach(function(x){ if(String(x.date).slice(0,4)===an && encaisseDate(x.date)) add("pe", x.prestation||"AUTRE", 1, num(x.montant)); });
+  cartesEncaissees().forEach(function(x){ if(String(x.date).slice(0,4)===an) add("cartes", x.categorie||"", 1, num(x.montant)); });
+  prestaRecettes(Y).forEach(function(x){ if(x.compte) add("presta", x.type, x.nb, x.montant); });
+  return R;
+}
+function refRealise(y){ var R=realiseSources(y-1); if(R.tot.pe+R.tot.cartes+R.tot.presta>0) return {y:y-1, R:R}; return {y:y, R:realiseSources(y)}; }
+function lignesSrc(E, s){ return s==="pe" ? E.pe : s==="cartes" ? E.cartes : E.presta; }
+function cleLigne(s, c){ return s==="presta" ? c.ty : c.code; }
+/* Nombre visé de chaque ligne = enveloppe de la source × part de la ligne dans les recettes de l'année de référence ÷ tarif. */
+function repartir(E){
+  var ref=refRealise(E.annee);
+  SRC25.forEach(function(S){
+    var L=lignesSrc(E, S.k), env=num(E.prevision)*num((E.parts||{})[S.k])/100, ok=L.filter(function(c){ return num(c.tarif)>0; });
+    var w=L.map(function(c){ var o=ref.R[S.k][cleLigne(S.k,c)]; return num(c.tarif)>0 && o ? o.mt : 0; }), garde=L.map(function(){ return false; });
+    if(w.some(function(v){ return v>0; })){
+      /* Une prestation sans recette l'année de référence (nouvelle, ou pas encore vendue) garde le nombre saisi ; le reste de l'enveloppe va aux autres. */
+      L.forEach(function(c,i){ if(!w[i] && num(c.tarif)>0 && num(c.cible)>0){ garde[i]=true; env-=num(c.tarif)*num(c.cible); } }); env=Math.max(0, env);
+    } else {
+      w=L.map(function(c){ return num(c.tarif)*num(c.cible); });
+      if(!w.some(function(v){ return v>0; })) w=L.map(function(c){ return num(c.tarif)>0 ? 1 : 0; });
+    }
+    var sw=w.reduce(function(a,b){ return a+b; },0);
+    L.forEach(function(c,i){ if(garde[i]) return; c.cible = (num(c.tarif)>0 && sw>0) ? Math.max(0, Math.round(env*w[i]/sw/num(c.tarif))) : 0; });
+    env+=L.reduce(function(a,c,i){ return a+(garde[i]?num(c.tarif)*num(c.cible):0); },0);
+    if(!ok.length || !sw) return;
+    var big=0; w.forEach(function(v,i){ if(v>w[big]) big=i; });
+    for(var it=0; it<200; it++){ var gap=env-L.reduce(function(a,c){ return a+num(c.tarif)*num(c.cible); },0), t=num(L[big].tarif);
+      if(gap>=t/2) L[big].cible++; else if(gap<=-t/2 && L[big].cible>0) L[big].cible--; else break; }
+  });
+  E.refRep=ref.y; return ref.y;
+}
+function vPrevision(src, E, dis, ref){
+  var prev=num(src.prevision), sp=SRC25.reduce(function(a,S){ return a+num((src.parts||{})[S.k]); },0), okP=Math.abs(sp-100)<0.01;
+  var h='<h3>Prévision financière et répartition entre les sources de recettes</h3>'+
+    '<div class="grid g4"><label class="f">Prévision financière du CADE (FCFA)<input type="number" min="0" step="100000" id="c_pprev" value="'+esc(src.prevision)+'"'+dis+'></label>'+
+    SRC25.map(function(S){ return '<label class="f">'+esc(S.lib)+' (%)<input type="number" min="0" max="100" step="1" data-cpp="'+S.k+'" value="'+esc((src.parts||{})[S.k])+'"'+dis+'></label>'; }).join("")+'</div>';
+  h+='<div class="tablewrap"><table><thead><tr><th>Source de recettes</th><th class="num">Part</th><th class="num">Enveloppe (FCFA)</th><th class="num">Montant visé, détail ci-dessous</th><th class="num">Écart</th><th class="num hide-sm">Réalisé '+ref.y+'</th></tr></thead><tbody>'+
+    SRC25.map(function(S){ var env=prev*num((src.parts||{})[S.k])/100, v=S.cib(src), ec=v-env;
+      return '<tr><td>'+esc(S.lib)+'</td><td class="num">'+nf(num((src.parts||{})[S.k]))+' %</td><td class="num">'+ent(Math.round(env))+'</td><td class="num">'+ent(v)+'</td><td class="num'+(Math.abs(ec)>Math.max(env*0.02,1000)?' ko':'')+'">'+(ec>0?"+":"")+ent(Math.round(ec))+'</td><td class="num hide-sm">'+ent(ref.R.tot[S.k])+'</td></tr>'; }).join("")+
+    '<tr><td><b>Total</b></td><td class="num"><b class="'+(okP?'':'ko')+'">'+nf(sp)+' %</b></td><td class="num"><b>'+ent(prev)+'</b></td><td class="num"><b>'+ent(SRC25.reduce(function(a,S){ return a+S.cib(src); },0))+'</b></td><td></td><td class="num hide-sm"><b>'+ent(ref.R.tot.pe+ref.R.tot.cartes+ref.R.tot.presta)+'</b></td></tr></tbody></table></div>';
+  if(!okP) h+='<p class="small ko">Les parts font '+nf(sp)+" % : elles doivent faire 100 % pour enregistrer le plan.</p>";
+  if(E) h+='<div class="row" style="gap:10px;align-items:center"><button class="btn sm primary" data-act="c_prep">Répartir les nombres visés selon les réalisations '+ref.y+'</button>'+
+    '<span class="small muted">'+"Pour chaque source, l'enveloppe est partagée entre ses prestations au prorata de ce que chacune a rapporté en "+ref.y+", puis divisée par le tarif. Les nombres restent modifiables avant d'enregistrer."+'</span></div>';
+  return h;
+}
+function rCell(o){ return '<td class="num hide-sm small">'+(o && o.n ? ent(o.n)+' · '+ent(o.mt) : '—')+'</td>'; }
+function vPrestaCat(src, E, dis, ref){
+  var L=src.presta||[];
+  var h='<h3>Prestations de service du CADE : tarifs et nombres visés</h3><div class="tablewrap"><table><thead><tr><th>Prestation</th><th class="num">Tarif moyen (FCFA)</th><th class="num">Nombre visé</th><th class="num">Montant visé</th><th class="num hide-sm">Réalisé '+ref.y+' (nombre · FCFA)</th>'+(E?'<th></th>':'')+'</tr></thead><tbody>';
+  L.forEach(function(c,k){ var opts=PRESTA_TYPES.indexOf(c.ty)<0 ? [c.ty].concat(PRESTA_TYPES) : PRESTA_TYPES;
+    h+='<tr><td>'+(E?'<select data-cps="'+k+'" data-f="ty">'+opts.map(function(o){ return '<option'+(o===c.ty?" selected":"")+'>'+esc(o)+'</option>'; }).join("")+'</select>':esc(c.ty))+'</td>'+
+      '<td class="num" style="width:140px"><input type="number" min="0" step="500" data-cps="'+k+'" data-f="tarif" value="'+esc(c.tarif)+'"'+dis+' style="text-align:right"></td>'+
+      '<td class="num" style="width:120px"><input type="number" min="0" data-cps="'+k+'" data-f="cible" value="'+esc(c.cible)+'"'+dis+' style="text-align:right"></td><td class="num">'+ent(num(c.tarif)*num(c.cible))+'</td>'+rCell(ref.R.presta[c.ty])+
+      (E?'<td>'+(L.length>1?'<button class="btn sm ghost danger" data-act="c_psdel" data-i="'+k+'">Retirer</button>':'')+'</td>':'')+'</tr>'; });
+  h+='<tr><td colspan="3"><b>Total prestations du CADE</b></td><td class="num"><b>'+ent(ciblePresta(src))+'</b></td><td class="hide-sm"></td>'+(E?'<td><button class="btn sm ghost" data-act="c_psadd">+ Prestation</button></td>':'')+'</tr></tbody></table></div>';
+  return h;
+}
+function planInput25(t){
+  var E=C.planEdit, id=t.id||"";
+  if(id==="c_pprev"){ E.prevision=t.value; return; }
+  if(t.hasAttribute("data-cpp")){ E.parts=E.parts||{}; E.parts[t.getAttribute("data-cpp")]=t.value; return; }
+  if(t.hasAttribute("data-cps")){ E.presta[Number(t.getAttribute("data-cps"))][t.getAttribute("data-f")]=t.value; }
+}
+
+/* ================= v1.25 : import Excel des activités (rattrapage des actions menées mais non saisies) ================= */
+var ACT_COLS=["Date","Axe","Type d'action","Entreprise ou participant","Matricule CCIAK","Participants","Dont femmes","Dont personnes handicapées","Dont migrants de retour","Institution","Montant demandé (FCFA)","Montant obtenu (FCFA)","Observation"];
+function indicDeType(a, t){ return INDIC.filter(function(i){ return i.axe===a && i.src!=="diag" && i.src!=="pdi" && (i.tout || (i.types||[]).indexOf(t)>=0); }); }
+function modeleActivites(){
+  if(!window.XLSX){ toast("Modèle indisponible sur cet appareil (bibliothèque Excel non chargée)."); return; }
+  var wb=XLSX.utils.book_new();
+  var mode=[["Journal des activités du CADE · modèle d'import (rattrapage des actions non saisies)"],[""],
+    ["1. Une ligne par action menée, dans la feuille « Activités ». Ne changez pas les titres des colonnes."],
+    ["2. Date : jj/mm/aaaa, pas dans le futur."],
+    ["3. Type d'action : recopiez un type de la feuille « Types d'actions ». L'axe est facultatif : il est retrouvé à partir du type."],
+    ["4. Entreprise : obligatoire pour les axes A2, A3, A6 et A7 (nom de l'entreprise ou matricule CCIAK) ; facultative ailleurs."],
+    ["5. Formations, masterclasses, ateliers : nombre de participants, dont femmes, personnes handicapées, migrants de retour."],
+    ["6. Mises en relation (transmission d'un dossier, réponse reçue) : institution, montant demandé, montant obtenu."],
+    ["7. Les recettes (business plans, agréments, FRA…) restent dans le journal des recettes : ce modèle n'a pas de colonne « Montant encaissé »."],
+    ["8. Un business plan ou un dossier de crédit déjà inscrit au journal des recettes est déjà compté dans l'indicateur I05 : ne le reprenez pas ici."],
+    ["9. Diagnostics 360°, PDI validés et visites de suivi : à saisir dans la fiche de l'entreprise (comptés automatiquement)."],
+    ["10. Import : Activités CADE › Journal des activités › Importer des activités. Un aperçu s'affiche avant l'enregistrement."],
+    ["11. Une ligne déjà enregistrée (même date, type, entreprise, participants et observation) n'est pas reprise une deuxième fois."]];
+  var wm=XLSX.utils.aoa_to_sheet(mode); wm["!cols"]=[{wch:120}]; XLSX.utils.book_append_sheet(wb, wm, "Mode d'emploi");
+  var ws=XLSX.utils.aoa_to_sheet([ACT_COLS]); ws["!cols"]=ACT_COLS.map(function(c,i){ return {wch:i===2?40:(i===3||i===12)?34:i===0?12:16}; }); XLSX.utils.book_append_sheet(wb, ws, "Activités");
+  var T=[["Axe","Libellé de l'axe","Type d'action","Entreprise","Colonnes à remplir","Indicateur(s) du plan annuel"]];
+  AXES.forEach(function(a){ typesOf(a.code).forEach(function(t){
+    T.push([a.code, a.lib, t.t, ({oui:"obligatoire",option:"facultative",non:"sans objet"})[a.ent], [t.p?"participants":"", t.f?"institution et montants":"", t.m?"recette : journal des recettes":""].filter(Boolean).join(", "),
+      indicDeType(a.code, t.t).map(function(i){ return i.id+" "+i.lib; }).join(" ; ")]); }); });
+  var wt=XLSX.utils.aoa_to_sheet(T); wt["!cols"]=[{wch:6},{wch:42},{wch:46},{wch:12},{wch:30},{wch:52}]; XLSX.utils.book_append_sheet(wb, wt, "Types d'actions");
+  XLSX.writeFile(wb, "Modele_Journal_des_activites_CADE.xlsx"); toast("Modèle téléchargé.");
+}
+function p2_25(n){ return String(n).padStart(2,"0"); }
+function dateCell25(v){
+  if(v instanceof Date && !isNaN(v)){ var d=new Date(v.getTime()+12*3600e3); return d.getFullYear()+"-"+p2_25(d.getMonth()+1)+"-"+p2_25(d.getDate()); }
+  var s=String(v==null?"":v).trim(); if(!s) return "";
+  var m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return m[1]+"-"+p2_25(m[2])+"-"+p2_25(m[3]);
+  m=s.match(/^(\d{1,2})\D(\d{1,2})\D(\d{2,4})$/); if(m) return (m[3].length===2?"20"+m[3]:m[3])+"-"+p2_25(m[2])+"-"+p2_25(m[1]);
+  if(/^\d+(\.\d+)?$/.test(s) && Number(s)>20000 && Number(s)<80000) return new Date(Date.UTC(1899,11,30)+Math.floor(Number(s))*864e5).toISOString().slice(0,10);
+  return "?";
+}
+function dateValide25(d){ if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false; var x=new Date(d+"T00:00:00Z"); return !isNaN(x) && x.toISOString().slice(0,10)===d; }
+function typeTrouve25(axeTxt, typeTxt){
+  var code=(String(axeTxt||"").toUpperCase().match(/\bA\d\b/)||[])[0], kt=cle(typeTxt); if(!kt) return null;
+  var ax=code ? AXES.filter(function(a){ return a.code===code; }) : AXES, hit=null;
+  var tests=[function(t){ return cle(t.t)===kt; }, function(t){ return /^MASTERCLASS/.test(kt) && /^MASTERCLASS/.test(cle(t.t)); },
+    function(t){ var k2=cle(t.t); return kt.length>=8 && (k2.indexOf(kt)===0 || kt.indexOf(k2)===0); }];
+  for(var q=0; q<tests.length && !hit; q++) ax.forEach(function(a){ if(hit) return; typesOf(a.code).forEach(function(t){ if(!hit && tests[q](t)) hit={axe:a.code, t:t}; }); });
+  return hit;
+}
+function cleAct25(r){ return [r.date, r.axe, r.type, cleNom(r.entrepriseNom), r.participants==null?"":num(r.participants), cle(r.obs)].join("|"); }
+function lireActivites(buf, nomFichier){
+  var wb=XLSX.read(buf, {type:"array", cellDates:true}), F=null;
+  wb.SheetNames.forEach(function(n){ if(F) return; var r=XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:""});
+    for(var i=0;i<Math.min(r.length,10);i++){ var ks=r[i].map(function(c){ return cle(c); }); if(ks.indexOf("DATE")>=0 && ks.some(function(k){ return k.indexOf("TYPE")===0; })){ F={n:n, rows:r, hi:i, ks:ks}; break; } } });
+  if(!F){ toast("Aucune feuille avec les colonnes « Date » et « Type d'action ». Utilisez le modèle."); return; }
+  var col=function(re){ for(var j=0;j<F.ks.length;j++) if(re.test(F.ks[j])) return j; return -1; };
+  var cD=col(/^DATE/), cA=col(/^AXE/), cT=col(/^TYPE/), cE=col(/^ENTREPRISE|^PARTICIPANT$|^CLIENT/), cM=col(/^MATRICULE/), cP=col(/^PARTICIPANTS/), cF=col(/FEMME/), cH=col(/HANDICAP/), cMi=col(/MIGRANT/),
+      cI=col(/^INSTITUTION/), cDe=col(/DEMANDE/), cOb=col(/OBTENU/), cO=col(/^OBSERVATION|^COMPTE RENDU/);
+  var g=function(r,c){ return c>=0 ? r[c] : ""; };
+  var vu={}; REAL.forEach(function(r){ vu[cleAct25(r)]=1; });
+  var parNom={}; baseRows("tous").forEach(function(b){ var k=cleNom(b.nom); if(k && !parNom[k]) parNom[k]=b; }); var parMat={}; baseRows("tous").forEach(function(b){ if(b.mat) parMat[b.mat]=b; });
+  var ok=[], err=[], dbl=0, w={nonInscrites:0, recettes:0, sansPart:0, bp:0};
+  F.rows.slice(F.hi+1).forEach(function(r, i){
+    var ligne=F.hi+2+i; if(!r.some(function(c){ return String(c).trim()!==""; })) return;
+    var ds=dateCell25(g(r,cD)), tf=typeTrouve25(g(r,cA), g(r,cT));
+    if(!ds){ err.push({ligne:ligne, msg:"date absente"}); return; }
+    if(!dateValide25(ds)){ err.push({ligne:ligne, msg:"date illisible ("+String(g(r,cD))+")"}); return; }
+    if(ds>TODAY){ err.push({ligne:ligne, msg:"date dans le futur ("+fd(ds)+")"}); return; }
+    if(ds<"2020-01-01"){ err.push({ligne:ligne, msg:"date trop ancienne ("+fd(ds)+")"}); return; }
+    if(!tf){ err.push({ligne:ligne, msg:"type d'action inconnu : « "+String(g(r,cT)).trim()+" »"+(String(g(r,cA)).trim()?" (axe "+String(g(r,cA)).trim()+")":"")}); return; }
+    var a=axe(tf.axe), ty=tf.t, txt=String(g(r,cE)).trim(), mat=String(g(r,cM)).trim().toUpperCase(), e=null, cli=null;
+    if(a.ent!=="non"){ if(mat) e=APP().byId(mat)||null; if(!e && txt) e=entFromText(txt); if(!e){ cli=(mat && parMat[mat]) || (txt && parNom[cleNom(txt)]) || null; } }
+    if(a.ent==="oui" && !e && !cli && !txt){ err.push({ligne:ligne, msg:"entreprise obligatoire pour l'axe "+a.code+" ("+ty.t+")"}); return; }
+    var part=ty.p ? num(g(r,cP)) : null, fem=ty.p ? num(g(r,cF)) : null;
+    if(ty.p && fem>part){ err.push({ligne:ligne, msg:"plus de femmes ("+fem+") que de participants ("+part+")"}); return; }
+    var inst=""; if(ty.f){ var ki=cle(g(r,cI)); inst=ki ? (INSTITUTIONS.filter(function(x){ var kx=cle(x); return kx.indexOf(ki)===0 || ki.indexOf(kx.split(" ")[0])===0; })[0] || "Autre") : ""; }
+    var doc={date:ds, axe:a.code, type:ty.t, entrepriseId:e?e.id:"", entrepriseNom:a.ent==="non"?"":(e?e.nom:cli?cli.nom:txt), matricule:a.ent==="non"?"":(e?e.id:cli?cli.mat:mat),
+      participants:part, femmes:fem, handicap:ty.p?num(g(r,cH)):null, migrants:ty.p?num(g(r,cMi)):null, montant:ty.m?0:null, modePaiement:"", recu:"",
+      institution:inst, montantDemande:ty.f?num(g(r,cDe)):null, montantObtenu:ty.f?num(g(r,cOb)):null, obs:String(g(r,cO)).trim(), _ligne:ligne};
+    var k=cleAct25(doc); if(vu[k]){ dbl++; return; } vu[k]=1; ok.push(doc);
+    if(ty.p && !part) w.sansPart++;
+    if(a.ent==="oui" && !e) w.nonInscrites++;
+    if(ty.m) w.recettes++;
+    if(ty.t==="Business plan" || ty.t==="Dossier de crédit") w.bp++;
+  });
+  var parAxe={}; ok.forEach(function(d){ var k=d.axe+"|"+d.type; var o=parAxe[k]||(parAxe[k]={axe:d.axe, type:d.type, n:0, part:0}); o.n++; o.part+=num(d.participants); });
+  var parMois={}; ok.forEach(function(d){ var k=d.date.slice(0,7); parMois[k]=(parMois[k]||0)+1; });
+  C.aimp={fichier:nomFichier, feuille:F.n, ok:ok, err:err, dbl:dbl, w:w, parAxe:Object.keys(parAxe).sort().map(function(k){ return parAxe[k]; }), parMois:Object.keys(parMois).sort().map(function(k){ return {k:k, n:parMois[k]}; })};
+  APP().render(); window.scrollTo(0,0);
+}
+function vActImport(){
+  var I=C.aimp, h='<section class="editor"><h3 class="full">Aperçu de l\'import des activités · '+esc(I.fichier)+' (« '+esc(I.feuille)+' »)</h3>';
+  h+='<p class="full"><b>'+I.ok.length+' activité(s) prête(s) à enregistrer</b>'+(I.dbl?' · '+I.dbl+' déjà enregistrée(s), non reprise(s)':'')+(I.err.length?' · <span class="ko">'+I.err.length+' ligne(s) refusée(s)</span>':'')+'.</p>';
+  if(I.parAxe.length) h+='<div class="full tablewrap"><table><thead><tr><th>Axe</th><th>Type d\'action</th><th class="num">Activités</th><th class="num">Participants</th><th>Compté dans</th></tr></thead><tbody>'+
+    I.parAxe.map(function(o){ var ii=indicDeType(o.axe, o.type); return '<tr><td><span class="tag">'+o.axe+'</span></td><td>'+esc(o.type)+'</td><td class="num">'+o.n+'</td><td class="num">'+(o.part?ent(o.part):"—")+'</td><td class="small">'+esc(ii.length?ii.map(function(i){ return i.id+" "+i.lib; }).join(" ; "):"aucun indicateur (visible dans le journal et les rapports)")+'</td></tr>'; }).join("")+'</tbody></table></div>';
+  if(I.parMois.length) h+='<p class="full small">Par mois : '+I.parMois.map(function(m){ return MOISN[Number(m.k.slice(5,7))-1]+" "+m.k.slice(0,4)+" "+m.n; }).join(" · ")+'.</p>';
+  var W=[]; if(I.w.nonInscrites) W.push(I.w.nonInscrites+" activité(s) pour une entreprise qui n'est pas inscrite au programme : gardées avec le nom saisi");
+  if(I.w.sansPart) W.push(I.w.sansPart+" formation(s) ou atelier(s) sans nombre de participants");
+  if(I.w.recettes) W.push(I.w.recettes+" activité(s) pouvant générer une recette (formation, business plan, agrément…) enregistrée(s) sans montant : les recettes restent suivies par le journal des recettes");
+  if(I.w.bp) W.push(I.w.bp+" business plan(s) ou dossier(s) de crédit : s'ils figurent déjà dans le journal des recettes, ils seront comptés deux fois dans l'indicateur I05");
+  if(W.length) h+='<ul class="full small">'+W.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join("")+'</ul>';
+  if(I.err.length) h+='<details class="full"'+(I.ok.length?'':' open')+'><summary class="small ko">'+I.err.length+' ligne(s) refusée(s) : corrigez le fichier puis réimportez</summary><ul class="small">'+I.err.slice(0,60).map(function(e){ return '<li>Ligne '+e.ligne+' : '+esc(e.msg)+'</li>'; }).join("")+(I.err.length>60?'<li>…</li>':'')+'</ul></details>';
+  h+='<div class="full row between"><button class="btn ghost" data-act="c_aimpno">Annuler</button>'+(I.ok.length?'<button class="btn primary" data-act="c_aimpok">Enregistrer ces '+I.ok.length+' activités</button>':'')+'</div></section>';
+  return h;
+}
+function importerActivites(){
+  var I=C.aimp, at=new Date().toISOString(), ms=Date.now(), iid="act_"+ms.toString(36);
+  I.ok.forEach(function(d){ var doc={}; for(var k in d) if(k!=="_ligne") doc[k]=d[k];
+    doc.importe=true; doc.importId=iid; doc.fichier=I.fichier; doc.source="Import Excel (rattrapage)"; doc.auteur=ME().email; doc.creeLe=at; doc.creeMs=ms; doc.majLe=at; doc.majPar=ME().email;
+    DB.add("realisations", doc); });
+  APP().journal("realisation", null, "Import de "+I.ok.length+" activité(s) de rattrapage ("+I.fichier+")");
+  toast(I.ok.length+" activité(s) enregistrée(s)."); C.aimp=null; APP().render();
+}
+function vActImports(){
+  var G={}; REAL.forEach(function(r){ if(!r.importId) return; var o=G[r.importId]||(G[r.importId]={id:r.importId, fichier:r.fichier, le:r.creeLe, ms:r.creeMs, par:r.auteur, n:0}); o.n++; });
+  var L=Object.keys(G).map(function(k){ return G[k]; }).sort(function(a,b){ return a.ms<b.ms?1:-1; }); if(!L.length) return "";
+  return '<details class="card"><summary><b>Imports Excel d\'activités ('+L.length+')</b></summary>'+L.map(function(o){
+    var peut=isMgr() || (o.par===ME().email && Date.now()-num(o.ms)<604800000);
+    return '<div class="row between" style="margin-top:8px"><span class="small">'+esc(o.fichier||"Fichier")+' · '+o.n+' activité(s) · '+fd(String(o.le||"").slice(0,10))+' par '+esc(APP().court(o.par))+'</span>'+
+      (peut?'<button class="btn sm ghost danger" data-act="c_aimpdel" data-id="'+esc(o.id)+'">'+(C.delImp===o.id?"Confirmer : supprimer ces "+o.n+" activités":"Supprimer cet import")+'</button>':'')+'</div>'; }).join("")+
+    '<p class="small muted">'+"Supprimer un import retire toutes les activités de ce fichier (possible pendant 7 jours pour la personne qui l'a importé, sans limite pour le propriétaire et le responsable portefeuille)."+'</p></details>';
 }
 
 /* ================= Exports Excel ================= */
@@ -1758,9 +1981,16 @@ function click(t, a){
     var y=ADH.filter(function(z){ return z.id===id; })[0]; if(!y) return; var d=JSON.parse(JSON.stringify(y)); delete d._id;
     d.statut="Annulée"; d.motifAnnulation=mo; d.annuleLe=TODAY; d.annulePar=ME().email; DB.save("adhesions", y.id, d);
     APP().journal("adhesion", null, "Carte annulée · "+y.entrepriseNom+" · "+money(y.montant)+" · motif : "+mo); C.annuler=null; toast("Vente annulée."); APP().render(); return; }
-  if(a==="c_pledit"){ var Pl=plan(C.planAnnee); C.planEdit={annee:C.planAnnee, cibles:JSON.parse(JSON.stringify(Pl.cibles)), cartes:JSON.parse(JSON.stringify(Pl.cartes)), pe:JSON.parse(JSON.stringify(Pl.pe)), prestations:Pl.prestations, financements:Pl.financements, places:Pl.places, gratuites:JSON.parse(JSON.stringify(Pl.gratuites))}; APP().render(); return; }
+  if(a==="c_pledit"){ var Pl=plan(C.planAnnee); C.planEdit={annee:C.planAnnee, cibles:JSON.parse(JSON.stringify(Pl.cibles)), cartes:JSON.parse(JSON.stringify(Pl.cartes)), pe:JSON.parse(JSON.stringify(Pl.pe)), presta:JSON.parse(JSON.stringify(Pl.presta)), prevision:Pl.prevision, parts:JSON.parse(JSON.stringify(Pl.parts)), prestations:Pl.prestations, financements:Pl.financements, places:Pl.places, gratuites:JSON.parse(JSON.stringify(Pl.gratuites))}; APP().render(); return; }
   if(a==="c_plcancel"){ C.planEdit=null; APP().render(); return; }
   if(a==="c_plsave"){ savePlan(); return; }
+  if(a==="c_prep"){ var ry=repartir(C.planEdit); toast("Nombres visés répartis selon les réalisations "+ry+" : vérifiez, puis enregistrez le plan."); APP().render(); return; }
+  if(a==="c_psadd"){ C.planEdit.presta.push({ty:PRESTA_TYPES[0], tarif:0, cible:0}); APP().render(); return; }
+  if(a==="c_psdel"){ C.planEdit.presta.splice(Number(t.getAttribute("data-i")),1); APP().render(); return; }
+  if(a==="c_aimpno"){ C.aimp=null; APP().render(); return; }
+  if(a==="c_aimpok"){ importerActivites(); return; }
+  if(a==="c_amodele"){ modeleActivites(); return; }
+  if(a==="c_aimpdel"){ if(C.delImp!==id){ C.delImp=id; APP().render(); return; } C.delImp=null; var nd=0; REAL.forEach(function(r){ if(r.importId===id){ DB.del("realisations", r.id); nd++; } }); toast(nd+" activité(s) supprimée(s)."); return; }
   if(a==="c_pcadd"){ C.planEdit.cartes.push({code:"", lib:"", tarif:0, cible:0}); APP().render(); return; }
   if(a==="c_pcdel"){ C.planEdit.cartes.splice(Number(t.getAttribute("data-i")),1); APP().render(); return; }
   if(a==="c_ntnew"){ C.ntype={axe:t.getAttribute("data-axe"), t:"", m:false, p:false}; APP().render(); return; }
@@ -1825,6 +2055,8 @@ function change(t){
   if(q && id==="pe_ent"){ q.entTxt=t.value; var pe2=entFromText(t.value); if(pe2 && pe2.tel && !q.tel){ q.tel=pe2.tel; setVal("pe_tel", q.tel); } return true; }
   if(C.ntype && id==="c_ntm"){ C.ntype.m=t.checked; return true; }
   if(C.ntype && id==="c_ntp"){ C.ntype.p=t.checked; return true; }
+  if(C.planEdit && (id==="c_pprev" || t.hasAttribute("data-cpp") || t.hasAttribute("data-cps"))){ planInput25(t); APP().render(); return true; }
+  if(id==="c_afile" && t.files && t.files[0]){ var af=t.files[0], ar=new FileReader(); ar.onload=function(){ try{ lireActivites(new Uint8Array(ar.result), af.name); }catch(err){ console.error(err); toast("Lecture du fichier impossible : "+err.message); } }; ar.readAsArrayBuffer(af); t.value=""; return true; }
   if(C.planEdit && (t.hasAttribute("data-cpi") || t.hasAttribute("data-cpc") || t.hasAttribute("data-cpe") || id==="c_ppres" || id==="c_pdeb" || id==="c_pfin" || id==="c_pplaces" || id==="c_pgprog" || id==="c_pgcoach")){ input(t); return true; }
   return false;
 }
@@ -1843,6 +2075,7 @@ function input(t){
     if(t.hasAttribute("data-cpe")){ E.pe[Number(t.getAttribute("data-cpe"))][t.getAttribute("data-f")]=t.value; return true; }
     if(t.hasAttribute("data-cpc")){ E.cartes[Number(t.getAttribute("data-cpc"))][t.getAttribute("data-f")]=t.value; return true; }
     if(id==="c_ppres"){ E.prestations=t.value; return true; }
+    if(id==="c_pprev" || t.hasAttribute("data-cpp") || t.hasAttribute("data-cps")){ planInput25(t); return true; }
     if(id==="c_pdeb"){ E.debutFin=t.value; return true; }
     if(id==="c_pfin"){ E.financements=t.value; return true; }
     if(id==="c_pplaces"){ E.places=t.value; return true; }
