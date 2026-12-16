@@ -159,7 +159,7 @@ function rebuildAdh(){
     var cat=catDeForme(l.forme), anMat=Number(String(l.mat).slice(2,6));
     return {id:"imp_"+l.mat+"_"+String(l.date).slice(0,4), importe:true, date:l.date, entrepriseId:"", entrepriseNom:l.nom, matricule:l.mat, categorie:cat, categorieLib:CAT_LIB[cat],
       montant:montantLigne(l), gratuite:gratuiteDe(l.coach, String(l.date).slice(0,4)), nature:(anMat && anMat<Number(String(l.date).slice(0,4))) ? "Renouvellement" : "Nouvelle adhésion", echeance:addDur(l.date,12,"mois"),
-      modePaiement:"", recu:"", statut:"Valide", auteur:"", telephone:l.tel||"", forme:l.forme||"", commune:l.commune||"", coach:l.coach||""}; });
+      modePaiement:"", recu:"", statut:"Valide", auteur:"", telephone:l.tel||"", forme:l.forme||"", commune:l.commune||"", coach:l.coach||"", prom:l.prom||[l.prenom,l.nomP].filter(Boolean).join(" "), activite:l.activite||""}; });
   /* Renouvellements du journal de caisse absents de la liste CCIAK (une ligne déjà dans la liste n'est pas comptée deux fois). */
   /* Version 1.9 : les adhésions du journal des recettes sont aussi reprises, sauf si l'adhérent figure déjà (matricule ou nom) dans la liste CCIAK ou dans les ventes. */
   var vuMat={}, vuNom={}; imp.concat(ADHDOCS).forEach(function(x){ if(x.statut==="Annulée") return; var a=String(x.date).slice(0,4); if(x.matricule) vuMat[x.matricule+"|"+a]=1; var k=cleNom(x.entrepriseNom); if(k) vuNom[k+"|"+a]=1; });
@@ -167,6 +167,11 @@ function rebuildAdh(){
     return {id:"jr_"+l.n+"_"+l.date, importe:true, journal:true, date:l.date, entrepriseId:"", entrepriseNom:l.client, matricule:l.mat||"", categorie:cat, categorieLib:CAT_LIB[cat], montant:num(l.montant),
       nature:l.cat==="Adhésion"?"Nouvelle adhésion":"Renouvellement", echeance:addDur(l.date,12,"mois"), modePaiement:l.mode||"", recu:l.recu||"", statut:"Valide", auteur:"", telephone:"", forme:l.statut||"", gratuite:""}; });
   /* Version 1.10.1 : les lignes de caisse du journal ne s'ajoutent plus à la base des adhérents (elles alimentent seulement les recettes, voir cartesEncaissees). */
+  /* Le nom ne sert que si la ligne du journal n'a pas de matricule (homonymes), et chaque ligne du journal ne reclasse qu'une entreprise. */
+  var rjM={}, rjN={}; journalImporte("Renouvellement").forEach(function(l){ var a=String(l.date).slice(0,4), k=cleNom(l.client); if(l.mat) rjM[l.mat+"|"+a]=1; else if(k) rjN[k+"|"+a]=(rjN[k+"|"+a]||0)+1; });
+  imp.forEach(function(x){ if(x.nature==="Renouvellement") return; var a=String(x.date).slice(0,4), kn=cleNom(x.entrepriseNom)+"|"+a, ok=false;
+    if(x.matricule && rjM[x.matricule+"|"+a]){ ok=true; delete rjM[x.matricule+"|"+a]; } else if(cleNom(x.entrepriseNom) && rjN[kn]>0){ ok=true; rjN[kn]--; }
+    if(ok){ x.nature="Renouvellement"; x.renJournal=true; } });
   ADH=ADHDOCS.concat(imp); JREN=ren;
 }
 /* Une ligne par adhérent et par année : liste importée + cartes vendues dans l'application. */
@@ -364,7 +369,7 @@ function vTableau(){
       '<div style="min-width:220px;text-align:right"><b class="num" style="font-size:1.8rem;color:'+couleur(t)+'">'+(t==null?"—":t+" %")+'</b><div class="small muted">de la cible de la période ('+ent(cib)+' FCFA)</div>'+
       (proj!=null?'<div class="small muted">Projection fin de période : '+ent(proj)+' FCFA</div>':'')+'</div></div>'+barre(t)+'</section>'; })();
   h+='<section class="card"><div class="row between"><h2>Objectifs financiers · '+esc(P.label)+'</h2><span class="small muted">Période écoulée : '+Math.round(ec*100)+' %</span></div><div class="grid g4">'+
-    fin("Recettes des cartes d'adhésion", K.cartes, cibleCartes(Pl), K.cartesEnc.length+" carte(s) encaissée(s) par le CADE depuis le "+fd(K.debutFin)+" · "+K.cartesNb+" adhérent(s) dans la base"+(K.cartesGrat?", dont "+K.cartesGrat+" gratuite(s)":""))+
+    fin("Recettes des cartes d'adhésion", K.cartes, cibleCartes(Pl), K.cartesEnc.length+" carte(s) encaissée(s) par le CADE depuis le "+fd(K.debutFin)+" · "+K.cartesNb+" adhérent(s) dans la base"+(K.cartesGrat?", dont "+progPhrase(K.cartesGrat, progGrat(Pl)):""))+
     fin("Recettes de la Plateforme électronique (PE)", K.pe, ciblePE(Pl), K.peNb+" recette(s) · étiquettes, logos, factures, supports…")+
     fin("Recettes des prestations du CADE", K.presta, Pl.prestations, "Business plans et prestations encaissés"+(K.prestaJ.length?" · dont "+K.prestaJ.length+" opération(s) du journal de caisse":"")+(K.aRecevoir.length?" · "+ent(K.aRecevoir.reduce(function(s,l){ return s+num(l.montant); },0))+" FCFA à recevoir, non comptés":""))+
     fin("Financements obtenus par les entreprises", K.financ, Pl.financements, "Montant demandé : "+ent(K.demande)+" FCFA", part)+'</div>'+
@@ -573,13 +578,23 @@ function cumulAnnuel(P, Pl){
   return {tot:tot, cib:cib, t:t, jusqu:jusqu, texte:"recettes propres encaissées du "+fd(dep)+" au "+fd(jusqu)+" : "+ent(tot)+" FCFA, soit "+(t==null?"—":t+" %")+" de la cible annuelle ("+ent(cib)+" FCFA). Ce chiffre n'entre pas dans les résultats de la période."};
 }
 function rappelAnnuel(P, Pl){ var c=cumulAnnuel(P, Pl); return c ? '<p class="small muted" style="margin-top:8px;border-top:1px dashed var(--line);padding-top:6px"><b>Rappel, cumul de l\'année</b> : '+esc(c.texte)+'</p>' : ""; }
-/* ===== v1.23 : adhésions de la période, comptées dans la base des adhérents (liste CCIAK importée, ventes de l'application, journal) ===== */
+/* ===== v1.23 : adhésions de la période (mois, trimestre, semestre, année).
+   Nouvelles adhésions : base des adhérents (liste CCIAK importée, cartes vendues dans l'application).
+   v1.24 : les renouvellements, que la liste CCIAK ne contient pas, sont repris du journal des recettes (lignes « Renouvellement » encaissées) ;
+   ils comptent dans les adhésions de la période sans entrer dans la base des adhérents, qui reste la liste CCIAK. ===== */
+function progGrat(Pl){ var G=(Pl||{}).gratuites||{}, nom=String(G.programme||"").trim()||"programme partenaire";
+  return {nom:nom, court:progCourt(nom), coachs:(G.coachs||[]).map(function(c){ return String(c).trim(); }).filter(Boolean)}; }
+function progCourt(nom){ nom=String(nom||""); return (nom.match(/\(([^)]+)\)\s*$/)||[])[1] || nom; }
+function progPhrase(n, g){ return n+" entreprise(s) appartenant au programme "+g.nom+" (adhésions gratuites"+(g.coachs.length?" ; coachs : "+g.coachs.join(", "):"")+")"; }
+function promDe(x){ if(x.prom) return x.prom; var e=x.entrepriseId?APP().byId(x.entrepriseId):null; return e?(e.prom||[e.prenom,e.nomP].filter(Boolean).join(" ")):""; }
 function adhPeriode(P, Pl){
   var inP=function(d){ d=String(d||"").slice(0,10); return d && d>=P.debut && d<=P.fin; };
-  var L=ADH.filter(function(x){ return inP(x.date); }).sort(function(a,b){ return String(a.date)<String(b.date)?-1:String(a.date)>String(b.date)?1:0; });
-  var V=L.filter(function(x){ return x.statut!=="Annulée"; }), An=L.filter(function(x){ return x.statut==="Annulée"; });
-  var estRen=function(x){ return x.nature==="Renouvellement"; };
-  var o={V:V, An:An, tot:V.length, nouv:V.filter(function(x){ return !estRen(x); }).length, ren:V.filter(estRen).length, grat:V.filter(function(x){ return !!x.gratuite; }).length};
+  var tri=function(a,b){ return String(a.date)<String(b.date)?-1:String(a.date)>String(b.date)?1:0; };
+  var L=ADH.filter(function(x){ return inP(x.date); }).sort(tri);
+  var J=JREN.filter(function(x){ return inP(x.date); }), estRen=function(x){ return x.nature==="Renouvellement"; };
+  var V=L.filter(function(x){ return x.statut!=="Annulée"; }).concat(J.filter(estRen)).sort(tri), An=L.filter(function(x){ return x.statut==="Annulée"; });
+  var o={V:V, An:An, tot:V.length, nouv:V.filter(function(x){ return !estRen(x); }).length, ren:V.filter(estRen).length, grat:V.filter(function(x){ return !!x.gratuite; }).length,
+    renJ:J.filter(estRen).length, rap:J.filter(function(x){ return !estRen(x); }), prog:progGrat(Pl)};
   var cats=Pl.cartes.map(function(c){ return c.code; }); V.forEach(function(x){ if(cats.indexOf(x.categorie)<0) cats.push(x.categorie); });
   o.cat=cats.map(function(c){ var X=V.filter(function(x){ return x.categorie===c; }), pc=Pl.cartes.filter(function(k){ return k.code===c; })[0];
     return {code:c, lib:(pc&&pc.lib)||CAT_LIB[c]||c||"Non précisée", nouv:X.filter(function(x){ return !estRen(x); }).length, ren:X.filter(estRen).length, tot:X.length, cible:pc?num(pc.cible)*P.part:0}; })
@@ -591,16 +606,22 @@ function adhPeriode(P, Pl){
   o.enc=cartesEncaissees().filter(function(x){ return inP(x.date); }).length;
   return o;
 }
-function adhChiffres(A){ return [["Nouvelles adhésions", String(A.nouv)],["Renouvellements", String(A.ren)],["Total des adhésions de la période", String(A.tot)],["Dont adhésions gratuites", String(A.grat)],
-  ["Cartes visées sur la période (plan annuel)", ent(Math.round(A.cible))],["Taux de réalisation", A.taux==null?"—":A.taux+" %"],["Pour mémoire : cartes encaissées par la caisse du CADE", String(A.enc)]]; }
+function adhChiffres(A){ return [["Nouvelles adhésions (liste CCIAK et ventes de l'application)", String(A.nouv)],["Renouvellements"+(A.renJ?" (dont "+A.renJ+" repris du journal des recettes)":""), String(A.ren)],["Total des adhésions de la période", String(A.tot)],
+  ["Dont entreprises du programme "+A.prog.nom+" (adhésions gratuites)", String(A.grat)],
+  ["Cartes visées sur la période (plan annuel)", ent(Math.round(A.cible))],["Taux de réalisation", A.taux==null?"—":A.taux+" %"],["Pour mémoire : cartes encaissées par la caisse du CADE", String(A.enc)]]
+  .concat(A.rap.length?[["Contrôle : adhésions encaissées en caisse, absentes de la liste CCIAK (à rapprocher, non comptées)", String(A.rap.length)]]:[]); }
 function adhCatRows(A){ return A.cat.map(function(c){ var t=pct(c.tot,c.cible); return [c.lib, String(c.nouv), String(c.ren), String(c.tot), ent(Math.round(c.cible)), t==null?"—":t+" %"]; })
   .concat(A.cat.length>1?[["Total", String(A.nouv), String(A.ren), String(A.tot), ent(Math.round(A.cible)), A.taux==null?"—":A.taux+" %"]]:[]); }
 function adhMoisRows(A){ return A.mois.map(function(r){ return [MOISN[r.m-1], String(r.nouv), String(r.ren), String(r.tot)]; }); }
-function adhListeRows(L){ return L.map(function(x,i){ return [String(i+1), fd(x.date), x.entrepriseNom||"", x.matricule||"", x.categorieLib||CAT_LIB[x.categorie]||x.categorie||"", x.nature||"", x.gratuite?"Oui":"", ent(num(x.montant))]; }); }
-var ADH_NOTE="Adhésions comptées dans la base des adhérents (liste CCIAK importée, cartes vendues dans l'application, journal des recettes), hors adhésions annulées. Cible : nombre de cartes du plan annuel, au prorata des mois de la période. Les cartes encaissées par la caisse du CADE (à partir du début de sa gestion financière) relèvent des recettes et peuvent différer (cartes gratuites, payées à la CCIAK, à recevoir).";
+var ADH_COLS=["N°","Date","Raison sociale","Promoteur","Matricule","Catégorie","Nature","Gratuité","Montant"];
+var CAT_COURT={EI:"EI / SUARL", GIE:"GIE / Coop.", SOC:"SARL / SA"};
+function adhListeRows(L){ return L.map(function(x,i){ return [String(i+1), String(x.date||"").slice(0,10).split("-").reverse().join("/"), x.journal?"—":(x.entrepriseNom||""), x.journal?(x.entrepriseNom||""):promDe(x), x.matricule||"", CAT_COURT[x.categorie]||x.categorieLib||x.categorie||"",
+  (x.nature||"")+(x.journal?" (journal)":""), x.gratuite?progCourt(x.gratuite):"", ent(num(x.montant))]; }); }
+var ADH_NOTE="Nouvelles adhésions comptées dans la base des adhérents (liste CCIAK importée, cartes vendues dans l'application) ; renouvellements repris du journal des recettes (lignes « Renouvellement » encaissées), la liste CCIAK ne les contenant pas ; hors adhésions annulées. Cible : nombre de cartes du plan annuel, au prorata des mois de la période. Les cartes encaissées par la caisse du CADE (à partir du début de sa gestion financière) relèvent des recettes et peuvent différer (cartes gratuites, payées à la CCIAK, à recevoir).";
 function adhRapportHTML(A, P){
-  var h='<h2>Adhésions de la période</h2><p><b>'+A.tot+' adhésion(s)</b> sur la période ('+esc(P.label)+') : '+A.nouv+' nouvelle(s) adhésion(s) et '+A.ren+' renouvellement(s)'+(A.grat?', dont '+A.grat+' gratuite(s)':'')+
-    (A.cible?' ; '+(A.taux==null?"—":A.taux+" %")+' des '+ent(Math.round(A.cible))+' cartes visées sur la période':'')+'.</p>';
+  var h='<h2>Adhésions de la période</h2><p><b>'+A.tot+' adhésion(s)</b> sur la période ('+esc(P.label)+') : '+A.nouv+' nouvelle(s) adhésion(s) et '+A.ren+' renouvellement(s)'+
+    (A.cible?' ; '+(A.taux==null?"—":A.taux+" %")+' des '+ent(Math.round(A.cible))+' cartes visées sur la période':'')+'.</p>'+
+    (A.grat?'<p>Dont <b>'+esc(progPhrase(A.grat, A.prog))+'</b>.</p>':'');
   h+=tab(["Indicateur","Nombre"], adhChiffres(A));
   if(A.cat.length) h+='<h3>Par catégorie</h3>'+tab(["Catégorie","Nouvelles","Renouvellements","Total","Visées","Taux"], adhCatRows(A));
   if(A.mois.length) h+='<h3>Par mois</h3>'+tab(["Mois","Nouvelles","Renouvellements","Total"], adhMoisRows(A).concat([["Total", String(A.nouv), String(A.ren), String(A.tot)]]));
@@ -608,11 +629,13 @@ function adhRapportHTML(A, P){
 }
 function adhTableauHTML(A, P){
   var h='<section class="card"><div class="row between"><h2>Adhésions de la période · '+esc(P.label)+'</h2>'+(A.cible?'<span class="small muted">'+(A.taux==null?"—":A.taux+" %")+' des '+ent(Math.round(A.cible))+' cartes visées</span>':'')+'</div>'+
-    '<div class="grid g4">'+kpiC(A.tot,"adhésions sur la période",couleur(A.taux))+kpiC(A.nouv,"nouvelles adhésions")+kpiC(A.ren,"renouvellements")+kpiC(A.grat,"dont gratuites")+'</div>';
+    '<div class="grid g4">'+kpiC(A.tot,"adhésions sur la période",couleur(A.taux))+kpiC(A.nouv,"nouvelles adhésions (liste CCIAK)")+kpiC(A.ren,"renouvellements"+(A.renJ?" (journal des recettes)":""))+kpiC(A.grat,"dont programme "+A.prog.court+" (gratuites)")+'</div>';
+  if(A.grat) h+='<p class="small"><b>Dont '+esc(progPhrase(A.grat, A.prog))+'.</b></p>';
   if(A.cat.length) h+='<div class="tablewrap"><table><thead><tr><th>Catégorie</th><th class="num">Nouvelles</th><th class="num">Renouvellements</th><th class="num">Total</th><th class="num">Visées</th><th>Taux</th></tr></thead><tbody>'+
     adhCatRows(A).map(function(r,i,T){ var last=(A.cat.length>1 && i===T.length-1); return '<tr>'+r.map(function(c,j){ return '<td'+(j?' class="num"':'')+'>'+(last?'<b>'+esc(c)+'</b>':esc(c))+'</td>'; }).join("")+'</tr>'; }).join("")+'</tbody></table></div>';
-  if(A.mois.length) h+='<p class="small">Par mois : '+A.mois.map(function(r){ return MOISN[r.m-1]+' '+r.tot; }).join(" · ")+'</p>';
-  return h+'<p class="small muted">'+A.enc+' carte(s) encaissée(s) par la caisse du CADE sur la période (voir les recettes). '+esc(ADH_NOTE.split(". ")[0])+'.</p></section>';
+  if(A.mois.length) h+='<p class="small">Par mois : '+A.mois.map(function(r){ return MOISN[r.m-1]+' '+r.tot+(r.ren?' (dont '+r.ren+' renouv.)':''); }).join(" · ")+'</p>';
+  if(A.rap.length) h+='<p class="small warnbox" style="display:block"><b>Contrôle :</b> '+A.rap.length+' adhésion(s) encaissée(s) en caisse sur la période ne figurent pas dans la liste CCIAK ('+esc(A.rap.slice(0,4).map(function(x){ return x.entrepriseNom; }).join(", "))+(A.rap.length>4?'…':'')+') : à rapprocher, non comptées dans les adhésions.</p>';
+  return h+'<p class="small muted">'+A.enc+' carte(s) encaissée(s) par la caisse du CADE sur la période (voir les recettes). '+esc(ADH_NOTE.split(" ; hors")[0])+'.</p></section>';
 }
 function recettesMoisData(y){
   var mo=[], tot={adh:0, ren:0, pe:0, pr:0}, an=String(y), CE=cartesEncaissees();
@@ -681,7 +704,7 @@ function vJournalImport(){
       return '<tr><td><b>Total</b></td><td class="num"><b>'+ent(T.a)+'</b></td><td class="num"><b>'+ent(T.r)+'</b></td><td class="num"><b>'+ent(T.p)+'</b></td><td class="num"><b>'+ent(T.s)+'</b></td><td class="num"><b>'+ent(T.a+T.r+T.p+T.s)+'</b></td><td class="num"><b>'+ent(T.x)+'</b></td></tr>'; })()+'</tbody></table></div>';
   if(I.aRec.length) h+='<p class="warnbox small" style="display:block"><b>'+I.aRec.length+' ligne(s) « À recevoir » ('+ent(I.aRec.reduce(function(s,l){ return s+l.montant; },0))+' FCFA)</b> : montrées dans la dernière colonne, <b>non comptées dans les recettes</b> tant qu\'elles ne sont pas passées à « Encaissé ».</p>';
   h+='<ul class="full small"><li>'+t("PE").length+' recette(s) de la Plateforme électronique, rangées dans le catalogue de la Plateforme électronique.</li><li>'+t("Prestations").length+' prestation(s) (business plans, agréments, FRA…), comptées dans « Prestations de service du CADE ».</li>'+
-    '<li>'+(t("Adhésion").length+t("Renouvellement").length)+' adhésion(s) et renouvellement(s) → recettes des cartes (caisse du CADE). La base des adhérents reste la liste CCIAK'+(I.nouvA?' ; '+I.nouvA+' ligne(s) de caisse n\'y sont pas retrouvées (repérées « À RAPPROCHER » dans le journal)':'')+'.</li>'+
+    '<li>'+(t("Adhésion").length+t("Renouvellement").length)+' adhésion(s) et renouvellement(s) → recettes des cartes (caisse du CADE) ; les renouvellements sont aussi comptés dans les adhésions de la période. La base des adhérents reste la liste CCIAK'+(I.nouvA?' ; '+I.nouvA+' ligne(s) de caisse n\'y sont pas retrouvées (repérées « À RAPPROCHER » dans le journal)':'')+'.</li>'+
     (I.corr?'<li>'+I.corr+' date(s) ramenée(s) dans le mois de la feuille d\'origine.</li>':'')+(I.sansDate?'<li class="ko">'+I.sansDate+' ligne(s) sans date ignorée(s).</li>':'')+
     (I.remplace?'<li><b>Cet import remplace</b> les '+I.remplace+' ligne(s) déjà importées pour '+I.annees.join(", ")+'.</li>':'')+'</ul>';
   h+='<div class="full row between"><button class="btn ghost" data-act="c_jimpno">Annuler</button><button class="btn primary" data-act="c_jimpok">Importer ces '+I.lignes.length+' recettes</button></div></section>';
@@ -781,11 +804,11 @@ function vBase(){
   var y=C.baseAn||Number(TODAY.slice(0,4)), Pl=plan(y), F=baseFiltres(), all=baseRows(y), L=baseFiltrees(), mgr=isMgr(), imp=canImporter(), sel=C.bsel||(C.bsel={});
   var tot=all.reduce(function(s,r){ return s+r.montant; },0), nGrat=all.filter(function(r){ return r.gratuite; }).length, cib=cibleCartes(Pl), nbCib=Pl.cartes.reduce(function(a,c){ return a+num(c.cible); },0);
   var coh=String(C.bcoh||Number(TODAY.slice(0,4))), nCoh=suiviesCohorte(coh), places=plan(Number(coh)).places;
-  var h='<p class="small muted">Tous les adhérents de la CCIAK, pour le suivi financier des adhésions. Les entreprises accompagnées par le programme Yokkute y sont choisies chaque année et inscrites dans le module Entreprises.</p>';
+  var h='<p class="small muted">Les entreprises adhérentes de la CCIAK, alimentées par l\'import de la <b>liste CCIAK</b>. C\'est la base de sélection des entreprises à accompagner : cochez-les (filtre « Suivi : Non suivies ») puis « Inscrire la sélection » pour les intégrer au programme Yokkute (module Entreprises, cohorte de l\'année). Le journal des recettes n\'alimente pas cette base : il sert au contrôle et au suivi des recettes du CADE.</p>';
   if(imp) h+='<div class="row between"><span class="small muted">Liste mensuelle des adhérents (export CCIAK ou classeur vérifié avec la colonne « Forme juridique »). Un nouvel import remplace celui de la même année.</span><label class="btn file-btn">Importer une liste d\'adhérents<input type="file" id="c_bfile" accept=".xls,.xlsx"></label></div>';
   if(C.bimp) h+=vBaseImport();
   h+='<section class="card"><div class="row between"><h2>Adhérents '+y+'</h2><select id="c_byear" style="width:auto">'+yearOpts(y)+'</select></div><div class="grid g3">'+
-    '<div class="card kpi"><span class="v num">'+all.length+'</span><span class="l">adhérents sur '+ent(nbCib)+' cartes visées ('+(pct(all.length,nbCib)==null?"—":pct(all.length,nbCib)+" %")+')'+(nGrat?' · dont '+nGrat+' gratuite(s), '+esc((Pl.gratuites||{}).programme||"programme partenaire"):'')+'</span>'+barre(pct(all.length,nbCib))+'</div>'+
+    '<div class="card kpi"><span class="v num">'+all.length+'</span><span class="l">adhérents sur '+ent(nbCib)+' cartes visées ('+(pct(all.length,nbCib)==null?"—":pct(all.length,nbCib)+" %")+')'+(nGrat?' · dont '+esc(progPhrase(nGrat, progGrat(Pl))):'')+'</span>'+barre(pct(all.length,nbCib))+'</div>'+
     (function(){ var enc=cartesEncaissees().filter(function(x){ return String(x.date).slice(0,4)===String(y); }).reduce(function(s,x){ return s+x.montant; },0);
       return '<div class="card kpi"><span class="v num">'+ent(enc)+'</span><span class="l">FCFA de cartes encaissés à la caisse du CADE depuis le '+fd(Pl.debutFin)+', sur '+ent(cib)+' visés ('+(pct(enc,cib)==null?"—":pct(enc,cib)+" %")+')'+
         '<br><span class="muted">Pour information : valeur au tarif des '+all.length+' cartes de la liste CCIAK, toutes caisses et dès janvier : '+ent(tot)+' FCFA (non comptée dans les recettes du CADE)</span></span>'+barre(pct(enc,cib))+'</div>'; })()+
@@ -797,7 +820,7 @@ function vBase(){
     '<label class="f">Commune<select id="c_bcom"><option value="">Toutes</option>'+Object.keys(communes).sort().map(function(k){ return '<option value="'+esc(k)+'"'+(F.commune===k?" selected":"")+'>'+esc(communes[k])+'</option>'; }).join("")+'</select></label>'+
     '<label class="f">Forme<select id="c_bfor"><option value="">Toutes</option>'+[["EI","EI / SUARL"],["GIE","GIE / Coopérative"],["SOC","SARL / SA"]].map(function(o){ return '<option value="'+o[0]+'"'+(F.forme===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></label>'+
     '<label class="f">Mois<select id="c_bmois"><option value="">Tous</option>'+MOISN.map(function(m,i){ return '<option value="'+(i+1)+'"'+(Number(F.mois)===i+1?" selected":"")+'>'+m+'</option>'; }).join("")+'</select></label>'+
-    '<label class="f">Paiement<select id="c_bpaie"><option value="">Toutes</option>'+[["pay","Payantes"],["grat","Gratuites (programme)"]].map(function(o){ return '<option value="'+o[0]+'"'+(F.paie===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></label>'+
+    '<label class="f">Paiement<select id="c_bpaie"><option value="">Toutes</option>'+[["pay","Payantes"],["grat","Programme "+progGrat(Pl).court+" (gratuites)"]].map(function(o){ return '<option value="'+o[0]+'"'+(F.paie===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></label>'+
     '<label class="f">Suivi<select id="c_bst"><option value="">Tous</option>'+[["suivie","Suivies"],["non","Non suivies"],["retiree","Retirées du suivi"]].map(function(o){ return '<option value="'+o[0]+'"'+(F.statut===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></label>'+
     '<label class="f">Contrôle<select id="c_bctl"><option value="">Base active</option>'+[["doublons","Doublons possibles"],["retires","Retirés de la base ("+nRet+")"]].map(function(o){ return '<option value="'+o[0]+'"'+(F.ctl===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></label></div>';
   var nSel=Object.keys(sel).filter(function(k){ return sel[k]; }).length;
@@ -813,7 +836,7 @@ function vBase(){
         '<td><b>'+esc(r.nom)+'</b>'+(r.modif?' <span class="tag" title="Informations corrigées">corrigé</span>':'')+'<div class="small muted">'+esc([r.prom, r.mat, r.tel, r.coach?("coach : "+r.coach):""].filter(Boolean).join(" · "))+'</div>'+
           '<div class="row" style="gap:6px;margin-top:4px"><button class="btn sm ghost" data-act="c_bvoir" data-id="'+esc(bkey(r))+'">Voir les informations</button>'+
           (imp && r.rk && !r.retrait ? '<button class="btn sm ghost" data-act="c_bmod" data-id="'+esc(r.rk)+'">Modifier les informations</button>' : '')+'</div></td>'+
-        '<td class="hide-sm">'+esc(r.commune||"—")+'</td><td class="hide-sm">'+esc(r.forme||"EI (par défaut)")+'</td><td>'+fd(r.date)+'</td><td class="num">'+(r.gratuite?'<span class="small" title="'+esc(r.gratuite)+'">Gratuite</span>':ent(r.montant))+'</td>'+
+        '<td class="hide-sm">'+esc(r.commune||"—")+'</td><td class="hide-sm">'+esc(r.forme||"EI (par défaut)")+'</td><td>'+fd(r.date)+'</td><td class="num">'+(r.gratuite?'<span class="tag" title="Adhésion gratuite · programme '+esc(r.gratuite)+'">'+esc(progCourt(r.gratuite))+'</span>':ent(r.montant))+'</td>'+
         '<td>'+(st.k==="suivie"?'<a href="#" data-act="fiche" data-id="'+esc(r.mat)+'"><span class="tag">'+esc(st.lab)+'</span></a>':st.k==="retiree"?'<span class="small muted">'+esc(st.lab)+'</span> ':'')+
         (r.retrait ? '<span class="small ko">Retiré de la base</span>' : (mgr && ok && r.mat?'<button class="btn sm ghost" data-act="c_bins" data-id="'+esc(r.mat)+'">'+(st.k==="retiree"?"Réintégrer":"Inscrire au programme")+'</button>':(st.k==="non"?'<span class="small muted">Non suivie</span>':'')))+
         (imp && r.rk ? (r.retrait ? ' <button class="btn sm ghost" data-act="c_breint" data-id="'+esc(r.rk)+'">Réintégrer dans la base</button>' : (st.k!=="suivie" ? ' <button class="btn sm ghost danger" data-act="c_bret" data-id="'+esc(r.rk)+'">Retirer de la base</button>' : '')) : '')+'</td></tr>';
@@ -1301,9 +1324,9 @@ function rapportCadeHTML(D){
   var syn=(rmode()==="synthese");
   if(syn){ h+='<h2>Plateforme électronique (PE) : résultats par prestation</h2>'+tab(["Prestation","Commandes","Encaissé (FCFA)","Cible de la période (FCFA)","Taux"], D.peP);
     h+='<p class="small">Rapport de synthèse : les listes détaillées (liste des adhésions, cartes à relancer, recettes PE, journal des activités) figurent dans le rapport complet (choisir « Contenu : Complet »).</p>'; return h; }
-  h+='<h2>Annexe · Liste des adhésions de la période ('+D.adh.tot+')</h2><p>'+D.adh.tot+' adhésion(s) : '+D.adh.nouv+' nouvelle(s), '+D.adh.ren+' renouvellement(s)'+(D.adh.grat?', dont '+D.adh.grat+' gratuite(s)':'')+'.</p>'+
-    tab(["N°","Date","Entreprise","Matricule","Catégorie","Nature","Gratuite","Montant (FCFA)"], adhListeRows(D.adh.V));
-  if(D.adh.An.length) h+='<h3>Adhésions annulées sur la période ('+D.adh.An.length+', non comptées)</h3>'+tab(["N°","Date","Entreprise","Matricule","Catégorie","Nature","Gratuite","Montant (FCFA)"], adhListeRows(D.adh.An));
+  h+='<h2>Annexe · Liste des adhésions de la période ('+D.adh.tot+')</h2><p>'+D.adh.tot+' adhésion(s) : '+D.adh.nouv+' nouvelle(s), '+D.adh.ren+' renouvellement(s)'+(D.adh.grat?', dont '+esc(progPhrase(D.adh.grat, D.adh.prog)):'')+'.</p>'+
+    tab(ADH_COLS, adhListeRows(D.adh.V));
+  if(D.adh.An.length) h+='<h3>Adhésions annulées sur la période ('+D.adh.An.length+', non comptées)</h3>'+tab(ADH_COLS, adhListeRows(D.adh.An));
   h+='<h2>Cartes à relancer</h2>'+tab(["Échéance","Entreprise","Matricule","Catégorie"], D.rel);
   h+='<h2>Plateforme électronique (PE) : résultats par prestation</h2>'+tab(["Prestation","Commandes","Encaissé (FCFA)","Cible de la période (FCFA)","Taux"], D.peP);
   h+='<h2>Recettes PE de la période</h2>'+tab(["Date","Client","Prestation","Qté","Montant (FCFA)","Commande","Statut"], D.pe);
@@ -1326,7 +1349,7 @@ function exportCade(kind){
     f("Equipe", ["Membre","Tâches ouvertes","En retard","Terminées","Activités saisies","Encaissé (FCFA)","Entreprises","Sans contact > 60 j"], D.eq);
     f("PE par prestation", ["Prestation","Commandes","Encaissé (FCFA)","Cible période (FCFA)","Taux"], D.peP);
     f("Adhesions", ["Adhésions · "+D.P.label, "Nombre"], adhChiffres(D.adh).concat([[],["Catégorie","Nouvelles","Renouvellements","Total","Visées","Taux"]], adhCatRows(D.adh), D.adh.mois.length?[[],["Mois","Nouvelles","Renouvellements","Total"]].concat(adhMoisRows(D.adh)):[]));
-    if(!syn){ f("Liste adhesions", ["N°","Date","Entreprise","Matricule","Catégorie","Nature","Gratuite","Montant (FCFA)"], adhListeRows(D.adh.V).concat(D.adh.An.length?[[],["Annulées (non comptées)"]].concat(adhListeRows(D.adh.An)):[]));
+    if(!syn){ f("Liste adhesions", ADH_COLS, adhListeRows(D.adh.V).concat(D.adh.An.length?[[],["Annulées (non comptées)"]].concat(adhListeRows(D.adh.An)):[]));
       f("A relancer", ["Échéance","Entreprise","Matricule","Catégorie"], D.rel);
       f("Recettes PE", ["Date","Client","Prestation","Qté","Montant (FCFA)","Commande","Statut"], D.pe);
       f("Journal", ["Date","Axe","Type d'action","Entreprise","Participants","Encaissé","Saisi par"], D.jr); }

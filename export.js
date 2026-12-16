@@ -82,10 +82,13 @@ var YKE = (function(){
       else if(b.t==="img"){ var ih=hImg(b)-3; need(ih+3); if(b.jpg) doc.addImage(b.jpg, "JPEG", M, y, W, ih); else doc.addImage(b.src, "PNG", M, y, W, ih, undefined, "FAST"); y+=ih+3; }
       else if(b.t==="table"){
         var nc=numCols(b), cs={}; nc.forEach(function(v,j){ if(v) cs[j]={halign:"right"}; });
+        var large=((b.head||b.body[0]||[]).length>=8);
+        if(large){ var mx=[]; (b.head?[b.head]:[]).concat(b.body).forEach(function(r){ r.forEach(function(c,j){ mx[j]=Math.max(mx[j]||0, String(c==null?"":c).length); }); });
+          mx.forEach(function(L,j){ if(L<=13){ cs[j]=cs[j]||{}; cs[j].cellWidth="wrap"; } }); }
         need(14);
         doc.autoTable({startY:y, head:b.head?[b.head.map(pdfTxt)]:undefined, body:b.body.map(function(r){ return r.map(pdfTxt); }),
           margin:{left:M, right:M, top:18, bottom:18}, theme:"grid",
-          styles:{font:"helvetica", fontSize:8.5, cellPadding:1.6, textColor:[29,42,37], lineColor:[203,213,202], lineWidth:0.2, overflow:"linebreak"},
+          styles:{font:"helvetica", fontSize:large?7.5:8.5, cellPadding:1.6, textColor:[29,42,37], lineColor:[203,213,202], lineWidth:0.2, overflow:"linebreak"},
           headStyles:{fillColor:VERT, textColor:[255,255,255], fontStyle:"bold"}, alternateRowStyles:{fillColor:IVOIRE}, columnStyles:cs});
         y=doc.lastAutoTable.finalY+5;
       }

@@ -395,3 +395,33 @@ Dans **Activités CADE**, le nombre d'adhésions suit la période choisie : mois
 - Les cartes encaissées par la caisse du CADE relèvent des recettes. Leur nombre peut différer : cartes gratuites, cartes payées à la CCIAK avant le début de la gestion par le CADE, montants à recevoir.
 
 Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js`, `store.js`, `cade.js` et ce `LISEZMOI.md`. Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.23. Depuis la v1.22, seuls `cade.js` et `sw.js` ont changé.
+
+## Renouvellements, programme Nataal Sine Saloum et promoteurs (version 1.24)
+
+### Renouvellements dans les adhésions de la période
+
+Jusqu'à la v1.23, la carte « Adhésions de la période » affichait 0 renouvellement. La cause : les renouvellements ne figurent que dans le **journal des recettes**. La liste CCIAK ne contient que des matricules de l'année, donc des nouvelles adhésions.
+
+- Les lignes « Renouvellement » encaissées du journal sont maintenant comptées dans les adhésions de la période (tableau de bord, rapports, Excel). Elles n'entrent pas dans la base des adhérents.
+- Quand la CCIAK réenregistre une entreprise qui renouvelle (nouveau matricule de l'année), la ligne de la liste CCIAK est classée en renouvellement, sans double compte. Le rapprochement se fait par le matricule ou, à défaut de matricule dans le journal, par le nom.
+- Sur les fichiers 2026 : 30 renouvellements sur l'année, dont 3 en novembre et 9 au 4e trimestre.
+
+### Deux imports, deux rôles
+
+- **Liste CCIAK** → onglet **Base des adhérents** (nom inchangé). C'est la base de sélection des entreprises à accompagner : cochez-les puis « Inscrire la sélection » pour les intégrer au programme.
+- **Journal des recettes** → contrôle et suivi des recettes du CADE. Il n'ajoute aucune entreprise à la base. Les adhésions encaissées en caisse mais absentes de la liste CCIAK sont signalées « à rapprocher » : elles ne sont pas comptées dans les adhésions.
+
+### Programme Nataal Sine Saloum
+
+Les adhésions gratuites sont présentées comme « entreprises appartenant au programme Nataal Sine Saloum (NSS) », avec les noms des coachs. Cette mention apparaît :
+- au tableau de bord ;
+- dans la Base des adhérents : une étiquette « NSS » et un filtre « Programme NSS (gratuites) » ;
+- dans les rapports et l'Excel.
+
+Le nom du programme et les coachs se règlent dans le plan annuel. Les noms des coachs doivent rester écrits comme dans la liste CCIAK, car ils servent à reconnaître les entreprises du programme.
+
+### Annexe des rapports complets
+
+La liste des adhésions de la période a les colonnes suivantes : N°, date, raison sociale, **promoteur**, matricule, catégorie, nature, gratuité (NSS) et montant. Pour un renouvellement repris du journal, le nom du client du journal est placé dans la colonne Promoteur. Dans le PDF, les tableaux larges sont mis en page plus serrés.
+
+Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js`, `store.js`, `cade.js` et ce `LISEZMOI.md`. Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.24. Depuis la v1.23, seuls `cade.js`, `export.js` et `sw.js` ont changé.
