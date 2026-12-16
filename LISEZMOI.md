@@ -460,3 +460,12 @@ Dans Activités CADE › Journal des activités, deux boutons sont ajoutés : **
 - **Annuler un import** : le bloc « Imports Excel d'activités » permet de supprimer en une fois toutes les activités d'un fichier. La personne qui a fait l'import peut le faire pendant 7 jours ; le propriétaire et le responsable portefeuille, sans limite.
 
 Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `export.js`, `sw.js`, `store.js`, `cade.js` et ce `LISEZMOI.md`. Ce dossier est **complet** : il suffit à passer de la version 1.15 (ou suivantes) à la version 1.25. Depuis la v1.24, seuls `cade.js` et `sw.js` ont changé. Le fichier `Modele_Journal_des_activites_CADE.xlsx` n'est pas à déployer : il est fourni pour l'équipe.
+
+## Le tableau de bord suit la prévision du plan annuel (version 1.26)
+
+- **Objectifs financiers** : une fois la prévision et les parts enregistrées dans le plan annuel, le tableau de bord, les onglets de recettes et les rapports prennent pour objectif de chaque source la prévision × sa part. Par exemple, avec 4 000 000 FCFA et 45 % pour la PE, l'objectif PE est de 1 800 000 FCFA. Pour un mois, un trimestre ou un semestre, cet objectif est réparti sur les mois gérés par le CADE (à partir du 1er mars en 2026).
+- **Répartition automatique** : quand vous changez la prévision ou une part et que les parts font 100 %, les nombres visés de chaque prestation sont recalculés tout de suite. Ils restent modifiables. Enregistrez ensuite le plan.
+- **Ancien plan avec un montant global des prestations** : cette ligne prend toute l'enveloppe des prestations.
+- Le tableau de bord rappelle la prévision de l'année sous le taux global.
+
+Depuis la v1.25, seuls `cade.js` et `sw.js` ont changé. Le dossier reste complet (de la v1.15 à la v1.26).

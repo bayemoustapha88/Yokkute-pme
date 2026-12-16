@@ -212,6 +212,11 @@ function plan(annee){
   o.prevision=(p && p.prevision!=null) ? num(p.prevision) : (p ? tt : PREV_DEF);
   o.parts=(p && p.parts) ? {pe:num(p.parts.pe), cartes:num(p.parts.cartes), presta:num(p.parts.presta)}
     : (p && tt) ? {pe:Math.round(ciblePE(o)/tt*100), cartes:Math.round(cibleCartes(o)/tt*100), presta:Math.round(o.prestations/tt*100)} : JSON.parse(JSON.stringify(PARTS_DEF));
+  /* v1.26 : une fois la prévision enregistrée, l'objectif de chaque source = prévision × part ; sinon, somme du détail (tarif × nombre visé). */
+  o.prevFixe=!!(p && p.prevision!=null && p.parts);
+  o.objPE=o.prevFixe ? Math.round(o.prevision*num(o.parts.pe)/100) : ciblePE(o);
+  o.objCartes=o.prevFixe ? Math.round(o.prevision*num(o.parts.cartes)/100) : cibleCartes(o);
+  o.objPresta=o.prevFixe ? Math.round(o.prevision*num(o.parts.presta)/100) : o.prestations;
   return o;
 }
 /* Version 1.10 : les recettes (objectif financier) ne comptent qu'à partir du début de la gestion financière par le CADE (1er mars en 2026). */
@@ -374,17 +379,17 @@ function vTableau(){
       (sous?'<span class="small muted">'+sous+'</span>':'')+(proj!=null?'<span class="small muted">Projection fin de période au rythme actuel : '+ent(proj)+' FCFA</span>':'')+'</div>';
   }
   /* Version 1.11 : fenêtre « Total des recettes du CADE » toujours visible en tête du tableau des activités */
-  (function(){ var tot=K.cartes+K.pe+K.presta, cib=(cibleCartes(Pl)+ciblePE(Pl)+Pl.prestations)*partR, t=pct(tot,cib), arec=K.aRecevoir.reduce(function(s,l){ return s+num(l.montant); },0), proj=ec>0 && ec<1 ? tot/ec : null;
+  (function(){ var tot=K.cartes+K.pe+K.presta, cib=(Pl.objCartes+Pl.objPE+Pl.objPresta)*partR, t=pct(tot,cib), arec=K.aRecevoir.reduce(function(s,l){ return s+num(l.montant); },0), proj=ec>0 && ec<1 ? tot/ec : null;
     h+='<section class="card" style="border:2px solid var(--brand);background:linear-gradient(135deg,var(--surface),var(--accent-soft))"><div class="row between" style="align-items:flex-start"><div>'+
       '<p class="eyebrow" style="margin:0">Total des recettes du CADE · '+esc(P.label)+'</p>'+
       '<b class="num" style="font-family:var(--f-display);font-size:2.4rem;line-height:1.1">'+ent(tot)+' <span class="small muted">FCFA encaissés</span></b>'+
       '<div class="small">Cartes '+ent(K.cartes)+' · Plateforme électronique '+ent(K.pe)+' · Prestations '+ent(K.presta)+(arec?' · <span style="color:var(--warn)">'+ent(arec)+' à recevoir (non comptés)</span>':'')+'</div></div>'+
-      '<div style="min-width:220px;text-align:right"><b class="num" style="font-size:1.8rem;color:'+couleur(t)+'">'+(t==null?"—":t+" %")+'</b><div class="small muted">de la cible de la période ('+ent(cib)+' FCFA)</div>'+
+      '<div style="min-width:220px;text-align:right"><b class="num" style="font-size:1.8rem;color:'+couleur(t)+'">'+(t==null?"—":t+" %")+'</b><div class="small muted">de la cible de la période ('+ent(cib)+' FCFA)</div>'+(Pl.prevFixe?'<div class="small muted">Prévision '+Pl.annee+' du plan annuel : '+ent(Pl.prevision)+' FCFA</div>':'')+
       (proj!=null?'<div class="small muted">Projection fin de période : '+ent(proj)+' FCFA</div>':'')+'</div></div>'+barre(t)+'</section>'; })();
   h+='<section class="card"><div class="row between"><h2>Objectifs financiers · '+esc(P.label)+'</h2><span class="small muted">Période écoulée : '+Math.round(ec*100)+' %</span></div><div class="grid g4">'+
-    fin("Recettes des cartes d'adhésion", K.cartes, cibleCartes(Pl), K.cartesEnc.length+" carte(s) encaissée(s) par le CADE depuis le "+fd(K.debutFin)+" · "+K.cartesNb+" adhérent(s) dans la base"+(K.cartesGrat?", dont "+progPhrase(K.cartesGrat, progGrat(Pl)):""))+
-    fin("Recettes de la Plateforme électronique (PE)", K.pe, ciblePE(Pl), K.peNb+" recette(s) · étiquettes, logos, factures, supports…")+
-    fin("Recettes des prestations du CADE", K.presta, Pl.prestations, "Business plans et prestations encaissés"+(K.prestaJ.length?" · dont "+K.prestaJ.length+" opération(s) du journal de caisse":"")+(K.aRecevoir.length?" · "+ent(K.aRecevoir.reduce(function(s,l){ return s+num(l.montant); },0))+" FCFA à recevoir, non comptés":""))+
+    fin("Recettes des cartes d'adhésion", K.cartes, Pl.objCartes, K.cartesEnc.length+" carte(s) encaissée(s) par le CADE depuis le "+fd(K.debutFin)+" · "+K.cartesNb+" adhérent(s) dans la base"+(K.cartesGrat?", dont "+progPhrase(K.cartesGrat, progGrat(Pl)):""))+
+    fin("Recettes de la Plateforme électronique (PE)", K.pe, Pl.objPE, K.peNb+" recette(s) · étiquettes, logos, factures, supports…")+
+    fin("Recettes des prestations du CADE", K.presta, Pl.objPresta, "Business plans et prestations encaissés"+(K.prestaJ.length?" · dont "+K.prestaJ.length+" opération(s) du journal de caisse":"")+(K.aRecevoir.length?" · "+ent(K.aRecevoir.reduce(function(s,l){ return s+num(l.montant); },0))+" FCFA à recevoir, non comptés":""))+
     fin("Financements obtenus par les entreprises", K.financ, Pl.financements, "Montant demandé : "+ent(K.demande)+" FCFA", part)+'</div>'+
     '</section>';
 
@@ -540,7 +545,7 @@ function saveAdh(){
 function vCartes(){
   var h=rulesWarn(), y=C.per.annee, Pl=plan(y);
   var A=ADH.filter(function(x){ return String(x.date).slice(0,4)===String(y); }), V=A.filter(function(x){ return x.statut!=="Annulée"; });
-  var CE=cartesEncaissees().filter(function(x){ return String(x.date).slice(0,4)===String(y); }), tot=CE.reduce(function(s,x){ return s+x.montant; },0), cib=cibleCartes(Pl);
+  var CE=cartesEncaissees().filter(function(x){ return String(x.date).slice(0,4)===String(y); }), tot=CE.reduce(function(s,x){ return s+x.montant; },0), cib=Pl.objCartes;
   if(canSaisir()) h+='<div class="row between"><p class="small muted">Chaque carte vendue ou renouvelée alimente directement l\'objectif financier « cartes d\'adhésion ».</p>'+(C.adh?'':'<button class="btn primary" data-act="c_anew">+ Vendre une carte</button>')+'</div>';
   if(C.adh) h+=vAdhForm();
   h+='<section class="card"><div class="row between"><h2>Recettes des cartes · '+y+'</h2><div class="row"><select id="c_cyear" style="width:auto">'+yearOpts(y)+'</select></div></div>'+
@@ -594,7 +599,7 @@ function cumulAnnuel(P, Pl){
   if(P.label.indexOf("Année")===0) return null;
   var y=Number(P.debut.slice(0,4)), jusqu=TODAY<P.fin && TODAY>=P.debut ? TODAY : P.fin, mj=Number(jusqu.slice(5,7)), Dm=recettesMoisData(y);
   var dep=String(Pl.debutFin).slice(0,4)===String(y)?Pl.debutFin:y+"-01-01"; if(jusqu<dep) return null;
-  var tot=Dm.mo.filter(function(r){ return r.m<=mj; }).reduce(function(s,r){ return s+r.t; },0), cib=cibleCartes(Pl)+ciblePE(Pl)+Pl.prestations, t=pct(tot,cib);
+  var tot=Dm.mo.filter(function(r){ return r.m<=mj; }).reduce(function(s,r){ return s+r.t; },0), cib=Pl.objCartes+Pl.objPE+Pl.objPresta, t=pct(tot,cib);
   return {tot:tot, cib:cib, t:t, jusqu:jusqu, texte:"recettes propres encaissées du "+fd(dep)+" au "+fd(jusqu)+" : "+ent(tot)+" FCFA, soit "+(t==null?"—":t+" %")+" de la cible annuelle ("+ent(cib)+" FCFA). Ce chiffre n'entre pas dans les résultats de la période."};
 }
 function rappelAnnuel(P, Pl){ var c=cumulAnnuel(P, Pl); return c ? '<p class="small muted" style="margin-top:8px;border-top:1px dashed var(--line);padding-top:6px"><b>Rappel, cumul de l\'année</b> : '+esc(c.texte)+'</p>' : ""; }
@@ -822,7 +827,7 @@ function inscrire(mats, force){
 }
 function vBase(){
   var y=C.baseAn||Number(TODAY.slice(0,4)), Pl=plan(y), F=baseFiltres(), all=baseRows(y), L=baseFiltrees(), mgr=isMgr(), imp=canImporter(), sel=C.bsel||(C.bsel={});
-  var tot=all.reduce(function(s,r){ return s+r.montant; },0), nGrat=all.filter(function(r){ return r.gratuite; }).length, cib=cibleCartes(Pl), nbCib=Pl.cartes.reduce(function(a,c){ return a+num(c.cible); },0);
+  var tot=all.reduce(function(s,r){ return s+r.montant; },0), nGrat=all.filter(function(r){ return r.gratuite; }).length, cib=Pl.objCartes, nbCib=Pl.cartes.reduce(function(a,c){ return a+num(c.cible); },0);
   var coh=String(C.bcoh||Number(TODAY.slice(0,4))), nCoh=suiviesCohorte(coh), places=plan(Number(coh)).places;
   var h='<p class="small muted">Les entreprises adhérentes de la CCIAK, alimentées par l\'import de la <b>liste CCIAK</b>. C\'est la base de sélection des entreprises à accompagner : cochez-les (filtre « Suivi : Non suivies ») puis « Inscrire la sélection » pour les intégrer au programme Yokkute (module Entreprises, cohorte de l\'année). Le journal des recettes n\'alimente pas cette base : il sert au contrôle et au suivi des recettes du CADE.</p>';
   if(imp) h+='<div class="row between"><span class="small muted">Liste mensuelle des adhérents (export CCIAK ou classeur vérifié avec la colonne « Forme juridique »). Un nouvel import remplace celui de la même année.</span><label class="btn file-btn">Importer une liste d\'adhérents<input type="file" id="c_bfile" accept=".xls,.xlsx"></label></div>';
@@ -990,6 +995,7 @@ function repartir(E){
   var ref=refRealise(E.annee);
   SRC25.forEach(function(S){
     var L=lignesSrc(E, S.k), env=num(E.prevision)*num((E.parts||{})[S.k])/100, ok=L.filter(function(c){ return num(c.tarif)>0; });
+    if(S.k==="presta" && L.length===1 && /montant global/.test(L[0].ty)){ L[0].tarif=Math.round(env); L[0].cible=1; return; }
     var w=L.map(function(c){ var o=ref.R[S.k][cleLigne(S.k,c)]; return num(c.tarif)>0 && o ? o.mt : 0; }), garde=L.map(function(){ return false; });
     if(w.some(function(v){ return v>0; })){
       /* Une prestation sans recette l'année de référence (nouvelle, ou pas encore vendue) garde le nombre saisi ; le reste de l'enveloppe va aux autres. */
@@ -1019,7 +1025,7 @@ function vPrevision(src, E, dis, ref){
     '<tr><td><b>Total</b></td><td class="num"><b class="'+(okP?'':'ko')+'">'+nf(sp)+' %</b></td><td class="num"><b>'+ent(prev)+'</b></td><td class="num"><b>'+ent(SRC25.reduce(function(a,S){ return a+S.cib(src); },0))+'</b></td><td></td><td class="num hide-sm"><b>'+ent(ref.R.tot.pe+ref.R.tot.cartes+ref.R.tot.presta)+'</b></td></tr></tbody></table></div>';
   if(!okP) h+='<p class="small ko">Les parts font '+nf(sp)+" % : elles doivent faire 100 % pour enregistrer le plan.</p>";
   if(E) h+='<div class="row" style="gap:10px;align-items:center"><button class="btn sm primary" data-act="c_prep">Répartir les nombres visés selon les réalisations '+ref.y+'</button>'+
-    '<span class="small muted">'+"Pour chaque source, l'enveloppe est partagée entre ses prestations au prorata de ce que chacune a rapporté en "+ref.y+", puis divisée par le tarif. Les nombres restent modifiables avant d'enregistrer."+'</span></div>';
+    '<span class="small muted">'+"Pour chaque source, l'enveloppe est partagée entre ses prestations au prorata de ce que chacune a rapporté en "+ref.y+", puis divisée par le tarif. Ce calcul est refait automatiquement quand vous changez la prévision ou une part ; les nombres restent modifiables. Une fois le plan enregistré, le tableau de bord et les rapports prennent pour objectifs la prévision × la part de chaque source."+'</span></div>';
   return h;
 }
 function rCell(o){ return '<td class="num hide-sm small">'+(o && o.n ? ent(o.n)+' · '+ent(o.mt) : '—')+'</td>'; }
@@ -1222,12 +1228,12 @@ function savePE(){
 }
 function vPE(){
   var h=rulesWarn(), y=C.per.annee, Pl=plan(y), part=1;
-  var A=PE.filter(function(x){ return String(x.date).slice(0,4)===String(y); }), V=valides(A), tot=somme(V), cib=ciblePE(Pl);
+  var A=PE.filter(function(x){ return String(x.date).slice(0,4)===String(y); }), V=valides(A), tot=somme(V), cib=Pl.objPE;
   var dansY=function(d){ return String(d).slice(0,4)===String(y); };
   var propres=cartesEncaissees().filter(function(x){ return dansY(x.date); }).reduce(function(s,x){ return s+x.montant; },0)+tot
     +REAL.filter(function(r){ return dansY(r.date) && encaisseDate(r.date); }).reduce(function(s,r){ return s+num(r.montant); },0)
     +prestaImporteesPayees().filter(function(l){ return dansY(l.date); }).reduce(function(s,l){ return s+num(l.montant); },0);
-  var cibP=cibleCartes(Pl)+cib+Pl.prestations;
+  var cibP=Pl.objCartes+cib+Pl.objPresta;
   if(canSaisirPE()) h+='<div class="row between"><p class="small muted">Chaque prestation numérique encaissée (étiquettes, logos, factures, supports de communication…) alimente l\'objectif « Plateforme électronique » et le total des recettes propres du CADE.</p>'+(C.pe?'':'<button class="btn primary" data-act="c_penew">+ Enregistrer une recette PE</button>')+'</div>';
   if(C.pe) h+=vPEForm();
   var enc=A.filter(function(x){ return x.statut!=="Annulée" && x.statutCommande==="En cours"; });
@@ -1464,15 +1470,15 @@ function graphiquesCade(K, P, Pl){
     {name:"Cartes d'adhésion", color:GC.brand, values:mois.map(function(m){ return Dm.mo[m-1].adh+Dm.mo[m-1].ren; })},
     {name:"Plateforme électronique", color:GC.accent, values:get("pe")}, {name:"Prestations", color:GC.bleu, values:get("pr")}]}),
     note:"Encaissé à la caisse du CADE à partir du "+fd(plan(y).debutFin)+"."});
-  var cibAn=cibleCartes(Pl)+ciblePE(Pl)+Pl.prestations, cum=0, cumC=[], cumR=[];
+  var cibAn=Pl.objCartes+Pl.objPE+Pl.objPresta, cum=0, cumC=[], cumR=[];
   mois.forEach(function(m){ cum+=Dm.mo[m-1].t; cumR.push(cum); cumC.push(cibAn*Math.max(0, m-Math.max(m0,m1)+1)/(12-m1+1)); });
   out.push({titre:"Courbe cumulée des recettes et de la cible · "+P.label+" (FCFA)", src:grBarres({labels:lab, series:[], courbes:[
     {name:"Recettes cumulées", color:GC.good, values:cumR, etiquetteFin:true}, {name:"Cible cumulée", color:GC.accent, values:cumC, pointille:true}]}),
     note:"Cumul depuis le début de la période. Cible de la période : "+ent(cibAn*P.partR)+" FCFA, part de la cible annuelle ("+ent(cibAn)+" FCFA"+(Pl.existe?"":", valeur d'exemple")+") répartie sur les mois gérés par le CADE (à partir de "+MOISN[m1-1].toLowerCase()+")."});
   var part=P.part, partR=P.partR, tx=function(r,c){ return pct(r,c); };
   out.push({titre:"Objectifs financiers · taux de réalisation", src:grTaux({lignes:[
-    {lib:"Cartes d'adhésion", t:tx(K.cartes, cibleCartes(Pl)*partR)}, {lib:"Plateforme électronique", t:tx(K.pe, ciblePE(Pl)*partR)},
-    {lib:"Prestations du CADE", t:tx(K.presta, Pl.prestations*partR)}, {lib:"Total des recettes du CADE", t:tx(K.cartes+K.pe+K.presta, cibAn*partR)},
+    {lib:"Cartes d'adhésion", t:tx(K.cartes, Pl.objCartes*partR)}, {lib:"Plateforme électronique", t:tx(K.pe, Pl.objPE*partR)},
+    {lib:"Prestations du CADE", t:tx(K.presta, Pl.objPresta*partR)}, {lib:"Total des recettes du CADE", t:tx(K.cartes+K.pe+K.presta, cibAn*partR)},
     {lib:"Financements obtenus", t:tx(K.financ, Pl.financements*part)}]}), note:"Cibles de la période : recettes au prorata des mois gérés par le CADE, financements au prorata des mois de l'année."});
   var axN=AXES.map(function(a){ return K.R.filter(function(r){ return r.axe===a.code; }).length; });
   if(axN.some(function(v){ return v>0; })) out.push({titre:"Activités réalisées par axe de la fiche de poste", src:grBarres({labels:AXES.map(function(a){ return a.code; }), totaux:true, empile:true,
@@ -1497,8 +1503,8 @@ function barreExport(lib){
 function donneesCade(){
   var per=C.per, K=calc(per), P=K.P, Pl=plan(per.annee), part=P.part, partR=P.partR, T=APP().TACHES, M=contacts(), E=APP().ENT;
   var inP=function(d){ d=String(d||"").slice(0,10); return d && d>=P.debut && d<=P.fin; };
-  var fin=[["Recettes des cartes d'adhésion", K.cartes, cibleCartes(Pl)*partR],["Recettes de la Plateforme électronique (PE)", K.pe, ciblePE(Pl)*partR],["Recettes des prestations du CADE", K.presta, Pl.prestations*partR],
-    ["Total des recettes propres", K.cartes+K.pe+K.presta, (cibleCartes(Pl)+ciblePE(Pl)+Pl.prestations)*partR],["Financements obtenus par les entreprises", K.financ, Pl.financements*part]]
+  var fin=[["Recettes des cartes d'adhésion", K.cartes, Pl.objCartes*partR],["Recettes de la Plateforme électronique (PE)", K.pe, Pl.objPE*partR],["Recettes des prestations du CADE", K.presta, Pl.objPresta*partR],
+    ["Total des recettes propres", K.cartes+K.pe+K.presta, (Pl.objCartes+Pl.objPE+Pl.objPresta)*partR],["Financements obtenus par les entreprises", K.financ, Pl.financements*part]]
     .map(function(x){ var t=pct(x[1],x[2]); return [x[0], ent(x[1]), ent(x[2]), t==null?"—":t+" %"]; });
   var ind=INDIC.map(function(i){ var r=K.ind[i.id], c=Math.round(Pl.cibles[i.id]*part*10)/10, t=pct(r,c); return [i.axe, i.lib+(i.src!=="real"?" (auto)":""), ent(r), nf(c), t==null?"—":t+" %"]; });
   var gens=APP().conseillers().concat(APP().MEMBRES.filter(function(m){ return m.actif && (m.role==="accueil" || m.role==="pe"); }));
@@ -1609,7 +1615,7 @@ function prestaRecettes(y){
 function vPrestaRecettes(){
   var y=C.per.annee, Pl=plan(y), L=prestaRecettes(y), F=C.prsF||"", ed=isConsLike();
   var enc=function(A){ return A.filter(function(x){ return x.compte; }).reduce(function(s,x){ return s+x.montant; },0); };
-  var arec=L.filter(function(x){ return !x.paye; }), tot=enc(L), cib=Pl.prestations;
+  var arec=L.filter(function(x){ return !x.paye; }), tot=enc(L), cib=Pl.objPresta;
   var h='<section class="card"><div class="row between"><h2>Recettes des prestations du CADE · '+y+'</h2><select id="c_prsyear" style="width:auto">'+yearOpts(y)+'</select></div>'+
     '<p class="small muted">Prestations payantes réalisées par le CADE : business plans, agréments locaux et dossiers FRA. Elles alimentent l\'objectif « Prestations du CADE » et le total des recettes. Les montants « À recevoir » ne comptent qu\'une fois encaissés.</p>'+
     '<div class="grid g3">'+PRS_OPT.map(function(o){ var A=L.filter(function(x){ return x.groupe===o.ty; }), m=enc(A), ar=A.filter(function(x){ return !x.paye; }).reduce(function(s,x){ return s+x.montant; },0);
@@ -2055,7 +2061,10 @@ function change(t){
   if(q && id==="pe_ent"){ q.entTxt=t.value; var pe2=entFromText(t.value); if(pe2 && pe2.tel && !q.tel){ q.tel=pe2.tel; setVal("pe_tel", q.tel); } return true; }
   if(C.ntype && id==="c_ntm"){ C.ntype.m=t.checked; return true; }
   if(C.ntype && id==="c_ntp"){ C.ntype.p=t.checked; return true; }
-  if(C.planEdit && (id==="c_pprev" || t.hasAttribute("data-cpp") || t.hasAttribute("data-cps"))){ planInput25(t); APP().render(); return true; }
+  if(C.planEdit && (id==="c_pprev" || t.hasAttribute("data-cpp") || t.hasAttribute("data-cps"))){ planInput25(t);
+    if(id==="c_pprev" || t.hasAttribute("data-cpp")){ var Ep=C.planEdit, spp=num((Ep.parts||{}).pe)+num((Ep.parts||{}).cartes)+num((Ep.parts||{}).presta);
+      if(Math.abs(spp-100)<0.01 && num(Ep.prevision)>0){ repartir(Ep); toast("Nombres visés recalculés pour la nouvelle prévision : enregistrez le plan pour que le tableau de bord en tienne compte."); } }
+    APP().render(); return true; }
   if(id==="c_afile" && t.files && t.files[0]){ var af=t.files[0], ar=new FileReader(); ar.onload=function(){ try{ lireActivites(new Uint8Array(ar.result), af.name); }catch(err){ console.error(err); toast("Lecture du fichier impossible : "+err.message); } }; ar.readAsArrayBuffer(af); t.value=""; return true; }
   if(C.planEdit && (t.hasAttribute("data-cpi") || t.hasAttribute("data-cpc") || t.hasAttribute("data-cpe") || id==="c_ppres" || id==="c_pdeb" || id==="c_pfin" || id==="c_pplaces" || id==="c_pgprog" || id==="c_pgcoach")){ input(t); return true; }
   return false;
