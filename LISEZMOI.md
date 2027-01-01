@@ -483,3 +483,16 @@ Dans Activités CADE › Tableau de bord, une synthèse interactive s'affiche en
 - **Rapports PDF, Word et Excel** : inchangés. Ils portent toujours sur toute la période, sans les filtres de la synthèse.
 
 Depuis la v1.26, `cade.js`, `app.css` et `sw.js` ont changé. Le dossier reste complet (de la v1.15 à la v1.27).
+
+## Synthèse visuelle : téléchargement et rapports (version 1.27.1)
+
+- **Un graphique** : le bouton « Image », en haut à droite de chaque graphique, le télécharge en PNG haute résolution, prêt à coller dans Word ou PowerPoint. L'image porte la période et les filtres actifs.
+- **Toute la synthèse** : « Télécharger toute la synthèse (image) », sous les graphiques, donne une seule image avec les six chiffres clés et les six graphiques de la vue affichée.
+- **Rapports PDF et Word** : un choix « Synthèse visuelle » s'ajoute à côté de « Contenu » :
+  - « Inclure (toute la période) », choix par défaut : une page par vue (recettes, adhésions, activités), sans filtre ;
+  - « Inclure la vue affichée, avec ses filtres » : une seule page, avec les filtres écrits dessus. Le reste du rapport porte toujours sur toute la période ;
+  - « Ne pas inclure ».
+- **Détail de la sélection** : « Exporter en Excel » donne toutes les lignes, et pas seulement les 100 affichées.
+- Les images ont toujours un fond blanc, même avec un thème sombre. Le rapport Excel ne contient pas d'images.
+
+Depuis la v1.27, seuls `cade.js`, `app.css` et `sw.js` ont changé. Le dossier reste complet (de la v1.15 à la v1.27.1).

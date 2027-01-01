@@ -376,6 +376,7 @@ var V27_LIB={mois:"Période", src:"Source de recettes", prog:"Programme", axe:"A
 var V27_SRC={cartes:"Cartes d'adhésion", pe:"Plateforme électronique", presta:"Prestations du CADE"};
 var V27_MES=[["rec","Recettes"],["adh","Adhésions"],["act","Activités"]];
 var V27_MEMO=null;
+var V27_IC='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
 function vF27(){ return C.vf || (C.vf={}); }
 function vTitre27(s, mots){ s=String(s||"").trim().replace(/\s+/g," ").toLowerCase(); return mots ? s.replace(/(^|[\s'’\-])(\S)/g, function(_,a,b){ return a+b.toUpperCase(); }).replace(/ (Du|De|Des|La|Le) /g, function(m){ return m.toLowerCase(); }) : s.charAt(0).toUpperCase()+s.slice(1); }
 function vCle27(s){ return cle(s).replace(/\s+/g," ").trim(); }
@@ -435,31 +436,38 @@ function vGroupe27(L, d, mes){ var G={}; L.forEach(function(x){ var k=x[d]; G[k]
 function vBtn27(d, k, tip, sel){ return 'type="button" data-act="c_vset" data-d="'+d+'" data-k="'+esc(k)+'" aria-pressed="'+(sel?"true":"false")+'" data-tip="'+esc(tip)+'"'; }
 
 function vTuiles27(D, K, P, Pl){
+  return '<div class="vx-ks">'+vDonTuiles27(D,K,P,Pl).map(function(o){ return '<div class="vx-k"><span class="vx-kl">'+o.lib+'</span><b class="vx-kv num">'+o.val+(o.unite?' <small>'+o.unite+'</small>':'')+'</b>'+(o.t!=null?barre(o.t)+'<span class="small"><b style="color:'+couleur(o.t)+'">'+o.t+' %</b> '+o.note+'</span>':'<span class="small muted">'+o.note+'</span>')+'</div>'; }).join("")+'</div>';
+}
+function vDonTuiles27(D, K, P, Pl){
   var F=vF27(), act=Object.keys(F).filter(function(d){ return F[d]; }), libre=!act.length;
   var R=vFiltre27(D,"rec"), A=vFiltre27(D,"adh"), X=vFiltre27(D,"act"), E=vFiltre27(D,"ent");
-  var tuile=function(lib, val, unite, t, note){ return '<div class="vx-k"><span class="vx-kl">'+lib+'</span><b class="vx-kv num">'+val+(unite?' <small>'+unite+'</small>':'')+'</b>'+(t!=null?barre(t)+'<span class="small"><b style="color:'+couleur(t)+'">'+t+' %</b> '+note+'</span>':'<span class="small muted">'+note+'</span>')+'</div>'; };
+  var tuile=function(lib, val, unite, t, note){ return {lib:lib, val:val, unite:unite, t:t, note:note}; };
   var partDe=function(v, tot, quoi){ return (tot>0?nf(Math.round(v/tot*1000)/10)+" % "+quoi+" ("+ent(tot)+")":"Rien sur la période"); };
   var tR=vSom27(D.rec,"mt"), vR=vSom27(R,"mt"), cR=(Pl.objCartes+Pl.objPE+Pl.objPresta)*P.partR;
   var nEnc=K.cartesEnc.length, cC=Pl.cartes.reduce(function(s,c){ return s+num(c.cible); },0)*P.partR;
   var ind=INDIC.map(function(i){ return pct(K.ind[i.id], Math.round(Pl.cibles[i.id]*P.part*10)/10); }).filter(function(t){ return t!=null; }), ok=ind.filter(function(t){ return t>=90; }).length;
   var pT=D.act.filter(function(x){ return x.i07; }), pF=vSom27(X.filter(function(x){ return x.i07; }),"part"), cP=Pl.cibles.I07*P.part;
   var fF=vSom27(X,"fin"), cF=Pl.financements*P.part, vis=E.filter(function(x){ return F.mois ? x.vis.indexOf(F.mois)>=0 : x.vis.length; }).length;
-  return '<div class="vx-ks">'+
-    tuile("Recettes encaissées", ent(vR), "FCFA", libre?pct(vR,cR):null, libre?(cR>0?"de la cible ("+ent(cR)+")":"Pas de cible sur la période"):partDe(vR,tR,"des recettes"))+
-    tuile("Adhésions", ent(A.length), "", libre?pct(nEnc,cC):null, libre?(cC>0?"des cartes payantes visées ("+nEnc+" encaissées sur "+ent(cC)+")":"Pas de cible sur la période"):partDe(A.length,D.adh.length,"des adhésions"))+
-    tuile("Entreprises suivies", ent(E.length), "", null, (libre?"Portefeuille à ce jour":"sur "+ent(D.ent.length)+" au portefeuille")+" · "+vis+" visitée"+(vis>1?"s":"")+" sur la période")+
-    tuile("Activités saisies", ent(X.length), "", null, libre?ok+" indicateur"+(ok>1?"s":"")+" sur "+ind.length+" à 90 % de la cible ou plus":partDe(X.length,D.act.length,"des activités"))+
-    tuile("Participants formés", ent(pF), "", libre?pct(pF,cP):null, libre?"de la cible ("+ent(cP)+")":partDe(pF,vSom27(pT,"part"),"des participants"))+
-    tuile("Financements obtenus", ent(fF), "FCFA", libre?pct(fF,cF):null, libre?"de la cible ("+ent(cF)+")":partDe(fF,vSom27(D.act,"fin"),"des financements"))+'</div>';
+  return [
+    tuile("Recettes encaissées", ent(vR), "FCFA", libre?pct(vR,cR):null, libre?(cR>0?"de la cible ("+ent(cR)+")":"Pas de cible sur la période"):partDe(vR,tR,"des recettes")),
+    tuile("Adhésions", ent(A.length), "", libre?pct(nEnc,cC):null, libre?(cC>0?"des cartes payantes visées ("+nEnc+" encaissées sur "+ent(cC)+")":"Pas de cible sur la période"):partDe(A.length,D.adh.length,"des adhésions")),
+    tuile("Entreprises suivies", ent(E.length), "", null, (libre?"Portefeuille à ce jour":"sur "+ent(D.ent.length)+" au portefeuille")+" · "+vis+" visitée"+(vis>1?"s":"")+" sur la période"),
+    tuile("Activités saisies", ent(X.length), "", null, libre?ok+" indicateur"+(ok>1?"s":"")+" sur "+ind.length+" à 90 % de la cible ou plus":partDe(X.length,D.act.length,"des activités")),
+    tuile("Participants formés", ent(pF), "", libre?pct(pF,cP):null, libre?"de la cible ("+ent(cP)+")":partDe(pF,vSom27(pT,"part"),"des participants")),
+    tuile("Financements obtenus", ent(fF), "FCFA", libre?pct(fF,cF):null, libre?"de la cible ("+ent(cF)+")":partDe(fF,vSom27(D.act,"fin"),"des financements"))];
 }
 /* Colonnes par mois (ou par semaine) : empilées par source pour les recettes, par programme pour les adhésions. */
 function vSeries27(mes){ return mes==="rec" ? [["src","cartes",1],["src","pe",2],["src","presta",3]] : mes==="adh" ? [["prog","hors",1],["prog","nss",2],["prog","?",0]] : [["","",1]]; }
-function vColonnes27(D, mes, P, Pl){
+function vDonCol27(D, mes, P, Pl){
   var F=vF27(), L=vFiltre27(D, mes, "mois"), S=vSeries27(mes), libre=!Object.keys(F).some(function(d){ return F[d]; }), val=function(x){ return mes==="rec"?x.mt:1; };
   var cols=D.T.L.map(function(t){ var X=L.filter(function(x){ return x.mois===t.k; }); return {t:t, tot:X.reduce(function(s,x){ return s+val(x); },0), v:S.map(function(s){ return X.filter(function(x){ return !s[0] || x[s[0]]===s[1]; }).reduce(function(a,x){ return a+val(x); },0); })}; });
   var mF=P.mF||1, cib=(mes==="rec" && libre && !D.T.sem) ? (Pl.objCartes+Pl.objPE+Pl.objPresta)/(12-mF+1) : 0;
   var mx=Math.max.apply(null, cols.map(function(c){ return c.tot; }).concat([cib,1]))*1.02;
   var i0=cols.map(function(c){ return c.t.m>=mF; }).indexOf(true);
+  return {S:S, cols:cols, cib:cib, mx:mx, i0:i0};
+}
+function vColonnes27(D, mes, P, Pl){
+  var F=vF27(), o=vDonCol27(D,mes,P,Pl), S=o.S, cols=o.cols, cib=o.cib, mx=o.mx, i0=o.i0, mF=P.mF||1;
   var h='<div class="vx-cols" style="--n:'+cols.length+'">'+(cib&&i0>=0?'<div class="vx-cib" style="bottom:calc(24px + (100% - 48px) * '+(cib/mx).toFixed(4)+');left:'+(i0/cols.length*100)+'%"></div>':'');
   cols.forEach(function(c){ var sel=F.mois===c.t.k, tip=c.t.lib+"\n"+vUnite27(c.tot,mes)+(S.length>1?c.v.map(function(v,i){ return v?"\n"+vLibVal27(D,S[i][0],S[i][1])+" : "+ent(v):""; }).join(""):"")+(cib&&c.t.m>=mF?"\nCible moyenne du mois : "+ent(cib)+" FCFA":"");
     h+='<button class="vx-col'+(F.mois&&!sel?" off":"")+'" '+vBtn27("mois",c.t.k,tip,sel)+' aria-label="'+esc(tip.replace(/\n/g,", "))+'"><span class="vx-plot"><span class="vx-ct num">'+(c.tot?vCompact27(c.tot):"")+'</span><span class="vx-pile" style="height:'+(c.tot/mx*100).toFixed(2)+'%">'+
@@ -478,23 +486,27 @@ function vAnneau27(D, mes){
     S.map(function(s){ var v=G[s[1]], on=sel===s[1]; return '<button class="vx-li'+(sel&&!on?" off":"")+'" '+vBtn27(d,s[1],vLibVal27(D,d,s[1])+"\n"+vUnite27(v,mes),on)+'><i style="background:var(--vx'+s[2]+')"></i><span>'+esc(vLibVal27(D,d,s[1]))+'<br><b class="num">'+ent(v)+'</b> <span class="muted">· '+nf(Math.round(v/tot*1000)/10)+' %</span></span></button>'; }).join("")+'</div></div>';
   return h;
 }
-function vBarres27(D, mes, d, max){
+function vDonBar27(D, mes, d, max, court){
   var F=vF27(), G=vGroupe27(vFiltre27(D,mes,d), d, mes), tot=Object.keys(G).reduce(function(s,k){ return s+G[k]; },0), ks=Object.keys(G).filter(function(k){ return k!=="?" && G[k]>0; });
   if(d==="axe") ks.sort(); else ks.sort(function(a,b){ return G[b]-G[a] || (a<b?-1:1); });
-  if(!tot) return '<p class="empty">Aucune donnée pour cette sélection.</p>';
-  var ouvert=C.vplus && C.vplus[d], vus=(ouvert||ks.length<=max+1)?ks:ks.slice(0,max); if(F[d] && F[d]!=="?" && ks.indexOf(F[d])>=0 && vus.indexOf(F[d])<0) vus=vus.concat([F[d]]);
-  var reste=ks.length-vus.length, mx=Math.max.apply(null, ks.map(function(k){ return G[k]; }).concat([1]));
+  var ouvert=!court && C.vplus && C.vplus[d], vus=(ouvert||ks.length<=max+1)?ks:ks.slice(0,max); if(F[d] && F[d]!=="?" && ks.indexOf(F[d])>=0 && vus.indexOf(F[d])<0) vus=vus.concat([F[d]]);
+  var reste=ks.filter(function(k){ return vus.indexOf(k)<0; }), mx=Math.max.apply(null, ks.map(function(k){ return G[k]; }).concat([1]));
   if(G["?"]) vus=vus.concat(["?"]);
-  return '<div class="vx-bs">'+vus.map(function(k){ var v=G[k], on=F[d]===k, l=vLibVal27(D,d,k);
+  return {G:G, tot:tot, vus:vus, reste:reste, mx:mx, reduire:ouvert && ks.length>max+1};
+}
+function vBarres27(D, mes, d, max){
+  var F=vF27(), o=vDonBar27(D,mes,d,max), G=o.G, tot=o.tot, mx=o.mx;
+  if(!tot) return '<p class="empty">Aucune donnée pour cette sélection.</p>';
+  return '<div class="vx-bs">'+o.vus.map(function(k){ var v=G[k], on=F[d]===k, l=vLibVal27(D,d,k);
       return '<button class="vx-b'+(F[d]&&!on?" off":"")+(k==="?"?" nr":"")+'" '+vBtn27(d,k,l+"\n"+vUnite27(v,mes)+" · "+nf(Math.round(v/tot*1000)/10)+" %",on)+'><span class="vx-bl">'+esc(l)+'</span><span class="vx-bt">'+(k==="?"?'<em>'+nf(Math.round(v/tot*1000)/10)+' % du total</em>':'<i style="width:'+Math.max(0.5,v/mx*100).toFixed(2)+'%"></i>')+'</span><b class="num">'+ent(v)+'</b></button>'; }).join("")+'</div>'+
-    (reste>0||ouvert&&ks.length>max+1?'<button class="btn sm ghost" style="align-self:flex-start" data-act="c_vmore" data-d="'+d+'">'+(ouvert?"Réduire la liste":"Voir les "+reste+" autres")+'</button>':'');
+    (o.reste.length||o.reduire?'<button class="btn sm ghost" style="align-self:flex-start" data-act="c_vmore" data-d="'+d+'">'+(o.reduire?"Réduire la liste":"Voir les "+o.reste.length+" autres")+'</button>':'');
 }
 function vListe27(D, mes){
-  var L=vFiltre27(D,mes).sort(function(a,b){ return a.d<b.d?1:a.d>b.d?-1:0; }), h='<section class="card"><div class="row between"><h2>Détail de la sélection · '+esc(vUnite27(mes==="rec"?vSom27(L,"mt"):L.length,mes))+'</h2><button class="btn sm ghost" data-act="c_vlist">Masquer le détail</button></div>';
+  var L=vFiltre27(D,mes).sort(function(a,b){ return a.d<b.d?1:a.d>b.d?-1:0; }), h='<section class="card"><div class="row between"><h2>Détail de la sélection · '+esc(vUnite27(mes==="rec"?vSom27(L,"mt"):L.length,mes))+'</h2><div class="row"><button class="btn sm" data-act="c_vxls">Exporter en Excel</button><button class="btn sm ghost" data-act="c_vlist">Masquer le détail</button></div></div>';
   if(!L.length) return h+'<p class="empty">Aucune ligne pour cette sélection.</p></section>';
   return h+'<div class="tablewrap"><table><thead><tr><th>Date</th><th>Nom</th><th>'+(mes==="rec"?"Recette":mes==="adh"?"Nature":"Activité")+'</th><th>Commune</th><th class="hide-sm">Secteur</th><th class="hide-sm">Coach</th>'+(mes==="rec"?'<th class="num">Montant</th>':'')+'</tr></thead><tbody>'+
     L.slice(0,100).map(function(x){ var c=function(d){ return x[d]==="?"?"—":esc(vLibVal27(D,d,x[d])); }; return '<tr><td>'+fd(x.d)+'</td><td>'+esc(x.nom||"—")+'</td><td>'+(mes==="act"?'<span class="tag">'+esc(x.axe)+'</span> ':'')+esc(x.det||"")+(mes==="adh"&&x.prog==="nss"?' <span class="tag">'+esc(vLibVal27(D,"prog","nss"))+'</span>':'')+'</td><td>'+c("commune")+'</td><td class="hide-sm">'+c("secteur")+'</td><td class="hide-sm">'+c("coach")+'</td>'+(mes==="rec"?'<td class="num">'+ent(x.mt)+'</td>':'')+'</tr>'; }).join("")+
-    '</tbody></table></div>'+(L.length>100?'<p class="small muted">100 lignes les plus récentes sur '+L.length+'.</p>':'')+'</section>';
+    '</tbody></table></div>'+(L.length>100?'<p class="small muted">100 lignes les plus récentes sur '+L.length+'. L\'export Excel les contient toutes.</p>':'')+'</section>';
 }
 function vBarre27(D){
   var F=vF27(), p=C.per, on=Object.keys(F).filter(function(d){ return F[d]; }), nA=V27_ATTR.filter(function(t){ return F[t[0]]; }).length;
@@ -515,16 +527,17 @@ function vSynthese27(K, P, Pl, garde){
   var F=vF27(), kp=P.debut+P.fin; if(C.vper!==kp){ delete F.mois; C.vper=kp; }
   if(C.vm!=="rec") delete F.src; if(C.vm!=="act") delete F.axe;
   var D=garde||vDonnees27(K, P, Pl), mes=C.vm, nomM=mes==="rec"?"Recettes":mes==="adh"?"Adhésions":"Activités", u=mes==="rec"?" (FCFA)":"";
-  var fig=function(t, corps, cl){ return '<section class="card vx-c'+(cl?" "+cl:"")+'"><h3>'+t+'</h3>'+corps+'</section>'; };
+  var fig=function(t, corps, k){ return '<section class="card vx-c"><div class="row between vx-h"><h3>'+t+'</h3><button class="vx-dl" type="button" data-act="c_vimg" data-k="'+k+'" aria-label="Télécharger en image : '+esc(t)+'" title="Télécharger ce graphique en image">'+V27_IC+'<span>Image</span></button></div>'+corps+'</section>'; };
   var nr=D[mes].filter(function(x){ return !x.rat; }), nrV=mes==="rec"?vSom27(nr,"mt"):nr.length;
   V27_MEMO={K:K, P:P, Pl:Pl, D:D};
   var h='<div class="vx">'+vBarre27(D)+vTuiles27(D,K,P,Pl)+'<div class="vx-g">'+
-    fig(nomM+(D.T.sem?" par semaine":" par mois")+u, vColonnes27(D,mes,P,Pl), "large")+
-    (mes==="act" ? fig("Activités par axe de la fiche de poste", vBarres27(D,mes,"axe",12)) : fig(mes==="rec"?"Recettes par source":"Adhésions par programme", vAnneau27(D,mes)))+'</div><div class="grid g2">'+
-    fig(nomM+" par commune"+u, vBarres27(D,mes,"commune",8))+fig(nomM+" par secteur d'activité"+u, vBarres27(D,mes,"secteur",8))+
-    fig(nomM+" par coach"+u, vBarres27(D,mes,"coach",8))+fig(nomM+" par forme juridique"+u, vBarres27(D,mes,"forme",8))+'</div>';
+    fig(nomM+(D.T.sem?" par semaine":" par mois")+u, vColonnes27(D,mes,P,Pl), "temps")+
+    (mes==="act" ? fig("Activités par axe de la fiche de poste", vBarres27(D,mes,"axe",12), "comp") : fig(mes==="rec"?"Recettes par source":"Adhésions par programme", vAnneau27(D,mes), "comp"))+'</div><div class="grid g2">'+
+    fig(nomM+" par commune"+u, vBarres27(D,mes,"commune",8), "commune")+fig(nomM+" par secteur d'activité"+u, vBarres27(D,mes,"secteur",8), "secteur")+
+    fig(nomM+" par coach"+u, vBarres27(D,mes,"coach",8), "coach")+fig(nomM+" par forme juridique"+u, vBarres27(D,mes,"forme",8), "forme")+'</div>';
   if(nr.length && mes!=="adh") h+='<p class="small muted">« Non rattaché » : '+vUnite27(nrV,mes)+(mes==="rec"?" dont le client n'a pas été retrouvé dans la base des adhérents (ni par son matricule, ni par un nom unique). Ces recettes restent dans les totaux. Inscrire le matricule dans le journal des recettes les rattache.":" sans entreprise reconnue (accueil, formation collective, rapport…). Elles restent dans les totaux.")+'</p>';
-  return h+(C.vlist?vListe27(D,mes):'<div class="row"><button class="btn sm" data-act="c_vlist">Voir le détail de la sélection</button></div>')+'</div>';
+  h+='<div class="row"><button class="btn sm" data-act="c_vtout">'+V27_IC+' Télécharger toute la synthèse (image)</button>'+(C.vlist?'':'<button class="btn sm ghost" data-act="c_vlist">Voir le détail de la sélection</button>')+'<span class="small muted">Pour l\'inclure dans un rapport : choisissez « Synthèse visuelle », puis PDF ou Word, ci-dessous.</span></div>';
+  return h+(C.vlist?vListe27(D,mes):'')+'</div>';
 }
 /* Seule la synthèse est redessinée (le détail de la période, avec ses images, ne dépend pas des filtres).
    Nouvel affichage après un clic, sans perdre la position dans la page ni le bouton utilisé au clavier. */
@@ -536,6 +549,9 @@ function vRendu27(t){
 }
 function vClic27(t, a){
   var F=vF27(), d=t.getAttribute("data-d"), k=t.getAttribute("data-k");
+  if(a==="c_vimg"){ var im=vImage27(k); if(im) vSauver27(im.c, vFichier27(im.titre+" "+V27_MEMO.P.label)); return true; }
+  if(a==="c_vtout"){ vSauver27(vPlanche27(V27_MEMO,1.4,true).c, vFichier27("synthese "+vNomMes27()+" "+V27_MEMO.P.label)); return true; }
+  if(a==="c_vxls"){ vExcel27(); return true; }
   if(a==="c_vset"){ if(F[d]===k) delete F[d]; else F[d]=k; }
   else if(a==="c_vclr") C.vf={};
   else if(a==="c_vm") C.vm=k;
@@ -556,9 +572,97 @@ document.addEventListener("pointermove", function(ev){ if(ev.pointerType==="touc
 document.addEventListener("focusin", function(ev){ var el=ev.target.closest && ev.target.closest(".vx [data-tip]"); if(!el || !el.matches(":focus-visible")){ vBulle27(null); return; } var r=el.getBoundingClientRect(); vBulle27(el, r.left+r.width/2, r.top); });
 document.addEventListener("scroll", function(){ vBulle27(null); }, {passive:true});
 
+/* ================= Version 1.27.1 : la synthèse visuelle en image (téléchargement et rapports) =================
+   Les dessins partent des mêmes calculs que l'écran. Fond blanc et couleurs claires dans tous les thèmes, pour l'impression. */
+var V27_COUL=["#8A958F","#0E8A6D","#C2761B","#4A6FC4"];
+function vCoul27(t){ return t==null?GC.muted : t>=90?GC.good : t>=60?"#A8680A" : GC.bad; }
+function vTxt27(x, s, X, Y, font, coul, al, max){ x.font=font+" Arial"; x.fillStyle=coul||GC.ink; x.textAlign=al||"left"; s=String(s);
+  if(max && x.measureText(s).width>max){ while(s.length>1 && x.measureText(s+"…").width>max) s=s.slice(0,-1); s=s.trim()+"…"; } x.fillText(s, X, Y); return x.measureText(s).width; }
+function vNomMes27(){ return C.vm==="adh"?"Adhésions":C.vm==="act"?"Activités":"Recettes"; }
+function vFiltresTxt27(D){ var F=vF27(), L=Object.keys(F).filter(function(d){ return F[d]; }).map(function(d){ return d==="mois"?vLibVal27(D,d,F[d]):V27_LIB[d]+" : "+vLibVal27(D,d,F[d]); }); return L.length?"Filtres : "+L.join(" · "):""; }
+/* Chaque figure : titre, hauteur, dessin(x, X, Y, largeur). */
+function vFigures27(D, mes, P, Pl){
+  var F=vF27(), nom=vNomMes27(), u=mes==="rec"?" (FCFA)":"", O={};
+  var cd=vDonCol27(D, mes, P, Pl), ser=cd.S.map(function(s,i){ return {s:s, i:i}; }).filter(function(o){ return cd.cols.some(function(c){ return c.v[o.i]; }); });
+  O.temps={titre:nom+(D.T.sem?" par semaine":" par mois")+u, h:400, dessin:function(x,X,Y,W){
+    var leg=(cd.S.length>1?34:0)+(cd.cib?30:0), y0=Y+400-leg-36, ph=y0-Y-34, n=cd.cols.length, bw=W/n, gw=Math.min(62, bw*0.66);
+    cd.cols.forEach(function(c,i){ var cx=X+bw*i+bw/2, y=y0; x.globalAlpha=(F.mois && F.mois!==c.t.k)?0.28:1;
+      c.v.forEach(function(v,k){ if(!v) return; var h=v/cd.mx*ph; x.fillStyle=V27_COUL[cd.S[k][2]]; x.fillRect(cx-gw/2, y-h, gw, Math.max(1,h-2)); y-=h; }); x.globalAlpha=1;
+      if(c.tot) vTxt27(x, vCompact27(c.tot), cx, y-16, "bold 22px", GC.ink, "center");
+      vTxt27(x, c.t.court, cx, y0+22, (F.mois===c.t.k?"bold ":"")+"22px", F.mois===c.t.k?GC.ink:GC.muted, "center"); });
+    x.strokeStyle=GC.line; x.lineWidth=2; x.beginPath(); x.moveTo(X,y0); x.lineTo(X+W,y0); x.stroke();
+    if(cd.cib && cd.i0>=0){ var yc=y0-cd.cib/cd.mx*ph; x.strokeStyle=GC.muted; x.setLineDash([9,7]); x.beginPath(); x.moveTo(X+bw*cd.i0,yc); x.lineTo(X+W,yc); x.stroke(); x.setLineDash([]); }
+    var lx=X, ly=Y+(cd.cib?356:386); if(cd.S.length>1) ser.forEach(function(o){ x.fillStyle=V27_COUL[o.s[2]]; x.fillRect(lx,ly-9,18,18); lx+=26+vTxt27(x, vLibVal27(D,o.s[0],o.s[1]), lx+26, ly, "21px", GC.muted)+26; });
+    if(cd.cib){ lx=X; ly=Y+386; x.strokeStyle=GC.muted; x.setLineDash([7,5]); x.beginPath(); x.moveTo(lx,ly); x.lineTo(lx+28,ly); x.stroke(); x.setLineDash([]); vTxt27(x, "Cible moyenne par mois : "+ent(cd.cib)+" FCFA", lx+36, ly, "21px", GC.muted, "left", X+W-lx-36); } }};
+  if(mes==="act") O.comp=barres("axe", "Activités par axe", 12);
+  else { var d=mes==="rec"?"src":"prog", G=vGroupe27(vFiltre27(D,mes,d), d, mes), S=vSeries27(mes).filter(function(s){ return G[s[1]]; }), tot=S.reduce(function(a,s){ return a+G[s[1]]; },0);
+    O.comp={titre:mes==="rec"?"Recettes par source":"Adhésions par programme", h:400, dessin:function(x,X,Y,W){
+      if(!tot){ vTxt27(x,"Aucune donnée pour cette sélection.",X,Y+30,"22px",GC.muted); return; }
+      var R=92, cx=X+W/2, cy=Y+118, a=-Math.PI/2, g=S.length>1?0.025:0;
+      S.forEach(function(s){ var b=a+G[s[1]]/tot*2*Math.PI; x.globalAlpha=(F[d]&&F[d]!==s[1])?0.28:1; x.strokeStyle=V27_COUL[s[2]]; x.lineWidth=36; x.beginPath(); x.arc(cx,cy,R,a+g/2,Math.max(a+g/2+0.01,b-g/2)); x.stroke(); a=b; }); x.globalAlpha=1;
+      vTxt27(x, vCompact27(F[d]?(G[F[d]]||0):tot), cx, cy-8, "bold 32px", GC.ink, "center"); vTxt27(x, mes==="rec"?"FCFA":"adhésions", cx, cy+22, "18px", GC.muted, "center");
+      S.forEach(function(s,i){ var y=Y+264+i*50; x.fillStyle=V27_COUL[s[2]]; x.fillRect(X,y-9,18,18); var v=ent(G[s[1]])+" · "+nf(Math.round(G[s[1]]/tot*1000)/10)+" %"; x.font="bold 21px Arial"; var lv=x.measureText(v).width; vTxt27(x, v, X+W, y, "bold 21px", GC.ink, "right"); vTxt27(x, vLibVal27(D,d,s[1]), X+28, y, "21px", GC.ink, "left", W-28-lv-14); }); }}; }
+  function barres(d, titre, max){ var b=vDonBar27(D, mes, d, max, true), L=b.vus.map(function(k){ return {k:k, l:vLibVal27(D,d,k), v:b.G[k]}; });
+    if(b.reste.length) L.splice(L.length-(b.G["?"]?1:0), 0, {k:"+", l:"Autres ("+b.reste.length+")", v:b.reste.reduce(function(a,k){ return a+b.G[k]; },0)});
+    return {titre:titre, h:Math.max(1,L.length)*38+6, dessin:function(x,X,Y,W){
+      if(!b.tot){ vTxt27(x,"Aucune donnée pour cette sélection.",X,Y+20,"22px",GC.muted); return; }
+      var wl=W*(d==="axe"?0.66:0.38), wv=d==="axe"?56:120, wb=W-wl-wv-14;
+      L.forEach(function(o,i){ var y=Y+19+i*38, gris=o.k==="?"||o.k==="+", on=F[d]===o.k; x.globalAlpha=(F[d]&&!on)?0.35:1;
+        vTxt27(x, o.l, X, y, (on?"bold ":"")+"21px", gris?GC.muted:GC.ink, "left", wl-6);
+        if(gris) vTxt27(x, nf(Math.round(o.v/b.tot*1000)/10)+" % du total", X+wl, y, "18px", GC.muted); else { x.fillStyle=V27_COUL[1]; x.fillRect(X+wl, y-10, Math.max(2,o.v/b.mx*wb), 20); }
+        vTxt27(x, ent(o.v), X+W, y, "bold 21px", GC.ink, "right"); x.globalAlpha=1; }); }}; }
+  O.commune=barres("commune", nom+" par commune"+u, 8); O.secteur=barres("secteur", nom+" par secteur d'activité"+u, 8);
+  O.coach=barres("coach", nom+" par coach"+u, 8); O.forme=barres("forme", nom+" par forme juridique"+u, 8);
+  return O;
+}
+function vCadre27(x, f, X, Y, W, H){ x.strokeStyle=GC.line; x.lineWidth=2; x.strokeRect(X+1,Y+1,W-2,H-2); vTxt27(x, f.titre, X+24, Y+34, "bold 25px", GC.ink, "left", W-48); f.dessin(x, X+24, Y+62, W-48); }
+function vToile27(W, H, ech){ var K=ykCanvas(Math.round(W*ech), Math.round(H*ech)); K.x.scale(ech,ech); return K; }
+function vPied27(x, W, Y, P){ vTxt27(x, "Yokkute PME · CADE / CCIAK · établi le "+fd(TODAY), 30, Y, "18px", GC.muted); }
+/* Une seule figure, avec la période et les filtres. */
+function vImage27(k){
+  var m=V27_MEMO, f=vFigures27(m.D, C.vm, m.P, m.Pl)[k]; if(!f) return null;
+  var W=1000, ft=vFiltresTxt27(m.D), H=62+f.h+(ft?118:90), K=vToile27(W,H,1.8), x=K.x;
+  vTxt27(x, f.titre, 30, 38, "bold 28px", GC.ink, "left", W-60); vTxt27(x, m.P.label, 30, 70, "20px", GC.muted); if(ft) vTxt27(x, ft, 30, 98, "20px", GC.ink, "left", W-60);
+  f.dessin(x, 30, ft?116:90, W-60); vPied27(x, W, H-20, m.P); return {c:K.c, titre:f.titre};
+}
+/* La planche complète : chiffres clés et six graphiques. */
+function vPlanche27(m, ech, tuiles, sansTitre){
+  var D=m.D, P=m.P, O=vFigures27(D, C.vm, P, m.Pl), T=tuiles?vDonTuiles27(D, m.K, P, m.Pl):[], ft=vFiltresTxt27(D), W=1600, g=20, W2=(W-60-g)/2, Wa=Math.round((W-60-g)*0.64), Wb=W-60-g-Wa;
+  var hT=T.length?2*142+2*g:0, h1=Math.max(O.temps.h,O.comp.h)+80, h2=Math.max(O.commune.h,O.secteur.h)+78, h3=Math.max(O.coach.h,O.forme.h)+78, dy=sansTitre?60:0, y=(ft?126:96)-dy-(sansTitre&&!ft?24:0), H=y+hT+h1+g+h2+g+h3+52, K=vToile27(W,H,ech), x=K.x;
+  if(!sansTitre) vTxt27(x, "Synthèse visuelle · "+vNomMes27()+" · "+P.label, 30, 46, "bold 36px", GC.ink, "left", W-60); if(ft) vTxt27(x, ft, 30, 90-dy, "24px", GC.ink, "left", W-60);
+  T.forEach(function(t,i){ var w=(W-60-2*g)/3, X=30+(i%3)*(w+g), Y=y+Math.floor(i/3)*(142+g); x.strokeStyle=GC.line; x.lineWidth=2; x.strokeRect(X+1,Y+1,w-2,140);
+    vTxt27(x, t.lib, X+20, Y+26, "bold 21px", GC.muted); var l=vTxt27(x, t.val, X+20, Y+62, "bold 36px", GC.ink); if(t.unite) vTxt27(x, t.unite, X+28+l, Y+66, "20px", GC.muted);
+    var tx=t.t!=null?t.t+" % ":"", lx=0; if(t.t!=null){ x.fillStyle="#EAEEE8"; x.fillRect(X+20,Y+88,w-40,10); x.fillStyle=vCoul27(t.t); x.fillRect(X+20,Y+88,(w-40)*Math.max(0,Math.min(100,t.t))/100,10); lx=vTxt27(x, tx, X+20, Y+118, "bold 19px", vCoul27(t.t)); }
+    var px=19; do { x.font=px+"px Arial"; } while(x.measureText(t.note).width>w-40-lx && --px>14); vTxt27(x, t.note, X+20+lx, Y+118, px+"px", GC.muted, "left", w-40-lx); });
+  y+=hT; vCadre27(x,O.temps,30,y,Wa,h1); vCadre27(x,O.comp,30+Wa+g,y,Wb,h1); y+=h1+g;
+  vCadre27(x,O.commune,30,y,W2,h2); vCadre27(x,O.secteur,30+W2+g,y,W2,h2); y+=h2+g; vCadre27(x,O.coach,30,y,W2,h3); vCadre27(x,O.forme,30+W2+g,y,W2,h3); vPied27(x,W,y+h3+28,P);
+  return {c:K.c, filtres:ft};
+}
+/* Planches du rapport : les trois vues sans filtre, la vue affichée avec ses filtres, ou rien. */
+function vRapport27(K, P, Pl){
+  var ch=C.rvis||"toutes"; if(ch==="non" || !document.createElement("canvas").getContext) return [];
+  var vf=C.vf, vm=C.vm||"rec", memo=V27_MEMO, D=vDonnees27(K,P,Pl), m={K:K,P:P,Pl:Pl,D:D}, out=[];
+  try{
+    if(ch==="ecran"){ C.vm=vm; C.vf=JSON.parse(JSON.stringify(vf||{})); if(C.vper!==P.debut+P.fin) delete C.vf.mois; var e=vPlanche27(m,1,true,true); out.push({titre:"Synthèse visuelle · "+vNomMes27()+" · "+P.label, src:ykImg(e.c), note:e.filtres?e.filtres+". Cette page ne porte que sur cette sélection ; le reste du rapport porte sur toute la période.":""}); }
+    else { C.vf={}; V27_MES.forEach(function(v){ if(!D[v[0]].length) return; C.vm=v[0]; var q=vPlanche27(m,1,!out.length,true); out.push({titre:"Synthèse visuelle · "+v[1]+" · "+P.label, src:ykImg(q.c), note:v[0]==="adh"?"":D[v[0]].some(function(z){ return !z.rat; })?"« Non rattaché » : client ou entreprise non retrouvé dans la base des adhérents. Les montants restent dans les totaux.":""}); }); }
+  } finally { C.vf=vf; C.vm=vm; V27_MEMO=memo; }
+  return out;
+}
+function vFichier27(s){ return cle(s).replace(/\(.*?\)/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""); }
+function vSauver27(c, nom){ c.toBlob(function(b){ if(!b){ toast("Image impossible à créer sur cet appareil."); return; } var u=URL.createObjectURL(b), a=document.createElement("a"); a.href=u; a.download=nom+".png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 5000); toast("Image téléchargée : "+nom+".png"); }, "image/png"); }
+function vExcel27(){
+  if(!window.XLSX){ toast("Export Excel indisponible sur cet appareil."); return; }
+  var D=V27_MEMO.D, mes=C.vm, L=vFiltre27(D,mes).sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:0; }), v=function(x,d){ return x[d]==="?"?"":vLibVal27(D,d,x[d]); };
+  var H=["Date","Nom",mes==="rec"?"Recette":mes==="adh"?"Nature":"Activité"].concat(mes==="rec"?["Source"]:mes==="act"?["Axe"]:[], ["Commune","Secteur","Forme juridique","Coach","Programme"], mes==="rec"?["Montant (FCFA)"]:mes==="act"?["Participants"]:[]);
+  var R=L.map(function(x){ return [fd(x.d),x.nom,x.det].concat(mes==="rec"?[v(x,"src")]:mes==="act"?[x.axe]:[], [v(x,"commune"),v(x,"secteur"),v(x,"forme"),v(x,"coach"),v(x,"prog")], mes==="rec"?[x.mt]:mes==="act"?[x.part]:[]); });
+  var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([H].concat(R)), "Détail");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Vue",vNomMes27()],["Période",V27_MEMO.P.label],["Sélection",vFiltresTxt27(D)||"Sans filtre"],["Lignes",L.length]].concat(mes==="rec"?[["Total (FCFA)",vSom27(L,"mt")]]:[])), "Sélection");
+  XLSX.writeFile(wb, "Detail_"+vFichier27(vNomMes27()+" "+V27_MEMO.P.label)+".xlsx"); toast("Détail de la sélection (Excel) téléchargé.");
+}
+
 /* ================= Écran : tableau de bord ================= */
 function vTableau(){
-  var per=C.per, K=calc(per), P=K.P, Pl=plan(per.annee), part=P.part, partR=P.partR, ec=ecoule(P), h=vSynthese27(K, P, Pl)+'<h2 style="margin-top:10px">Détail de la période</h2><p class="small muted" style="margin-top:-10px">Tous les chiffres de la période, sans les filtres de la synthèse. Le rapport reprend ce détail.</p>'+barreExport("Générer le rapport "+typeRapport(per.type)+" avec graphiques");
+  var per=C.per, K=calc(per), P=K.P, Pl=plan(per.annee), part=P.part, partR=P.partR, ec=ecoule(P), h=vSynthese27(K, P, Pl)+'<h2 style="margin-top:10px">Détail de la période</h2><p class="small muted" style="margin-top:-10px">Tous les chiffres de la période, sans les filtres de la synthèse. Le rapport reprend ce détail et, si vous le choisissez, la synthèse visuelle.</p>'+barreExport("Générer le rapport "+typeRapport(per.type)+" avec graphiques");
   if(!Pl.existe) h+='<p class="ro-banner">Les cibles affichées sont des <b>valeurs d\'exemple</b>. Le propriétaire, le responsable portefeuille ou un conseiller les remplace dans « Plan annuel et référentiel ».</p>';
   function fin(lib, real, cibleAn, sous, pp){
     var cib=cibleAn*(pp==null?partR:pp), t=pct(real,cib), proj=ec>0 && ec<1 ? real/ec : null;
@@ -1686,7 +1790,7 @@ function barreExport(lib){
   /* Version 1.11.1 : choix du contenu — synthèse (chiffres clés, graphiques, indicateurs, équipe) ou complet (avec les listes détaillées en annexe) */
   var mo=rmode();
   return '<div class="row noexport" style="justify-content:flex-end"><span class="small muted">'+esc(lib)+'</span>'+
-    '<label class="small">Contenu <select id="c_rmode" style="width:auto"><option value="synthese"'+(mo==="synthese"?" selected":"")+'>Synthèse (sans les listes détaillées)</option><option value="complet"'+(mo==="complet"?" selected":"")+'>Complet (avec annexes)</option></select></label><button class="btn sm primary" data-act="c_rpdf">PDF</button><button class="btn sm" data-act="c_rdoc">Word</button><button class="btn sm" data-act="c_rxls">Excel</button></div>';
+    '<label class="small">Contenu <select id="c_rmode" style="width:auto"><option value="synthese"'+(mo==="synthese"?" selected":"")+'>Synthèse (sans les listes détaillées)</option><option value="complet"'+(mo==="complet"?" selected":"")+'>Complet (avec annexes)</option></select></label><label class="small">Synthèse visuelle <select id="c_rvis" style="width:auto">'+[["toutes","Inclure (toute la période)"],["ecran","Inclure la vue affichée, avec ses filtres"],["non","Ne pas inclure"]].map(function(o){ return '<option value="'+o[0]+'"'+((C.rvis||"toutes")===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></label><button class="btn sm primary" data-act="c_rpdf">PDF</button><button class="btn sm" data-act="c_rdoc">Word</button><button class="btn sm" data-act="c_rxls">Excel</button></div>';
 }
 function donneesCade(){
   var per=C.per, K=calc(per), P=K.P, Pl=plan(per.annee), part=P.part, partR=P.partR, T=APP().TACHES, M=contacts(), E=APP().ENT;
@@ -1715,7 +1819,7 @@ function donneesCade(){
   var arec=K.aRecevoir.map(function(l){ return [fd(l.date), l.client||"", l.pres||l.cat||"", ent(num(l.montant))]; });
   var prog=progParAxe(inPer(P)).map(function(x){ return [x.a.code+" · "+x.a.lib, String(x.c.total), String(x.c.real), String(x.c.rep), String(x.c.ann), x.c.taux==null?"—":x.c.taux+" %"]; });
   var pc=progCompte(progPeriode(inPer(P))), inc=inclusionReal(K.R);
-  return {P:P, Pl:Pl, K:K, fin:fin, ind:ind, eq:eq, parAxe:parAxe, jr:jr, ca:ca, rel:rel, peP:peP, pe:pe, rm:rm, ytd:ytd, adh:adhPeriode(P, Pl), arec:arec, G:graphiquesCade(K, P, Pl), prog:prog, pc:pc, inc:inc};
+  return {P:P, Pl:Pl, K:K, fin:fin, ind:ind, eq:eq, parAxe:parAxe, jr:jr, ca:ca, rel:rel, peP:peP, pe:pe, rm:rm, ytd:ytd, adh:adhPeriode(P, Pl), arec:arec, G:graphiquesCade(K, P, Pl), V:vRapport27(K, P, Pl), prog:prog, pc:pc, inc:inc};
 }
 function tab(head, rows){ return '<table><thead><tr>'+head.map(function(h){ return '<th>'+esc(h)+'</th>'; }).join("")+'</tr></thead><tbody>'+(rows.length?rows.map(function(r){ return '<tr>'+r.map(function(c){ return '<td>'+esc(c)+'</td>'; }).join("")+'</tr>'; }).join(""):'<tr><td colspan="'+head.length+'">Aucune donnée sur la période.</td></tr>')+'</tbody></table>'; }
 function rapportCadeHTML(D){
@@ -1733,6 +1837,7 @@ function rapportCadeHTML(D){
   if(D.arec.length) h+='<h2>Montants à recevoir (non comptés dans les recettes)</h2>'+tab(["Date","Client","Prestation","Montant (FCFA)"], D.arec);
   if(D.prog.length) h+='<h2>Exécution de la programmation</h2><p>'+D.pc.total+' activité(s) programmée(s), dont '+D.pc.real+' réalisée(s) : taux d\'exécution de '+(D.pc.taux==null?"—":D.pc.taux+" %")+' (hors activités annulées).</p>'+tab(["Axe","Programmées","Réalisées","Reportées","Annulées","Taux"], D.prog);
   if(D.inc.act) h+='<h2>Participants des formations et sessions</h2>'+tab(["Sessions","Participants","Femmes","Personnes handicapées","Migrants de retour (FMRRK)"], [[String(D.inc.act), String(D.inc.p), String(D.inc.f), String(D.inc.h), String(D.inc.m)]]);
+  D.V.forEach(function(g){ h+='<h2>'+esc(g.titre)+'</h2><img data-chart="1" src="'+g.src.png+'" data-jpg="'+g.src.jpg+'">'+(g.note?'<p class="small">'+esc(g.note)+'</p>':''); });
   if(D.G.length){ h+='<h2>Graphiques</h2>'; D.G.forEach(function(g){ h+='<h3>'+esc(g.titre)+'</h3><img data-chart="1" src="'+g.src.png+'" data-jpg="'+g.src.jpg+'">'+(g.note?'<p class="small">'+esc(g.note)+'</p>':''); }); }
   h+='<h2>Prévu et réalisé par axe de la fiche de poste</h2>'+tab(["Axe","Indicateur","Réalisé","Cible","Taux"], D.ind);
   h+='<p class="small">« (auto) » : compté depuis les diagnostics, PDI et visites enregistrés dans Yokkute.</p>';
@@ -2215,6 +2320,7 @@ function change(t){
   if(id==="c_jfile" && t.files && t.files[0]){ var jf=t.files[0], jr=new FileReader(); jr.onload=function(){ try{ lireJournal(new Uint8Array(jr.result), jf.name); }catch(err){ console.error(err); toast("Lecture du fichier impossible : "+err.message); } }; jr.readAsArrayBuffer(jf); t.value=""; return true; }
   if(id==="c_bfile" && t.files && t.files[0]){ var bf=t.files[0], rd=new FileReader(); rd.onload=function(){ try{ lireBase(new Uint8Array(rd.result), bf.name); }catch(err){ console.error(err); toast("Lecture du fichier impossible : "+err.message); } }; rd.readAsArrayBuffer(bf); t.value=""; return true; }
   if(id==="c_byear"){ C.baseAn=Number(t.value); C.bsel={}; C.bn=100; APP().render(); return true; }
+  if(id==="c_rvis"){ C.rvis=t.value; return true; }
   if(id==="c_rmode"){ C.rmode=t.value; APP().render(); return true; }
   if(id==="c_bcoh"){ C.bcoh=t.value; APP().render(); return true; }
   if(t.hasAttribute("data-bsel")){ C.bsel=C.bsel||{}; C.bsel[t.getAttribute("data-bsel")]=t.checked; APP().render(); return true; }
