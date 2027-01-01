@@ -469,3 +469,17 @@ Fichiers à remplacer : `referentiel.js`, `excel.js`, `app.js`, `app.css`, `expo
 - Le tableau de bord rappelle la prévision de l'année sous le taux global.
 
 Depuis la v1.25, seuls `cade.js` et `sw.js` ont changé. Le dossier reste complet (de la v1.15 à la v1.26).
+
+## Synthèse visuelle du tableau de bord (version 1.27)
+
+Dans Activités CADE › Tableau de bord, une synthèse interactive s'affiche en tête de l'écran. Le détail de la période reste en dessous, inchangé.
+
+- **Filtres** : période, année, commune, secteur, forme juridique, coach et programme. Sur ordinateur, ils restent visibles quand on descend dans la page. Sur téléphone, le bouton « Filtres » les affiche.
+- **Six chiffres clés** : recettes encaissées, adhésions, entreprises suivies, activités saisies, participants formés, financements obtenus. Sans filtre, le taux compare à la cible du plan annuel. Avec un filtre, il donne la part du total de la période, car le plan n'a pas de cible par commune ou par coach.
+- **Recettes, Adhésions, Activités** : trois boutons changent ce que montrent les graphiques (par mois, par source ou programme, par commune, secteur, coach et forme juridique).
+- **Graphiques cliquables** : un clic sur un mois, une commune ou une source filtre tout l'écran ; un second clic retire le filtre. Plusieurs filtres se combinent. Le chiffre exact s'affiche au survol. Pour une période d'un mois, le graphique passe à la semaine.
+- **Voir le détail de la sélection** : affiche les lignes qui composent les chiffres (100 au plus).
+- **« Non rattaché »** : recettes dont le client n'est pas retrouvé dans la base des adhérents, ni par son matricule, ni par un nom unique. Elles restent dans les totaux. Inscrire le matricule dans le journal des recettes, puis réimporter, les rattache.
+- **Rapports PDF, Word et Excel** : inchangés. Ils portent toujours sur toute la période, sans les filtres de la synthèse.
+
+Depuis la v1.26, `cade.js`, `app.css` et `sw.js` ont changé. Le dossier reste complet (de la v1.15 à la v1.27).

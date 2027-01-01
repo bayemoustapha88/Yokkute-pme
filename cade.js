@@ -121,7 +121,7 @@ function montantLigne(l){ var an=String(l.date).slice(0,4); return gratuiteDe(l.
 function journalImporte(cat){ var out=[]; RIMP.forEach(function(L){ (L.lignes||[]).forEach(function(l){ if(!cat || l.cat===cat) out.push(l); }); }); return out; }
 function rebuildPE(){
   PE=PEDOCS.concat(journalImporte("PE").filter(function(l){ return l.paye!==false; }).map(function(l){ var c=peCodeDe(l.pres+" "+l.libelle), cat=plan(Number(String(l.date).slice(0,4))).pe.concat([PE_AUTRE]).filter(function(x){ return x.code===c; })[0];
-    return {id:"jr_"+l.n+"_"+l.date, importe:true, date:l.date, entrepriseId:l.mat||"", entrepriseNom:l.client, telephone:"", prestation:c, prestationLib:cat?cat.lib:l.pres, quantite:num(l.quantite)||1,
+    return {id:"jr_"+l.n+"_"+l.date, importe:true, date:l.date, entrepriseId:l.mat||"", entrepriseNom:l.client, forme:l.statut||"", coach:l.coach||"", telephone:"", prestation:c, prestationLib:cat?cat.lib:l.pres, quantite:num(l.quantite)||1,
       montant:num(l.montant), modePaiement:l.mode||"", recu:l.recu||"", description:l.libelle||"", statutCommande:"Livrée", livreLe:l.date, statut:"Valide", auteur:"", creeLe:"", creeMs:0}; }));
 }
 function prestaTypeDe(p){ var k=" "+cle(p).replace(/[^A-Z ]/g," ")+" ";
@@ -152,10 +152,10 @@ var JREN=[];
 function cartesEncaissees(){
   var J=journalImporte().filter(function(l){ return (l.cat==="Adhésion" || l.cat==="Renouvellement") && l.paye!==false && encaisseDate(l.date); });
   var vuMat={}, vuNom={}; J.forEach(function(l){ var a=String(l.date).slice(0,4); if(l.mat) vuMat[l.mat+"|"+a]=1; var k=cleNom(l.client); if(k) vuNom[k+"|"+a]=1; });
-  var out=J.map(function(l){ return {date:l.date, categorie:catDeForme(l.statut), nature:l.cat==="Adhésion"?"Nouvelle adhésion":"Renouvellement", montant:num(l.montant), src:"journal"}; });
+  var out=J.map(function(l){ return {date:l.date, categorie:catDeForme(l.statut), nature:l.cat==="Adhésion"?"Nouvelle adhésion":"Renouvellement", montant:num(l.montant), src:"journal", mat:l.mat||"", nom:l.client||"", forme:l.statut||"", coach:l.coach||""}; });
   ADHDOCS.forEach(function(x){ if(x.statut==="Annulée" || !num(x.montant) || !encaisseDate(x.date)) return; var a=String(x.date).slice(0,4), k=cleNom(x.entrepriseNom);
     if((x.matricule && vuMat[x.matricule+"|"+a]) || (k && vuNom[k+"|"+a])) return;
-    out.push({date:x.date, categorie:x.categorie, nature:x.nature, montant:num(x.montant), src:"app"}); });
+    out.push({date:x.date, categorie:x.categorie, nature:x.nature, montant:num(x.montant), src:"app", mat:x.matricule||x.entrepriseId||"", nom:x.entrepriseNom||""}); });
   return out;
 }
 /* Montants notés « À recevoir » dans le journal : ni comptés dans les recettes, ni perdus de vue. */
@@ -368,9 +368,197 @@ function rulesWarn(){
   return ERR ? '<div class="warnbox"><b>Accès refusé par la base ('+esc(ERR)+').</b><span class="small">Les règles Firestore n\'ont pas encore été mises à jour pour la version 1.2. Recopiez le fichier firestore.rules dans Firebase › Firestore Database › Règles › Publier, puis rechargez la page.</span></div>' : "";
 }
 
+/* ================= Version 1.27 : synthèse visuelle du tableau de bord (filtres croisés, graphiques cliquables) =================
+   Chaque recette, adhésion et activité de la période devient une fiche portant les informations de l'adhérent (commune, secteur, forme, coach,
+   programme). Un clic sur un graphique filtre tous les autres. Une recette ou une activité sans adhérent reconnu reste comptée, sous « Non rattaché ». */
+var V27_ATTR=[["commune","Commune"],["secteur","Secteur"],["forme","Forme juridique"],["coach","Coach"],["prog","Programme"]];
+var V27_LIB={mois:"Période", src:"Source de recettes", prog:"Programme", axe:"Axe", commune:"Commune", secteur:"Secteur", forme:"Forme juridique", coach:"Coach"};
+var V27_SRC={cartes:"Cartes d'adhésion", pe:"Plateforme électronique", presta:"Prestations du CADE"};
+var V27_MES=[["rec","Recettes"],["adh","Adhésions"],["act","Activités"]];
+var V27_MEMO=null;
+function vF27(){ return C.vf || (C.vf={}); }
+function vTitre27(s, mots){ s=String(s||"").trim().replace(/\s+/g," ").toLowerCase(); return mots ? s.replace(/(^|[\s'’\-])(\S)/g, function(_,a,b){ return a+b.toUpperCase(); }).replace(/ (Du|De|Des|La|Le) /g, function(m){ return m.toLowerCase(); }) : s.charAt(0).toUpperCase()+s.slice(1); }
+function vCle27(s){ return cle(s).replace(/\s+/g," ").trim(); }
+function vAttr27(o, annee){ var f=normForme(o.forme), g=o.gratuite || gratuiteDe(o.coach, annee);
+  return {commune:vCle27(o.commune), secteur:vCle27(o.activite), forme:f||"EI", coach:vCle27(o.coach), prog:g?"nss":"hors", lib:{commune:vTitre27(o.commune,1), secteur:vTitre27(o.activite), forme:f||"EI", coach:vTitre27(o.coach,1)}}; }
+/* Recherche de l'adhérent : par matricule, sinon par nom si ce nom ne désigne qu'un seul adhérent (homonymes écartés). */
+function vIndex27(){
+  var M={}, N={}, nom=function(n, x, id){ var k=cleNom(n); if(!k) return; if(!N[k]) N[k]={x:x, id:id}; else if(N[k].id!==id) N[k].x=null; };
+  baseRows("tous").forEach(function(r){ var id=r.mat||("NOM:"+cleNom(r.nom)); if(r.mat) M[r.mat]=r; [r.nom, r.org, r.prom].forEach(function(n){ nom(n, r, id); }); });
+  APP().ENT.forEach(function(e){ if(!e.id) return; if(!M[e.id]) M[e.id]=e; [e.nom, e.org, e.prom].forEach(function(n){ nom(n, M[e.id], e.id); }); });
+  return function(mat, n){ if(mat && M[mat]) return M[mat]; var k=cleNom(n); return (k && N[k] && N[k].x) || null; };
+}
+/* Regroupement dans le temps : par mois, ou par semaine quand la période choisie est un seul mois. */
+function vTemps27(P){
+  var y=P.debut.slice(0,4), m0=Number(P.debut.slice(5,7)), m1=Number(P.fin.slice(5,7)), L=[];
+  if(m0===m1){ var fin=Number(P.fin.slice(8,10)), mo=MOISN[m0-1].toLowerCase();
+    [[1,7],[8,14],[15,21],[22,28],[29,fin]].forEach(function(s,i){ if(s[0]<=fin) L.push({k:"s"+(i+1), court:s[0]===s[1]?String(s[0]):s[0]+"–"+s[1], lib:s[0]===s[1]?"Le "+s[0]+" "+mo:"Du "+s[0]+" au "+s[1]+" "+mo}); });
+    return {L:L, sem:true, de:function(d){ return "s"+Math.min(5, Math.floor((Number(String(d).slice(8,10))-1)/7)+1); }}; }
+  for(var m=m0;m<=m1;m++) L.push({k:"m"+m, m:m, court:MOIS_COURTS[m-1], lib:MOISN[m-1]+" "+y});
+  return {L:L, sem:false, de:function(d){ return "m"+Number(String(d).slice(5,7)); }};
+}
+function vDonnees27(K, P, Pl){
+  var inP=function(d){ d=String(d||"").slice(0,10); return d && d>=P.debut && d<=P.fin; }, T=vTemps27(P), qui=vIndex27(), lib={commune:{}, secteur:{}, forme:{}, coach:{}}, an=Number(P.debut.slice(0,4));
+  var fiche=function(o, a){ var z={d:String(o.d).slice(0,10), nom:o.nom||"", n:o.n==null?1:o.n, mt:num(o.mt), det:o.det||"", src:o.src||"", axe:o.axe||"", part:num(o.part), i07:!!o.i07, fin:num(o.fin), mois:T.de(o.d), rat:!!a && !a.partiel};
+    V27_ATTR.forEach(function(t){ var k=t[0]; z[k]=(a && a[k]) || "?"; if(lib[k] && a && a[k] && !lib[k][a[k]]) lib[k][a[k]]=a.lib[k]; }); return z; };
+  /* Client absent de la base : on garde la forme juridique et le coach notés dans le journal des recettes ; commune, secteur et programme restent inconnus. */
+  var coachs={}; baseRows("tous").forEach(function(r){ if(r.coach) coachs[cleNom(r.coach)]=r.coach; });
+  var attr=function(mat, nom, forme, coach){ var r=qui(mat, nom); if(r) return vAttr27(r, an); if(!forme && !coach) return null;
+    var co=coachs[cleNom(coach)]||coach||"", z=vAttr27({forme:forme, coach:co}, an); z.prog=""; if(!forme) z.forme=""; z.partiel=true; return z; };
+  var rec=K.cartesEnc.map(function(x){ return fiche({d:x.date, nom:x.nom, mt:x.montant, src:"cartes", det:x.nature}, attr(x.mat, x.nom, x.forme, x.coach)); });
+  valides(PE).forEach(function(x){ if(inP(x.date) && encaisseDate(x.date)) rec.push(fiche({d:x.date, nom:x.entrepriseNom, mt:x.montant, src:"pe", det:x.prestationLib}, attr(x.entrepriseId, x.entrepriseNom, x.forme, x.coach))); });
+  K.R.forEach(function(r){ if(num(r.montant)>0 && encaisseDate(r.date)) rec.push(fiche({d:r.date, nom:r.entrepriseNom, mt:r.montant, src:"presta", det:r.type}, attr(r.entrepriseId||r.matricule, r.entrepriseNom))); });
+  K.prestaJ.forEach(function(l){ rec.push(fiche({d:l.date, nom:l.client, mt:l.montant, src:"presta", det:prestaTypeDe(l.pres)}, attr(l.mat, l.client, l.statut, l.coach))); });
+  var adh=adhPeriode(P, Pl).V.map(function(x){ var direct=x.commune||x.coach||x.activite;
+    var z=fiche({d:x.date, nom:x.entrepriseNom, mt:x.montant, det:x.nature==="Renouvellement"?"Renouvellement":"Nouvelle adhésion"}, direct ? vAttr27(x, an) : attr(x.matricule||x.entrepriseId, x.entrepriseNom, x.forme, x.coach));
+    z.prog=x.gratuite?"nss":"hors"; return z; }); /* même règle que le reste de l'application : une adhésion du programme est une adhésion gratuite */
+  var i07=INDIC.filter(function(i){ return i.id==="I07"; })[0];
+  var act=K.R.map(function(r){ return fiche({d:r.date, nom:r.entrepriseNom, axe:r.axe, det:r.type, part:r.participants, i07:r.axe===i07.axe, fin:r.montantObtenu}, attr(r.entrepriseId||r.matricule, r.entrepriseNom)); });
+  var ent=APP().ENT.map(function(e){ var z=fiche({d:P.debut, nom:e.nom}, vAttr27(e, an)); z.mois=""; z.vis=(e.visites||[]).filter(function(v){ return inP(v.date); }).map(function(v){ return T.de(v.date); }); return z; });
+  return {T:T, rec:rec, adh:adh, act:act, ent:ent, lib:lib};
+}
+function vLibVal27(D, d, k){
+  if(k==="?") return C.vm==="adh" ? "Non renseigné" : "Non rattaché";
+  if(d==="mois"){ var t=D.T.L.filter(function(x){ return x.k===k; })[0]; return t ? t.lib : k; }
+  if(d==="src") return V27_SRC[k]||k;
+  if(d==="prog") return k==="nss" ? progGrat(plan(C.per.annee)).court : "Hors programme";
+  if(d==="axe"){ var a=axe(k); return k+(a?" · "+a.lib:""); }
+  return (D.lib[d]||{})[k] || k;
+}
+/* Un filtre ne s'applique qu'aux données qui portent l'information : la source aux recettes, l'axe aux activités. */
+function vPasse27(x, jeu, sauf){ var F=vF27(); return Object.keys(F).every(function(d){ if(!F[d] || d===sauf) return true; if(d==="src" && jeu!=="rec") return true; if(d==="axe" && jeu!=="act") return true; if(d==="mois" && jeu==="ent") return true; return x[d]===F[d]; }); }
+function vFiltre27(D, jeu, sauf){ return D[jeu].filter(function(x){ return vPasse27(x, jeu, sauf); }); }
+function vCompact27(v){ return v>=1e6 ? (Math.round(v/1e4)/100).toLocaleString("fr-FR")+" M" : v>=1e4 ? Math.round(v/1e3)+" k" : ent(v); }
+function vSom27(L, c){ return L.reduce(function(s,x){ return s+x[c]; },0); }
+function vUnite27(v, mes){ return mes==="rec" ? ent(v)+" FCFA" : mes==="adh" ? ent(v)+" adhésion"+(v>1?"s":"") : ent(v)+" activité"+(v>1?"s":""); }
+function vGroupe27(L, d, mes){ var G={}; L.forEach(function(x){ var k=x[d]; G[k]=(G[k]||0)+(mes==="rec"?x.mt:1); }); return G; }
+function vBtn27(d, k, tip, sel){ return 'type="button" data-act="c_vset" data-d="'+d+'" data-k="'+esc(k)+'" aria-pressed="'+(sel?"true":"false")+'" data-tip="'+esc(tip)+'"'; }
+
+function vTuiles27(D, K, P, Pl){
+  var F=vF27(), act=Object.keys(F).filter(function(d){ return F[d]; }), libre=!act.length;
+  var R=vFiltre27(D,"rec"), A=vFiltre27(D,"adh"), X=vFiltre27(D,"act"), E=vFiltre27(D,"ent");
+  var tuile=function(lib, val, unite, t, note){ return '<div class="vx-k"><span class="vx-kl">'+lib+'</span><b class="vx-kv num">'+val+(unite?' <small>'+unite+'</small>':'')+'</b>'+(t!=null?barre(t)+'<span class="small"><b style="color:'+couleur(t)+'">'+t+' %</b> '+note+'</span>':'<span class="small muted">'+note+'</span>')+'</div>'; };
+  var partDe=function(v, tot, quoi){ return (tot>0?nf(Math.round(v/tot*1000)/10)+" % "+quoi+" ("+ent(tot)+")":"Rien sur la période"); };
+  var tR=vSom27(D.rec,"mt"), vR=vSom27(R,"mt"), cR=(Pl.objCartes+Pl.objPE+Pl.objPresta)*P.partR;
+  var nEnc=K.cartesEnc.length, cC=Pl.cartes.reduce(function(s,c){ return s+num(c.cible); },0)*P.partR;
+  var ind=INDIC.map(function(i){ return pct(K.ind[i.id], Math.round(Pl.cibles[i.id]*P.part*10)/10); }).filter(function(t){ return t!=null; }), ok=ind.filter(function(t){ return t>=90; }).length;
+  var pT=D.act.filter(function(x){ return x.i07; }), pF=vSom27(X.filter(function(x){ return x.i07; }),"part"), cP=Pl.cibles.I07*P.part;
+  var fF=vSom27(X,"fin"), cF=Pl.financements*P.part, vis=E.filter(function(x){ return F.mois ? x.vis.indexOf(F.mois)>=0 : x.vis.length; }).length;
+  return '<div class="vx-ks">'+
+    tuile("Recettes encaissées", ent(vR), "FCFA", libre?pct(vR,cR):null, libre?(cR>0?"de la cible ("+ent(cR)+")":"Pas de cible sur la période"):partDe(vR,tR,"des recettes"))+
+    tuile("Adhésions", ent(A.length), "", libre?pct(nEnc,cC):null, libre?(cC>0?"des cartes payantes visées ("+nEnc+" encaissées sur "+ent(cC)+")":"Pas de cible sur la période"):partDe(A.length,D.adh.length,"des adhésions"))+
+    tuile("Entreprises suivies", ent(E.length), "", null, (libre?"Portefeuille à ce jour":"sur "+ent(D.ent.length)+" au portefeuille")+" · "+vis+" visitée"+(vis>1?"s":"")+" sur la période")+
+    tuile("Activités saisies", ent(X.length), "", null, libre?ok+" indicateur"+(ok>1?"s":"")+" sur "+ind.length+" à 90 % de la cible ou plus":partDe(X.length,D.act.length,"des activités"))+
+    tuile("Participants formés", ent(pF), "", libre?pct(pF,cP):null, libre?"de la cible ("+ent(cP)+")":partDe(pF,vSom27(pT,"part"),"des participants"))+
+    tuile("Financements obtenus", ent(fF), "FCFA", libre?pct(fF,cF):null, libre?"de la cible ("+ent(cF)+")":partDe(fF,vSom27(D.act,"fin"),"des financements"))+'</div>';
+}
+/* Colonnes par mois (ou par semaine) : empilées par source pour les recettes, par programme pour les adhésions. */
+function vSeries27(mes){ return mes==="rec" ? [["src","cartes",1],["src","pe",2],["src","presta",3]] : mes==="adh" ? [["prog","hors",1],["prog","nss",2],["prog","?",0]] : [["","",1]]; }
+function vColonnes27(D, mes, P, Pl){
+  var F=vF27(), L=vFiltre27(D, mes, "mois"), S=vSeries27(mes), libre=!Object.keys(F).some(function(d){ return F[d]; }), val=function(x){ return mes==="rec"?x.mt:1; };
+  var cols=D.T.L.map(function(t){ var X=L.filter(function(x){ return x.mois===t.k; }); return {t:t, tot:X.reduce(function(s,x){ return s+val(x); },0), v:S.map(function(s){ return X.filter(function(x){ return !s[0] || x[s[0]]===s[1]; }).reduce(function(a,x){ return a+val(x); },0); })}; });
+  var mF=P.mF||1, cib=(mes==="rec" && libre && !D.T.sem) ? (Pl.objCartes+Pl.objPE+Pl.objPresta)/(12-mF+1) : 0;
+  var mx=Math.max.apply(null, cols.map(function(c){ return c.tot; }).concat([cib,1]))*1.02;
+  var i0=cols.map(function(c){ return c.t.m>=mF; }).indexOf(true);
+  var h='<div class="vx-cols" style="--n:'+cols.length+'">'+(cib&&i0>=0?'<div class="vx-cib" style="bottom:calc(24px + (100% - 48px) * '+(cib/mx).toFixed(4)+');left:'+(i0/cols.length*100)+'%"></div>':'');
+  cols.forEach(function(c){ var sel=F.mois===c.t.k, tip=c.t.lib+"\n"+vUnite27(c.tot,mes)+(S.length>1?c.v.map(function(v,i){ return v?"\n"+vLibVal27(D,S[i][0],S[i][1])+" : "+ent(v):""; }).join(""):"")+(cib&&c.t.m>=mF?"\nCible moyenne du mois : "+ent(cib)+" FCFA":"");
+    h+='<button class="vx-col'+(F.mois&&!sel?" off":"")+'" '+vBtn27("mois",c.t.k,tip,sel)+' aria-label="'+esc(tip.replace(/\n/g,", "))+'"><span class="vx-plot"><span class="vx-ct num">'+(c.tot?vCompact27(c.tot):"")+'</span><span class="vx-pile" style="height:'+(c.tot/mx*100).toFixed(2)+'%">'+
+      c.v.map(function(v,i){ return v?'<i style="flex:'+v+' 1 0;background:var(--vx'+S[i][2]+')"></i>':''; }).reverse().join("")+'</span></span><span class="vx-cl">'+esc(c.t.court)+'</span></button>'; });
+  h+='</div>';
+  var leg=S.length>1 ? S.filter(function(s,i){ return cols.some(function(c){ return c.v[i]; }); }).map(function(s){ return '<span><i style="background:var(--vx'+s[2]+')"></i>'+esc(vLibVal27(D,s[0],s[1]))+'</span>'; }).join("") : "";
+  if(cib) leg+='<span><i class="trait"></i>Cible moyenne par mois : '+ent(cib)+' FCFA</span>';
+  return h+(leg?'<div class="vx-leg small">'+leg+'</div>':'');
+}
+function vAnneau27(D, mes){
+  var d=mes==="rec"?"src":"prog", F=vF27(), G=vGroupe27(vFiltre27(D,mes,d), d, mes), S=vSeries27(mes).filter(function(s){ return G[s[1]]; }), tot=S.reduce(function(s,x){ return s+G[x[1]]; },0);
+  if(!tot) return '<p class="empty">Aucune donnée pour cette sélection.</p>';
+  var R=54, C0=2*Math.PI*R, pos=0, gap=S.length>1?2.5:0, sel=F[d], vc=sel?(G[sel]||0):tot;
+  var h='<div class="vx-an"><svg viewBox="0 0 140 140" aria-hidden="true">'+S.map(function(s){ var v=G[s[1]], l=v/tot*C0, a='<circle cx="70" cy="70" r="'+R+'" fill="none" stroke="var(--vx'+s[2]+')" stroke-width="18" stroke-dasharray="'+Math.max(1,l-gap).toFixed(2)+' '+C0.toFixed(2)+'" stroke-dashoffset="'+(-pos).toFixed(2)+'" transform="rotate(-90 70 70)" class="'+(sel&&sel!==s[1]?"off":"")+'" data-act="c_vset" data-d="'+d+'" data-k="'+s[1]+'" data-tip="'+esc(vLibVal27(D,d,s[1])+"\n"+vUnite27(v,mes)+" · "+nf(Math.round(v/tot*1000)/10)+" %")+'"></circle>'; pos+=l; return a; }).join("")+
+    '<text x="70" y="69" text-anchor="middle" class="vx-at">'+vCompact27(vc)+'</text><text x="70" y="86" text-anchor="middle" class="vx-au">'+(mes==="rec"?"FCFA":"adhésions")+'</text></svg><div class="vx-al">'+
+    S.map(function(s){ var v=G[s[1]], on=sel===s[1]; return '<button class="vx-li'+(sel&&!on?" off":"")+'" '+vBtn27(d,s[1],vLibVal27(D,d,s[1])+"\n"+vUnite27(v,mes),on)+'><i style="background:var(--vx'+s[2]+')"></i><span>'+esc(vLibVal27(D,d,s[1]))+'<br><b class="num">'+ent(v)+'</b> <span class="muted">· '+nf(Math.round(v/tot*1000)/10)+' %</span></span></button>'; }).join("")+'</div></div>';
+  return h;
+}
+function vBarres27(D, mes, d, max){
+  var F=vF27(), G=vGroupe27(vFiltre27(D,mes,d), d, mes), tot=Object.keys(G).reduce(function(s,k){ return s+G[k]; },0), ks=Object.keys(G).filter(function(k){ return k!=="?" && G[k]>0; });
+  if(d==="axe") ks.sort(); else ks.sort(function(a,b){ return G[b]-G[a] || (a<b?-1:1); });
+  if(!tot) return '<p class="empty">Aucune donnée pour cette sélection.</p>';
+  var ouvert=C.vplus && C.vplus[d], vus=(ouvert||ks.length<=max+1)?ks:ks.slice(0,max); if(F[d] && F[d]!=="?" && ks.indexOf(F[d])>=0 && vus.indexOf(F[d])<0) vus=vus.concat([F[d]]);
+  var reste=ks.length-vus.length, mx=Math.max.apply(null, ks.map(function(k){ return G[k]; }).concat([1]));
+  if(G["?"]) vus=vus.concat(["?"]);
+  return '<div class="vx-bs">'+vus.map(function(k){ var v=G[k], on=F[d]===k, l=vLibVal27(D,d,k);
+      return '<button class="vx-b'+(F[d]&&!on?" off":"")+(k==="?"?" nr":"")+'" '+vBtn27(d,k,l+"\n"+vUnite27(v,mes)+" · "+nf(Math.round(v/tot*1000)/10)+" %",on)+'><span class="vx-bl">'+esc(l)+'</span><span class="vx-bt">'+(k==="?"?'<em>'+nf(Math.round(v/tot*1000)/10)+' % du total</em>':'<i style="width:'+Math.max(0.5,v/mx*100).toFixed(2)+'%"></i>')+'</span><b class="num">'+ent(v)+'</b></button>'; }).join("")+'</div>'+
+    (reste>0||ouvert&&ks.length>max+1?'<button class="btn sm ghost" style="align-self:flex-start" data-act="c_vmore" data-d="'+d+'">'+(ouvert?"Réduire la liste":"Voir les "+reste+" autres")+'</button>':'');
+}
+function vListe27(D, mes){
+  var L=vFiltre27(D,mes).sort(function(a,b){ return a.d<b.d?1:a.d>b.d?-1:0; }), h='<section class="card"><div class="row between"><h2>Détail de la sélection · '+esc(vUnite27(mes==="rec"?vSom27(L,"mt"):L.length,mes))+'</h2><button class="btn sm ghost" data-act="c_vlist">Masquer le détail</button></div>';
+  if(!L.length) return h+'<p class="empty">Aucune ligne pour cette sélection.</p></section>';
+  return h+'<div class="tablewrap"><table><thead><tr><th>Date</th><th>Nom</th><th>'+(mes==="rec"?"Recette":mes==="adh"?"Nature":"Activité")+'</th><th>Commune</th><th class="hide-sm">Secteur</th><th class="hide-sm">Coach</th>'+(mes==="rec"?'<th class="num">Montant</th>':'')+'</tr></thead><tbody>'+
+    L.slice(0,100).map(function(x){ var c=function(d){ return x[d]==="?"?"—":esc(vLibVal27(D,d,x[d])); }; return '<tr><td>'+fd(x.d)+'</td><td>'+esc(x.nom||"—")+'</td><td>'+(mes==="act"?'<span class="tag">'+esc(x.axe)+'</span> ':'')+esc(x.det||"")+(mes==="adh"&&x.prog==="nss"?' <span class="tag">'+esc(vLibVal27(D,"prog","nss"))+'</span>':'')+'</td><td>'+c("commune")+'</td><td class="hide-sm">'+c("secteur")+'</td><td class="hide-sm">'+c("coach")+'</td>'+(mes==="rec"?'<td class="num">'+ent(x.mt)+'</td>':'')+'</tr>'; }).join("")+
+    '</tbody></table></div>'+(L.length>100?'<p class="small muted">100 lignes les plus récentes sur '+L.length+'.</p>':'')+'</section>';
+}
+function vBarre27(D){
+  var F=vF27(), p=C.per, on=Object.keys(F).filter(function(d){ return F[d]; }), nA=V27_ATTR.filter(function(t){ return F[t[0]]; }).length;
+  var idx=p.type==="mois"?MOISN.map(function(m,i){ return [i+1,m]; }):p.type==="trimestre"?[1,2,3,4].map(function(i){ return [i,"T"+i]; }):p.type==="semestre"?[[1,"S1"],[2,"S2"]]:null;
+  var opt=function(L,cur){ return L.map(function(x){ return '<option value="'+esc(x[0])+'"'+(String(x[0])===String(cur)?" selected":"")+'>'+esc(x[1])+'</option>'; }).join(""); };
+  var h='<section class="card vx-bar'+(C.vopen?" ouvert":"")+'" aria-label="Filtres du tableau de bord"><div class="vx-f"><label class="f">Période<select id="c_ptype">'+opt([["mois","Mois"],["trimestre","Trimestre"],["semestre","Semestre"],["annee","Année"]],p.type)+'</select></label>'+
+    (idx?'<label class="f">Lequel<select id="c_pidx">'+opt(idx,p.idx)+'</select></label>':'')+'<label class="f">Année<select id="c_pan">'+yearOpts(p.annee)+'</select></label>'+
+    V27_ATTR.map(function(t){ var d=t[0], S={}; ["rec","adh","act","ent"].forEach(function(j){ D[j].forEach(function(x){ if(x[d]!=="?") S[x[d]]=1; }); }); if(F[d]) S[F[d]]=1;
+      var L=Object.keys(S).filter(function(k){ return k!=="?"; }).map(function(k){ return [k, vLibVal27(D,d,k)]; }).sort(function(a,b){ return a[1].localeCompare(b[1],"fr"); }); if(F[d]==="?") L.push(["?", vLibVal27(D,d,"?")]);
+      return '<label class="f vx-opt'+(F[d]?" actif":"")+'">'+t[1]+'<select data-vsel="'+d+'">'+opt([["",d==="forme"?"Toutes":d==="commune"?"Toutes":"Tous"]].concat(L),F[d]||"")+'</select></label>'; }).join("")+'</div>'+
+    '<div class="row between vx-act"><div class="vx-seg" role="group" aria-label="Afficher les graphiques en">'+V27_MES.map(function(m){ return '<button type="button" data-act="c_vm" data-k="'+m[0]+'" aria-pressed="'+(C.vm===m[0])+'">'+m[1]+'</button>'; }).join("")+'</div>'+
+    '<button class="btn sm ghost vx-mob" data-act="c_vopen">'+(C.vopen?"Masquer les filtres":"Filtres"+(nA?" ("+nA+")":""))+'</button>'+
+    '<div class="vx-ch">'+(on.length?on.map(function(d){ return '<button class="vx-chip" type="button" data-act="c_vset" data-d="'+d+'" data-k="'+esc(F[d])+'" aria-label="Retirer le filtre '+esc(V27_LIB[d]+" "+vLibVal27(D,d,F[d]))+'">'+esc(d==="mois"?vLibVal27(D,d,F[d]):V27_LIB[d]+" : "+vLibVal27(D,d,F[d]))+' <span aria-hidden="true">×</span></button>'; }).join("")+'<button class="btn sm ghost" data-act="c_vclr">Tout effacer</button>':'<span class="small muted">Cliquez sur un graphique pour filtrer tout l\'écran.</span>')+'</div></div></section>';
+  return h;
+}
+function vSynthese27(K, P, Pl, garde){
+  if(!C.vm) C.vm="rec";
+  var F=vF27(), kp=P.debut+P.fin; if(C.vper!==kp){ delete F.mois; C.vper=kp; }
+  if(C.vm!=="rec") delete F.src; if(C.vm!=="act") delete F.axe;
+  var D=garde||vDonnees27(K, P, Pl), mes=C.vm, nomM=mes==="rec"?"Recettes":mes==="adh"?"Adhésions":"Activités", u=mes==="rec"?" (FCFA)":"";
+  var fig=function(t, corps, cl){ return '<section class="card vx-c'+(cl?" "+cl:"")+'"><h3>'+t+'</h3>'+corps+'</section>'; };
+  var nr=D[mes].filter(function(x){ return !x.rat; }), nrV=mes==="rec"?vSom27(nr,"mt"):nr.length;
+  V27_MEMO={K:K, P:P, Pl:Pl, D:D};
+  var h='<div class="vx">'+vBarre27(D)+vTuiles27(D,K,P,Pl)+'<div class="vx-g">'+
+    fig(nomM+(D.T.sem?" par semaine":" par mois")+u, vColonnes27(D,mes,P,Pl), "large")+
+    (mes==="act" ? fig("Activités par axe de la fiche de poste", vBarres27(D,mes,"axe",12)) : fig(mes==="rec"?"Recettes par source":"Adhésions par programme", vAnneau27(D,mes)))+'</div><div class="grid g2">'+
+    fig(nomM+" par commune"+u, vBarres27(D,mes,"commune",8))+fig(nomM+" par secteur d'activité"+u, vBarres27(D,mes,"secteur",8))+
+    fig(nomM+" par coach"+u, vBarres27(D,mes,"coach",8))+fig(nomM+" par forme juridique"+u, vBarres27(D,mes,"forme",8))+'</div>';
+  if(nr.length && mes!=="adh") h+='<p class="small muted">« Non rattaché » : '+vUnite27(nrV,mes)+(mes==="rec"?" dont le client n'a pas été retrouvé dans la base des adhérents (ni par son matricule, ni par un nom unique). Ces recettes restent dans les totaux. Inscrire le matricule dans le journal des recettes les rattache.":" sans entreprise reconnue (accueil, formation collective, rapport…). Elles restent dans les totaux.")+'</p>';
+  return h+(C.vlist?vListe27(D,mes):'<div class="row"><button class="btn sm" data-act="c_vlist">Voir le détail de la sélection</button></div>')+'</div>';
+}
+/* Seule la synthèse est redessinée (le détail de la période, avec ses images, ne dépend pas des filtres).
+   Nouvel affichage après un clic, sans perdre la position dans la page ni le bouton utilisé au clavier. */
+function vRendu27(t){
+  var y=window.scrollY, a=t.getAttribute("data-act"), d=t.getAttribute("data-d"), k=t.getAttribute("data-k"); vBulle27(null);
+  var bloc=document.querySelector("#app .vx"); if(!bloc || !V27_MEMO){ APP().render(); } else { var m=V27_MEMO; bloc.outerHTML=vSynthese27(m.K, m.P, m.Pl, m.D); }
+  window.scrollTo(0,y); if(!a) return;
+  var L=document.querySelectorAll('.vx button[data-act="'+a+'"]'); for(var i=0;i<L.length;i++) if(L[i].getAttribute("data-d")===d && L[i].getAttribute("data-k")===k && !L[i].classList.contains("vx-chip")){ L[i].focus({preventScroll:true}); break; }
+}
+function vClic27(t, a){
+  var F=vF27(), d=t.getAttribute("data-d"), k=t.getAttribute("data-k");
+  if(a==="c_vset"){ if(F[d]===k) delete F[d]; else F[d]=k; }
+  else if(a==="c_vclr") C.vf={};
+  else if(a==="c_vm") C.vm=k;
+  else if(a==="c_vmore"){ C.vplus=C.vplus||{}; C.vplus[d]=!C.vplus[d]; }
+  else if(a==="c_vlist") C.vlist=!C.vlist;
+  else if(a==="c_vopen") C.vopen=!C.vopen;
+  else return false;
+  vRendu27(t); return true;
+}
+/* Bulle au survol (souris) ou au passage du clavier. */
+function vBulle27(el, x, y){
+  var b=document.getElementById("vxtip"); if(!el){ if(b) b.hidden=true; return; }
+  if(!b){ b=document.createElement("div"); b.id="vxtip"; b.setAttribute("aria-hidden","true"); document.body.appendChild(b); }
+  var T=el.getAttribute("data-tip").split("\n"); b.textContent=""; T.forEach(function(s,i){ var l=document.createElement(i?"div":"b"); l.textContent=s; b.appendChild(l); }); b.hidden=false;
+  var r=b.getBoundingClientRect(), W=document.documentElement.clientWidth; b.style.left=Math.max(6, Math.min(W-r.width-6, x+14))+"px"; b.style.top=(y-r.height-12<6 ? y+18 : y-r.height-12)+"px";
+}
+document.addEventListener("pointermove", function(ev){ if(ev.pointerType==="touch") return; var el=ev.target.closest && ev.target.closest(".vx [data-tip]"); vBulle27(el, ev.clientX, ev.clientY); });
+document.addEventListener("focusin", function(ev){ var el=ev.target.closest && ev.target.closest(".vx [data-tip]"); if(!el || !el.matches(":focus-visible")){ vBulle27(null); return; } var r=el.getBoundingClientRect(); vBulle27(el, r.left+r.width/2, r.top); });
+document.addEventListener("scroll", function(){ vBulle27(null); }, {passive:true});
+
 /* ================= Écran : tableau de bord ================= */
 function vTableau(){
-  var per=C.per, K=calc(per), P=K.P, Pl=plan(per.annee), part=P.part, partR=P.partR, ec=ecoule(P), h=perSelect()+barreExport("Générer le rapport "+typeRapport(per.type)+" avec graphiques");
+  var per=C.per, K=calc(per), P=K.P, Pl=plan(per.annee), part=P.part, partR=P.partR, ec=ecoule(P), h=vSynthese27(K, P, Pl)+'<h2 style="margin-top:10px">Détail de la période</h2><p class="small muted" style="margin-top:-10px">Tous les chiffres de la période, sans les filtres de la synthèse. Le rapport reprend ce détail.</p>'+barreExport("Générer le rapport "+typeRapport(per.type)+" avec graphiques");
   if(!Pl.existe) h+='<p class="ro-banner">Les cibles affichées sont des <b>valeurs d\'exemple</b>. Le propriétaire, le responsable portefeuille ou un conseiller les remplace dans « Plan annuel et référentiel ».</p>';
   function fin(lib, real, cibleAn, sous, pp){
     var cib=cibleAn*(pp==null?partR:pp), t=pct(real,cib), proj=ec>0 && ec<1 ? real/ec : null;
@@ -1850,6 +2038,7 @@ function editing(){ return !!(C.form || C.adh || C.pe || C.planEdit || C.ntype |
 
 function click(t, a){
   var id=t.getAttribute("data-id");
+  if(a.indexOf("c_v")===0 && vClic27(t, a)) return;
   if(a==="c_tab"){ C.tab=t.getAttribute("data-v"); C.form=null; C.adh=null; C.pe=null; C.planEdit=null; C.ntype=null; C.annuler=null; APP().render(); window.scrollTo(0,0); return; }
   if(a==="c_fnew"){ C.form=nouvelleReal(); APP().render(); return; }
   if(a==="c_qreal"){ C.form=nouvelleReal(); C.form.retour=t.getAttribute("data-r"); C.tab="journal"; APP().go("cade"); return; }
@@ -2012,6 +2201,7 @@ function setVal(id, v){ var n=document.getElementById(id); if(n) n.value=v; }
 /* Retourne true si l'événement a été traité par le module. */
 function change(t){
   var id=t.id||"";
+  if(t.hasAttribute && t.hasAttribute("data-vsel")){ var vd=t.getAttribute("data-vsel"); if(t.value) vF27()[vd]=t.value; else delete vF27()[vd]; vRendu27(t); return true; }
   if(t.hasAttribute && t.hasAttribute("data-pcb")){ var pc=progById(t.getAttribute("data-id")); if(!pc || !canProg()) return true; var ii=pc.inscrits[Number(t.getAttribute("data-k"))]; if(ii){ ii[t.getAttribute("data-pcb")]=t.checked; progSave(pc); } return true; }
   if(C.progForm && id==="cp_axe"){ C.progForm.axe=t.value; C.progForm.type=typesOf(t.value)[0].t; APP().render(); return true; }
   if(C.progForm && id==="cp_type"){ C.progForm.type=t.value; APP().render(); return true; }
