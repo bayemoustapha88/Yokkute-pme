@@ -496,3 +496,13 @@ Depuis la v1.26, `cade.js`, `app.css` et `sw.js` ont changé. Le dossier reste c
 - Les images ont toujours un fond blanc, même avec un thème sombre. Le rapport Excel ne contient pas d'images.
 
 Depuis la v1.27, seuls `cade.js`, `app.css` et `sw.js` ont changé. Le dossier reste complet (de la v1.15 à la v1.27.1).
+
+## Page de garde, carte des communes et nouvel accueil (version 1.28)
+
+- **Page de garde CCIAK / CADE** : les rapports du CADE et le rapport d'activités d'accompagnement (PDF et Word) s'ouvrent sur une page de garde avec les deux logos, le type de rapport, la période, l'auteur et la date. Le rapport de diagnostic prend la même couverture. Pour les rapports du CADE, la case « Page de garde » permet de la retirer ; l'export Excel reçoit une feuille « Page de garde » (texte seul).
+- **Carte des communes** (Activités CADE et accueil) : une bulle par commune, de surface proportionnelle aux recettes, adhésions, activités ou entreprises. Un clic filtre l'écran. Elle est dessinée dans l'application et marche hors connexion. Une page « Carte des communes » s'ajoute aux rapports avec la synthèse visuelle.
+  - Positions : OpenStreetMap. Les limites administratives ne sont pas tracées.
+  - Une commune inconnue est citée sous la carte (« Hors carte »). Pour l'ajouter : liste `COM28` de `cade.js`, avec son nom, sa latitude et sa longitude.
+- **Accueil** : même présentation que le tableau de bord du CADE (filtres, six chiffres clés, carte, graphiques cliquables, téléchargement en image). Le détail du portefeuille, en dessous, suit les filtres.
+
+Depuis la v1.27.1 : `cade.js`, `app.js`, `export.js`, `app.css` et `sw.js` ont changé. Le dossier reste complet (de la v1.15 à la v1.28).

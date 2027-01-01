@@ -186,7 +186,7 @@ function vMcPortefeuille(L){
   return h+'</div><p class="small muted">Concernées : entreprises dont le PDI contient une action outillée par la masterclass. Terminées : toutes ces actions sont faites. Le potentiel indique les entreprises dont le segment est visé par la masterclass (MC11 : GIE, coopératives et associations).</p></section>';
 }
 function vTableau(){
-  var L=ENT, diag=L.filter(function(e){return e.notes;}), pdi=L.filter(function(e){return e.pdiValide;});
+  var L=window.YK_CADE.accFiltre(ENT), diag=L.filter(function(e){return e.notes;}), pdi=L.filter(function(e){return e.pdiValide;});
   var vm=0; L.forEach(function(e){ (e.visites||[]).forEach(function(v){ if(v.date.slice(0,7)===TODAY.slice(0,7)) vm++; }); });
   var seg={A:0,B:0,C:0}; diag.forEach(function(e){ seg[segOf(e)]++; });
   var feux={Vert:0,Orange:0,Rouge:0}; L.forEach(function(e){ if(e.feu) feux[e.feu]++; });
@@ -204,7 +204,8 @@ function vTableau(){
   var mt=mesTachesOuvertes().sort(function(a,b){ return (a.echeance||"9")<(b.echeance||"9")?-1:1; });
   var h='<div class="row between"><div><p class="eyebrow">'+(isOwner()?"Mon portefeuille":"Portefeuille "+esc(CFG.nomStructure))+'</p><h1>Tableau de bord</h1></div><button class="btn primary" data-act="go" data-v="entreprises">Voir les entreprises</button></div>';
   if(!L.length && canCreate()) h+='<section class="card"><h2>Bienvenue</h2><p>Aucune entreprise pour l\'instant. Commencez par importer l\'export « Liste des adhérents » de la plateforme CCIAK, ou enregistrez une entreprise.</p><div class="row"><button class="btn primary" data-act="go" data-v="entreprises">Importer ou enregistrer des entreprises</button></div></section>';
-  h+='<div class="grid g4">'+kpi(L.length,"entreprises suivies")+kpi(diag.length+" / "+L.length,"diagnostics réalisés")+kpi(pdi.length,"PDI validés")+kpi(vm,"visites ce mois-ci")+'</div>';
+  h+=window.YK_CADE.accueil(); if(!ENT.length) return h;
+  h+='<h2 style="margin-top:10px">Détail du portefeuille</h2><p class="small muted" style="margin-top:-10px">'+(window.YK_CADE.accActif()?"Limité aux "+L.length+" entreprise(s) de la sélection, sauf vos tâches et la charge par conseiller.":"Ces blocs suivent les filtres de la synthèse, sauf vos tâches et la charge par conseiller.")+'</p>';
   if(canCreate()){
     h+='<section class="card"><div class="row between"><h2>Mes tâches en cours</h2><button class="btn ghost sm" data-act="go" data-v="taches">Toutes les tâches ›</button></div>';
     if(!mt.length) h+='<p class="empty">Aucune tâche ouverte qui vous est attribuée.</p>';
@@ -216,11 +217,7 @@ function vTableau(){
   needs.forEach(function(c){ h+='<div style="display:flex;flex-direction:column;gap:4px"><div class="row between" style="flex-wrap:nowrap"><span class="small" style="min-width:0">'+esc(MOD[c])+'</span><b class="num">'+need[c]+'</b></div><div class="bar"><span style="width:'+(need[c]/maxn*100)+'%;background:var(--accent)"></span></div></div>'; });
   h+='</section><section class="card"><h2>Formalisation · six volets FVE</h2>';
   VOLETS.forEach(function(V,i){ var r=vol[i].app?vol[i].o/vol[i].app:0; h+='<div style="display:flex;flex-direction:column;gap:4px"><div class="row between"><span class="small">'+V.nom+' <span class="muted">('+modShort(V.u)+')</span></span><b class="num small">'+vol[i].o+' / '+vol[i].app+'</b></div><div class="bar"><span style="width:'+(r*100)+'%;background:var(--good)"></span></div></div>'; });
-  h+='</section></div>'+vInclusionPortefeuille(L)+vMcPortefeuille(L)+'<div class="grid g2"><section class="card"><h2>Segments d\'encadrement</h2>';
-  ["A","B","C"].forEach(function(s){ h+='<div style="display:flex;flex-direction:column;gap:4px"><div class="row between"><span>'+segChip(s)+'</span><b class="num">'+seg[s]+'</b></div><div class="bar"><span style="width:'+(seg[s]/maxs*100)+'%;background:var(--seg'+s+')"></span></div></div>'; });
-  h+='<p class="small muted">'+aDiag+' entreprise(s) encore à diagnostiquer.</p></section><section class="card"><h2>Suivi trimestriel</h2>';
-  ["Vert","Orange","Rouge"].forEach(function(f){ h+='<div class="row between">'+feuChip(f)+'<b class="num">'+feux[f]+'</b></div>'; });
-  h+='<p class="small muted">Vert : dans les temps · Orange : retard rattrapable · Rouge : blocage.</p></section></div>';
+  h+='</section></div>'+vInclusionPortefeuille(L)+vMcPortefeuille(L);
   h+='<section class="card"><div class="row between"><h2>À traiter en priorité</h2><span class="small muted">'+alerts.length+' point(s)</span></div>';
   if(!alerts.length) h+='<p class="empty">Rien d\'urgent pour le moment.</p>';
   alerts.slice(0,10).forEach(function(a){ h+='<div class="alert" data-act="fiche" data-id="'+esc(a[0].id)+'" role="button" tabindex="0"><span class="feu '+a[1]+'"><i></i></span><div style="flex:1;min-width:0"><b>'+esc(a[0].nom)+'</b><div class="small muted">'+a[2]+(isOwner()&&a[0].conseiller!==OWNER?" · "+esc(court(a[0].conseiller)):"")+'</div></div><span class="small muted">Ouvrir ›</span></div>'; });
@@ -1278,7 +1275,8 @@ document.addEventListener("click", function(ev){
   else if(a==="deltask"){ var dt=t.getAttribute("data-id"); if(S.confirmT!==dt){ S.confirmT=dt; render(); return; } S.confirmT=null; DB.del("taches", dt); toast("Tâche supprimée."); }
   else if(a==="raprint"){ printHTML(rapportHTML(calcRapport(), true)); }
   else if(a==="rapxls"){ YKX.exportRapport(calcRapport()); }
-  else if(a==="rappdf" || a==="rapdoc"){ var RR=calcRapport(), oo={title:"Rapport d'activités · "+RR.P.label, file:"Rapport_"+RR.fichier, org:null, pied:CFG.nomStructure+" · Rapport d'activités · "+RR.P.label};
+  else if(a==="rappdf" || a==="rapdoc"){ var RR=calcRapport(), oo={title:"Rapport d'activités · "+RR.P.label, file:"Rapport_"+RR.fichier, org:null, pied:CFG.nomStructure+" · Rapport d'activités · "+RR.P.label,
+      garde:{k:"Rapport d'activités", titre:"Accompagnement des entreprises", lignes:["Du "+fd(RR.P.debut)+" au "+fd(RR.P.fin),RR.P.label], pied:["Établi par : "+signLigne(ME.email),"Date : "+fd(TODAY)]}};
     var hh=rapportHTML(RR, true); if(a==="rappdf") YKE.pdf(hh, oo); else YKE.word(hh, oo); toast(a==="rappdf"?"Rapport PDF téléchargé.":"Rapport Word téléchargé."); }
   else if(a==="libnew"){ var dd=Number(t.getAttribute("data-dim")||0); S.edit={id:"new", dim:dd, segs:["A","B"], t:{n:2}, module:DIMS[dd].mods[0], action:"", outil:"", livrable:"", modalite:"Formation collective", partenaire:"CADE", mois:3, unite:"mois", type:"essentiel", nature:"formation", actif:true}; render(); showEditor(); }
   else if(a==="libedit"){ S.edit=JSON.parse(JSON.stringify(libById(t.getAttribute("data-id")))); render(); showEditor(); }
@@ -1302,6 +1300,7 @@ function showEditor(){ var ed=document.querySelector(".editor"); if(ed) ed.scrol
 document.addEventListener("keydown", function(ev){ if((ev.key==="Enter"||ev.key===" ") && ev.target.matches("tr[data-act],div[data-act]")){ ev.preventDefault(); ev.target.click(); } });
 document.addEventListener("change", function(ev){
   var t=ev.target, d=S.diag;
+  if(t.hasAttribute("data-hsel")){ window.YK_CADE.accChange(t); return; }
   if(S.view==="cade" && window.YK_CADE.change(t)) return;
   if(t.hasAttribute("data-pup")){ joindre(t); return; }
   if(t.hasAttribute("data-resup")){ televerserRes(t); return; }
@@ -1401,7 +1400,7 @@ window.addEventListener("beforeprint", function(){ if(!document.body.classList.c
 
 /* Passerelle vers le module « Activités CADE » (cade.js). */
 window.YK_APP = { get ME(){ return ME; }, get ENT(){ return ENT; }, get ENT_ALL(){ return ENT_ALL; }, saveEnt:saveEnt, nouvelleEnt:nouvelleEnt, get MEMBRES(){ return MEMBRES; },
-  get TACHES(){ return TACHES; }, OWNER:OWNER, CFG:CFG, membreNom:membreNom, S_view:function(){ return S.view; }, conseillers:conseillers, isMgr:isMgr, terminerTache:terminerTache, enRetard:enRetard, printHTML:printHTML,
+  get TACHES(){ return TACHES; }, OWNER:OWNER, CFG:CFG, membreNom:membreNom, S_view:function(){ return S.view; }, conseillers:conseillers, signLigne:signLigne, isMgr:isMgr, terminerTache:terminerTache, enRetard:enRetard, printHTML:printHTML,
   render:render, refresh:refresh, go:go, journal:journal, court:court, byId:byId, toast:toast };
 
 /* ================= Diagnostic · grille 3, structure Précision DIAG (v1.16) =================
